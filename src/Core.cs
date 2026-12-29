@@ -17,6 +17,8 @@ namespace QueHacemosHoy
         public static string Today { get { return DayKey(Now); } }
     }
 
+    public class Step { public string Title = ""; public bool Done; }
+
     public class TaskItem
     {
         public string Id = Guid.NewGuid().ToString("N");
@@ -26,6 +28,8 @@ namespace QueHacemosHoy
         public string DoneDay = "";
         public int Pomos, Xp;
         public string At = "", Reminded = "";     // hora opcional "HH:mm" y dia en que ya aviso
+        public List<Step> Steps = new List<Step>();
+        [ScriptIgnore] public Step Next { get { return Steps.FirstOrDefault(s => !s.Done); } }     // el paso que toca
     }
 
     /// Rutina que se repite. Log guarda minutos por dia (o 1 si es solo marcar).
@@ -87,6 +91,8 @@ namespace QueHacemosHoy
         public int Volume = 60;
         public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
         public bool OnTop;
+        public bool Solo;                  // vista de una sola cosa
+        public string Shortcut = "Ctrl + Alt + Espacio";
         public List<CalLink> Calendars = new List<CalLink>();
         public double X = double.NaN, Y = double.NaN;
     }
@@ -98,6 +104,7 @@ namespace QueHacemosHoy
         public Settings S = new Settings();
         public List<TaskItem> Tasks = new List<TaskItem>();
         public List<Habit> Habits = new List<Habit>();
+        public Dictionary<string, long> Snoozes = new Dictionary<string, long>();    // avisos pospuestos: clave -> cuando vuelven
         public string FocusTask = "", FocusHabit = "";
         public int Xp, WinsToday; public string WinsDay = "", TipDay = "";
         public bool Welcomed;
@@ -117,7 +124,15 @@ namespace QueHacemosHoy
         static string File_ { get { return Path.Combine(Dir, "datos.json"); } }
 
         class Dto { public Data D; public string X, Y; }
+        public static bool Failed;        // el ultimo guardado no pudo: se reintenta
 
+        /// Un antivirus o una copia de seguridad pueden tener el archivo tomado un instante.
+        static string Read(string f)
+        {
+            for (int i = 0; ; i++) try { return File.ReadAllText(f, Encoding.UTF8); } catch (IOException) { if (i == 20) throw; System.Threading.Thread.Sleep(100); }
+        }
+
+        /// Lanza IOException si los datos existen pero no se dejan leer: es mejor no abrir que pisarlos.
         public static Data Load()
         {
             foreach (var f in new[] { File_, File_ + ".bak" })
@@ -125,7 +140,7 @@ namespace QueHacemosHoy
                 try
                 {
                     if (!File.Exists(f)) continue;
-                    var dto = new JavaScriptSerializer().Deserialize<Dto>(File.ReadAllText(f, Encoding.UTF8));
+                    var dto = new JavaScriptSerializer().Deserialize<Dto>(Read(f));
                     if (dto == null || dto.D == null) continue;
                     var d = dto.D;
                     if (d.S == null) d.S = new Settings();
@@ -138,7 +153,12 @@ namespace QueHacemosHoy
                     d.S.X = Num(dto.X); d.S.Y = Num(dto.Y);
                     return d;
                 }
-                catch { /* archivo roto: probamos la copia */ }
+                catch (IOException) { throw; }       // tampoco vale la copia: es mas vieja y terminaria pisando al original
+                catch (UnauthorizedAccessException x) { throw new IOException(x.Message, x); }
+                catch (Exception)      // archivo roto: lo guardamos aparte y probamos la copia
+                {
+                    try { File.Copy(f, Path.Combine(Dir, "danado-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Path.GetFileName(f)), true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
             }
             return new Data();
         }
@@ -152,16 +172,27 @@ namespace QueHacemosHoy
 
         public static void Save(Data d)
         {
-            Directory.CreateDirectory(Dir);
+            try { Directory.CreateDirectory(Dir); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             double x = d.S.X, y = d.S.Y;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var dto = new Dto { D = d, X = double.IsNaN(x) ? "" : x.ToString(inv), Y = double.IsNaN(y) ? "" : y.ToString(inv) };
             string json;
             try { d.S.X = 0; d.S.Y = 0; json = new JavaScriptSerializer().Serialize(dto); } // JSON no tiene NaN
             finally { d.S.X = x; d.S.Y = y; }
-            var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, json, Encoding.UTF8);
-            if (File.Exists(File_)) File.Replace(tmp, File_, File_ + ".bak"); else File.Move(tmp, File_);
+            for (int i = Failed ? 3 : 0; ; i++)
+                try
+                {
+                    var tmp = File_ + ".tmp";
+                    using (var s = File.Create(tmp)) { var b = Encoding.UTF8.GetBytes(json); s.Write(b, 0, b.Length); s.Flush(true); }   // en el disco, no solo en memoria
+                    if (File.Exists(File_)) File.Replace(tmp, File_, File_ + ".bak"); else File.Move(tmp, File_);
+                    Failed = false; return;
+                }
+                catch (Exception bad)
+                {
+                    if (!(bad is IOException || bad is UnauthorizedAccessException)) throw;
+                    if (i >= 3) { Failed = true; return; }
+                    System.Threading.Thread.Sleep(40);
+                }
         }
 
         // La direccion secreta del calendario se guarda cifrada con la cuenta de Windows.

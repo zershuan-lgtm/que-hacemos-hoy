@@ -12,6 +12,7 @@ namespace QueHacemosHoy
     static class Net
     {
         static WebClient Client() { var c = new WebClient { Encoding = Encoding.UTF8 }; c.Headers[HttpRequestHeader.UserAgent] = "QueHacemosHoy"; return c; }
+        public static double Stall = 30;
         public static async Task<string> Text(string url)
         {
             using (var c = Client())
@@ -22,7 +23,14 @@ namespace QueHacemosHoy
         }
         public static async Task Save(string url, string file, Action<double> progress)
         {
-            using (var c = Client()) { c.DownloadProgressChanged += (s, e) => progress(e.TotalBytesToReceive > 0 ? e.BytesReceived / (double)e.TotalBytesToReceive : 0); await c.DownloadFileTaskAsync(url, file); }
+            using (var c = Client())
+            {
+                var alive = DateTime.UtcNow; c.DownloadProgressChanged += (s, e) => { alive = DateTime.UtcNow; progress(e.TotalBytesToReceive > 0 ? e.BytesReceived / (double)e.TotalBytesToReceive : 0); };
+                var t = c.DownloadFileTaskAsync(url, file);
+                // Si la red se cuelga sin cortar, no espera para siempre.
+                while (await Task.WhenAny(t, Task.Delay(1000)) != t) if ((DateTime.UtcNow - alive).TotalSeconds > Stall) c.CancelAsync();
+                await t;
+            }
         }
     }
 

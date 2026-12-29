@@ -23,6 +23,31 @@ static class Tests {
     { for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++) { var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i); if (c is T) yield return (T)c; foreach (var x in All<T>(c)) yield return x; } }
     static string Nm(System.Windows.DependencyObject b) { var n = System.Windows.Automation.AutomationProperties.GetName(b); if (n != "") return n; var t = All<System.Windows.Controls.TextBlock>(b).FirstOrDefault(); return t == null ? "?" : t.Text; }
     static bool Press(WidgetWindow w, string name) { w.UpdateLayout(); var b = All<System.Windows.Controls.Primitives.ButtonBase>(w).FirstOrDefault(x => Nm(x) == name && x.IsVisible); if (b == null) return false; var tg = b as System.Windows.Controls.Primitives.ToggleButton; if (tg != null) tg.IsChecked = tg.IsChecked != true; b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); return true; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    static void KeyOn(System.Windows.UIElement e, System.Windows.Input.Key k) { e.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(e), 0, k) { RoutedEvent = System.Windows.UIElement.KeyDownEvent }); }
+    static double Fit(WidgetWindow w) { w.UpdateLayout(); return w.Root.ActualHeight; }
+    static bool Has(WidgetWindow w, string s) { w.UpdateLayout(); return All<System.Windows.Controls.TextBlock>(w).Any(x => x.IsVisible && x.Text == s); }
+    static void News() {
+        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; var b = new Brain(d, new Agenda(d)); var t = b.AddTask("Ordenar el escritorio"); var o = b.AddTask("Otra");
+        var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.2); double H = w.Root.ActualHeight;
+        // pasos
+        Is("abre los pasos", Press(w, "Dividir en pasos: Ordenar el escritorio"), true); w.UpdateLayout(); Func<System.Windows.Controls.TextBox> sb = () => { w.UpdateLayout(); return All<System.Windows.Controls.TextBox>(w).FirstOrDefault(x => Nm(x).StartsWith("¿Cuál es el primer") || Nm(x) == "¿Y después?"); };
+        sb().Text = "tirar papeles"; KeyOn(sb(), System.Windows.Input.Key.Enter); Is("agrega un paso", t.Steps.Count + sb().Text, "1"); sb().Text = "a medias"; b.Save(); Is("un cambio no borra lo escrito", sb().Text, "a medias"); sb().Text = "guardar cables"; KeyOn(sb(), System.Windows.Input.Key.Enter);
+        Is("marca un paso", Press(w, "Completar paso tirar papeles") + t.Next.Title + Has(w, "1/2") + t.Done, "Trueguardar cablesTrueFalse"); KeyOn(sb(), System.Windows.Input.Key.Enter); Is("Enter vacio cierra", sb() == null, true);
+        Press(w, "Dividir en pasos: Ordenar el escritorio"); Press(w, "Quitar paso tirar papeles"); Is("quita un paso", t.Steps.Count, 1);
+        // una sola cosa
+        Is("pomodoro chico en reposo", Press(w, "Cinco minutos menos") && !Press(w, "Ir al descanso"), true);
+        Is("una sola cosa", Press(w, "Una sola cosa") && d.S.Solo && Fit(w) < H, true); Is("solo muestra la de ahora", Has(w, "Ordenar el escritorio") && Has(w, "guardar cables") && !Has(w, "Otra") && !Has(w, "Semana"), true);
+        Is("empieza", Press(w, "Solo 5 minutos") && b.Focusing && d.FocusTask == t.Id, true); Is("pausa", Press(w, "Pausar") && !d.Running, true); Press(w, "Completar paso guardar cables"); Is("paso listo", t.Next, null);
+        w.ShowPage("ajustes"); Press(w, "Ajustes"); Is("de ajustes vuelve a una sola cosa", Has(w, "Ver todo"), true); Press(w, "Listo"); Pump(.8); Is("listo y pasa a la otra", t.Done && Has(w, "Otra"), true); b.Stop(); Press(w, "Listo"); Pump(.8); Is("no queda nada", o.Done && All<System.Windows.Controls.TextBox>(w).Any(x => x.IsVisible), true);
+        Is("ver todo", Press(w, "Ver todo") && !d.S.Solo && Fit(w) == H && Has(w, "Semana"), true);
+        // ajustes
+        WidgetWindow.More = false; w.ShowPage("ajustes"); Is("lo avanzado empieza cerrado", Has(w, "Pomodoro") && !Has(w, "Foco"), true); Press(w, "Más opciones"); Is("y se abre", Has(w, "Foco") && Press(w, "Menos opciones") && !Has(w, "Foco"), true); WidgetWindow.More = true; w.Close();
+        // atajo y ventanita
+        int hits = 0; var k1 = new HotKey(() => hits++); var k2 = new HotKey(() => { }); Is("toma el atajo", k1.Set("Shift + F9"), true); Is("avisa si esta ocupado", k2.Set("Shift + F9"), false); SendMessage(k1.Handle, 0x312, new IntPtr(1), IntPtr.Zero); Is("responde", hits, 1); k1.Set(HotKey.Off); Is("apagarlo lo suelta", k2.Set("Shift + F9"), true); k1.Dispose(); k2.Dispose();
+        foreach (var nm in new[] { "Llamar a Ana 18:30", "" }) { int n = d.Tasks.Count; var qw = new QuickWindow(b) { ShowActivated = false }; bool closed = false; qw.Closed += (s, e) => closed = true; qw.Show(); Pump(.1); qw.Entry.Text = nm; if (!closed) KeyOn(qw.Entry, System.Windows.Input.Key.Enter); Pump(1); Is("anota y se cierra '" + nm + "'", closed + "" + (d.Tasks.Count - n), "True" + (nm == "" ? 0 : 1)); }
+        Is("con su hora", d.Tasks.Last().At, "18:30");
+    }
     static void Clicks() {
         new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
         System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());   // como en la app: lo asincrono vuelve a este hilo
@@ -33,10 +58,10 @@ static class Tests {
         Is("hay casilla", Press(w, "Completar limpiar la casa"), true); Pump(.9); Is("LA PALOMA MARCA LA TAREA", t.Done, true); Press(w, "Desmarcar limpiar la casa"); Pump(.1); Is("y se desmarca", t.Done, false);
         Press(w, "Completar Dibujar"); Pump(.9); Is("marca la rutina", h.Full(Clock.Now), true);
         Press(w, "Solo 5 minutos"); Is("solo 5 minutos", b.Focusing && b.SecondsLeft <= 300, true); b.Stop();
-        int n = 0; var err = "";
+        int n = 0; var err = ""; WidgetWindow.More = true;
         foreach (var pg in new[] { "hoy", "semana", "rachas", "clima", "ajustes" }) {
             w.ShowPage(pg); Pump(.05); var names = All<System.Windows.Controls.Primitives.ButtonBase>(w).Where(x => x.IsVisible && x.IsEnabled).Select(Nm).Distinct().ToList();
-            foreach (var nm in names) { if (nm.StartsWith("Otra...") || nm == "?") continue; w.ShowPage(pg); try { if (Press(w, nm)) n++; Pump(.02); if (nm.StartsWith("Nueva") || nm.StartsWith("Editar")) { Press(w, "Guardar"); Press(w, "Cancelar"); } } catch (Exception x) { err += pg + ":" + nm + " " + x.GetType().Name + "; "; } }
+            foreach (var nm in names) { if (nm.StartsWith("Otra...") || nm == "Más opciones" || nm == "Menos opciones" || nm == "?") continue; w.ShowPage(pg); try { if (Press(w, nm)) n++; Pump(.02); if (nm.StartsWith("Nueva") || nm.StartsWith("Editar")) { Press(w, "Guardar"); Press(w, "Cancelar"); } } catch (Exception x) { err += pg + ":" + nm + " " + x.GetType().Name + "; "; } }
         }
         Is("ningun boton falla", err, ""); Is("pulso muchos (" + n + ")", n > 60, true);
         d.S.Palette = "Propio"; d.S.Custom = new Scheme(); w.ShowPage("hoy"); w.ShowPage("ajustes"); Press(w, "Bosque"); Pump(.05); Press(w, "Propio"); Pump(.05); Is("propio parte de la paleta", d.S.Custom.Light["Pink"], "#2F7D55");
@@ -44,7 +69,13 @@ static class Tests {
         System.Windows.Media.Color c = Theme.On(System.Windows.Media.Colors.Black); double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
         d.S.Modules = Mods.Ids.ToList(); d.S.ModOrder.Clear(); b.AddTask("tarea nueva"); w.ShowPage("hoy"); w.UpdateLayout(); Is("hay clima", Press(w, "Elegir ciudad"), true); Pump(.3);
         w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima y abrigo"), true); Press(w, "Subir Para hoy"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
-        Pump(.6); w.Close();
+        Pump(.6);
+        // llegan cambios mientras editas: no se pierde lo escrito
+        var ed = b.AddTask("a medio escribir"); w.UpdateLayout(); var nm0 = All<System.Windows.Controls.TextBlock>(w).First(x => x.Text == "a medio escribir");
+        var dbl = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonDownEvent }; typeof(System.Windows.Input.MouseButtonEventArgs).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(dbl, 2); nm0.RaiseEvent(dbl);
+        w.UpdateLayout(); var box = All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == "Editar tarea"); box.Text = "escrito"; b.Save(); w.UpdateLayout(); Is("editar sobrevive a un cambio", All<System.Windows.Controls.TextBox>(w).Contains(box), true);
+        box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(w), 0, System.Windows.Input.Key.Enter) { RoutedEvent = System.Windows.UIElement.KeyDownEvent }); w.UpdateLayout(); Is("y se guarda", ed.Title + All<System.Windows.Controls.TextBox>(w).Contains(box), "escritoFalse");
+        w.Close();
         // la tarjeta de avisos: aparece dentro de la pantalla, sus botones responden y se va
         b.Queue.Clear(); int did = 0; var tw = new ToastWindow(b); tw.OnNotice(); Is("sin aviso no se ve", tw.IsVisible, false);
         b.Show(new Notice { Key = "p1", Title = "Uno", Body = "Largo largo largo largo largo largo largo largo largo largo largo largo" }.Add("Dale", () => did++).Add("Otro rato", () => { })); Pump(.4); var wa = System.Windows.SystemParameters.WorkArea;
@@ -52,7 +83,8 @@ static class Tests {
         b.Show(new Notice { Key = "p2", Kind = Kind.Meeting, Title = "Dos" }); Pump(.2); Is("la reunion pasa adelante", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Dos"), true);
         Action<string> hit = nm => All<System.Windows.Controls.Button>(tw).First(x => Nm(x) == nm).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         hit("Cerrar aviso"); Pump(.2); Is("vuelve el anterior", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Uno"), true); hit("Dale"); Pump(.2); Is("el boton responde y se va", did + "" + tw.IsVisible, "1False"); tw.Close();
-        Updates();
+        tw = new ToastWindow(b); b.NoticeChanged += tw.OnNotice; b.Show(new Notice { Key = "ev:z", Title = "En 6 min" }); Pump(.1); b.Current.Title = "En 5 min"; tw.OnNotice(); Is("la tarjeta actualiza el texto", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "En 5 min"), true); b.NoticeChanged -= tw.OnNotice; tw.Close();
+        News(); Updates();
     }
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
     static void Updates() {
@@ -105,6 +137,11 @@ static class Tests {
         l = R(E("UID:1|DTSTART;VALUE=DATE:20261229|DTEND;VALUE=DATE:20261231|SUMMARY:viaje|DESCRIPTION:ver https://meet.google.com/abc-defg-hij\\nchau"), "2026-12-30", "2026-12-31");
         Is("todo el dia en curso", l.Count == 1 && l[0].AllDay, true); Is("enlace", l[0].Link, "https://meet.google.com/abc-defg-hij");
         Is("evento roto no tumba", R(E("UID:1|DTSTART:basura|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Count, 1);
+        Is("cambio puntual roto no tumba", R(E("UID:1|RECURRENCE-ID:basura|DTSTART:20261201T150000Z|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Any(e => e.Title == "b"), true);
+        Is("numero enorme no tumba", R(E("UID:1|DTSTART:20261201T150000Z|RRULE:FREQ=DAILY;INTERVAL=99999999999|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Any(e => e.Title == "b"), true);
+        // series viejas: arrancar cerca de hoy no cambia los dias (con COUNT enorme cuenta desde el principio)
+        foreach (var rr in new[] { "FREQ=DAILY;INTERVAL=3", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", "FREQ=WEEKLY;INTERVAL=3;WKST=SU;BYDAY=SU,SA", "FREQ=MONTHLY;INTERVAL=4;BYMONTHDAY=31", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=YEARLY;INTERVAL=11;BYMONTH=12;BYDAY=1MO", "FREQ=DAILY;BYMONTH=12;INTERVAL=2" })
+        { var o = "UID:1|DTSTART;TZID=America/New_York:20150131T233000|RRULE:" + rr; var x = D(R(E(o + "|SUMMARY:a"), "2026-01-01", "2027-02-01")); Is("salto igual " + rr, x, D(R(E(o + ";COUNT=90000|SUMMARY:a"), "2026-01-01", "2027-02-01"))); Is("hay dias " + rr, x != "", true); }
         foreach (var u in new[] { "hola", "http://x.com/a.ics", "https://calendar.google.com/calendar/embed?src=x" }) { bool t = false; try { Agenda.CleanUrl(u); } catch (FormatException) { t = true; } Is("rechaza " + u, t, true); }
 
         // --- motor ---
@@ -152,6 +189,31 @@ static class Tests {
             int xp = q.Xp; b.Toggle(tk); Is("tarea da puntos", q.Xp - xp, 10); b.Toggle(tk); Is("deshacer los quita", q.Xp, xp);
             q.Xp = 59; b.Queue.Clear(); b.Toggle(tk); Is("sube de nivel", b.Level + b.Current.Title, "2¡Nivel 2!");
             Store.Save(q); var q2 = Store.Load(); Is("guarda rutinas", q2.Habits[0].Best + "/" + q2.Habits[0].Log.Count, "7/" + h.Log.Count);
+        }
+        // --- avisos que se pisan, suspension y datos en peligro ---
+        {
+            Func<Data> nd = () => { var x = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; x.S.Volume = 0; return x; };
+            Func<Brain, string, double, Ev> put = (bb, id, m) => { var e = new Ev { Uid = id, Title = id, Start = now.AddMinutes(m), End = now.AddMinutes(m + 45), Link = "https://meet.google.com/x" }; bb.Agenda.Events.Add(e); return e; };
+            now = new DateTime(2026, 12, 29, 10, 0, 0); var q = nd(); b = new Brain(q, new Agenda(q)); run = s => { for (double i = 0; i < s; i += 0.5) { now = now.AddSeconds(0.5); b.Tick(); } };
+            put(b, "A", 16); put(b, "B", 21); run(60 * 14); Is("dos reuniones: primero la proxima", b.Current.Body.Substring(0, 1), "A"); run(60 * 4); Is("al empezar una, sigue la otra", b.Current.Body.Substring(0, 1) + b.Current.Title, "BEn 3 min");
+            q = nd(); q.S.Leads = new List<int> { 15 }; b = new Brain(q, new Agenda(q)); put(b, "C", 16); run(62); Is("aviso temprano", b.Current.Title + b.Current.Actions[0].Label, "En 15 minYa lo vi"); run(60 * 10); Is("el texto se pone al dia", b.Current.Title + b.Current.Actions[0].Label, "En 5 minEntrar");
+            q = nd(); b = new Brain(q, new Agenda(q)); b.StartPhase(Phase.Focus); now = now.AddHours(3); b.Tick(); Is("desperto 3 h despues: cuenta sin molestar", q.PomosToday + "" + q.Phase + (b.Current == null), "1IdleTrue");
+            b.StartPhase(Phase.Focus); now = now.AddDays(1); q.GreetedDay = q.TomorrowDay = Clock.Today; b = new Brain(q, new Agenda(q)); b.Tick(); Is("foco de ayer no suma hoy", q.PomosToday + "" + q.Phase, "0Idle");
+            Func<int, int, Ev> at = (h1, h2) => new Ev { Start = now.Date.AddHours(h1), End = now.Date.AddHours(h2) }; Is("reuniones pisadas cuentan una vez", WidgetWindow.Busy(new[] { at(9, 12), at(10, 11), at(11, 13), at(-3, 1) }, now.Date), 5.0);
+            var f = Path.Combine(Store.Dir, "datos.json"); q = nd(); q.Tasks.Add(new TaskItem { Title = "importante" }); Store.Save(q); Store.Save(q);
+            bool threw = false; using (File.Open(f, FileMode.Open, FileAccess.Read, FileShare.None)) { try { Store.Load(); } catch (IOException) { threw = true; } Store.Save(q); Is("disco ocupado: lo sabe", Store.Failed, true); } Is("bloqueado: no abre una copia vieja", threw, true);
+            Store.Save(q); Is("y se recupera", Store.Failed + Store.Load().Tasks[0].Title, "Falseimportante");
+            File.WriteAllText(f, "{roto 1"); File.WriteAllText(f + ".bak", "{roto 2"); Is("los dos rotos: empieza de cero", Store.Load().Tasks.Count, 0); Is("pero guarda lo danado", Directory.GetFiles(Store.Dir, "danado-*").Length, 2);
+            foreach (var x in Directory.GetFiles(Store.Dir)) File.Delete(x);
+        }
+        // --- lo pospuesto sobrevive a cerrar la app ---
+        {
+            now = new DateTime(2026, 12, 29, 15, 0, 0); var q = new Data { Welcomed = true, GreetedDay = "2026-12-29", TomorrowDay = "2026-12-29" }; b = new Brain(q, new Agenda(q)); run = s => { for (double i = 0; i < s; i += 0.5) { now = now.AddSeconds(0.5); b.Tick(); } };
+            var ev = new Ev { Uid = "m", Title = "Obra", Start = now.AddMinutes(14), End = now.AddMinutes(60) }; b.Agenda.Events.Add(ev); var tk = b.AddTask("Regar 15:01"); b.AddStep(tk, "llenar la jarra"); var hb = new Habit { Title = "Agua", At = "15:02" }; b.SaveHabit(hb);
+            run(1); b.Answer(b.Current, b.Current.Actions[1]); run(125); Is("avisos con paso", b.Queue.First(x => x.Key == "t:" + tk.Id).Body, "Toca: Regar. Empieza por: llenar la jarra");
+            foreach (var x in b.Queue.ToList()) b.Answer(x, x.Actions.Last()); Is("los tres pospuestos", q.Snoozes.Count + "" + b.Queue.Count, "30");
+            q = Store.Load(); b = new Brain(q, new Agenda(q)); b.Agenda.Events.Add(ev); run(30); Is("al reabrir respeta la espera", b.Queue.Count, 0); run(200); Is("vuelve la reunion", b.Current != null && b.Current.Key == "ev:" + ev.Key, true);
+            run(480); Is("vuelven tarea y rutina", b.Queue.Count(x => x.Key[1] == ':') + "" + q.Snoozes.Count, "20"); Is("los pasos se guardan", Store.Load().Tasks[0].Next.Title, "llenar la jarra");
         }
         // datos de la version 1, sin nada de lo nuevo
         File.WriteAllText(Path.Combine(Store.Dir, "datos.json"), "{\"D\":{\"S\":{\"Dark\":true,\"Tone\":\"Marimba\",\"PetName\":\"Lolo\",\"Animal\":\"gato\",\"Wear\":\"Moño\",\"PetSize\":140,\"Voices\":true,\"Calendars\":[{\"Name\":\"yo\",\"Secret\":\"abc\"}]},\"Tasks\":[{\"Id\":\"1\",\"Title\":\"limpiar la casa\",\"Day\":\"2026-12-01\"}]},\"X\":\"10\",\"Y\":\"\"}");

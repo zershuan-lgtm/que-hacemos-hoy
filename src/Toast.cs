@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -11,7 +12,7 @@ namespace QueHacemosHoy
     {
         readonly Brain brain; readonly Grid host = new Grid { Width = 320, Margin = new Thickness(10) };
         readonly DispatcherTimer top = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        Notice shown; int level;
+        Notice shown; int level; TextBlock head; List<NoticeAction> buttons;
         public FrameworkElement Root { get { return host; } }
 
         public ToastWindow(Brain b)
@@ -36,7 +37,11 @@ namespace QueHacemosHoy
                 shown = n; level = 0; host.Children.Clear(); var c = Card(n); host.Children.Add(c);
                 if (!IsVisible) Show(); UpdateLayout(); Place(); Native.ToTopMost(this); top.Start(); U.PopIn(c, 0, .8);
             }
-            else if (n.Level > level) U.Bump(host, 1.05);
+            else
+            {
+                if (buttons != n.Actions) { host.Children.Clear(); host.Children.Add(Card(n)); } else if (head.Text != n.Title) head.Text = n.Title;
+                if (n.Level > level) U.Bump(host, 1.05);
+            }
             level = n.Level;
         }
 
@@ -44,7 +49,7 @@ namespace QueHacemosHoy
         {
             string bg = n.Kind == Kind.Meeting ? "Teal" : n.Kind == Kind.Timer ? "Yellow" : "Card", edge = n.Kind == Kind.Meeting ? "TealEdge" : n.Kind == Kind.Timer ? "YellowEdge" : "Hint";
             string on = n.Kind == Kind.Meeting ? "OnTeal" : n.Kind == Kind.Timer ? "OnYellow" : "Ink";
-            var head = U.Text(n.Title, 20, on, true); head.TextWrapping = TextWrapping.Wrap; head.M(0, 0, 26, 2);
+            buttons = n.Actions; head = U.Text(n.Title, 20, on, true); head.TextWrapping = TextWrapping.Wrap; head.M(0, 0, 26, 2);
             var txt = U.Text(n.Body, 14, on); txt.TextWrapping = TextWrapping.Wrap; txt.MaxHeight = 76; txt.ToolTip = n.Body;
             var c = U.Col(head, txt);
             if (n.Actions.Count > 0)

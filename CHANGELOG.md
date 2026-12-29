@@ -4,6 +4,33 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.1.0] - 2026-12-29
+
+### Nuevo
+- Anotar desde cualquier programa con Ctrl + Alt + Espacio. Se cambia o se apaga en Ajustes > Más opciones.
+- Dividir una tarea en pasos chiquitos. Los avisos nombran el paso que toca.
+- "Una sola cosa": esconde todo menos lo de ahora y su reloj.
+
+### Cambiado
+- El pomodoro ocupa un renglón cuando no está en marcha, así se ven más tareas.
+- Ajustes muestra lo básico, y el resto está en "Más opciones".
+- Los avisos pospuestos vuelven aunque cierres la app.
+
+### Corregido
+- Dos reuniones cercanas podían trabar los avisos. Ahora se muestra primero la próxima, y la que ya empezó cede el lugar.
+- El aviso de una reunión actualiza cuánto falta y ofrece "Entrar" cuando corresponde.
+- Si la PC estuvo suspendida, un pomodoro terminado hace rato ya no suena al volver ni cuenta para el día equivocado.
+- Si el archivo de datos está ocupado, la app no abre con la lista vacía. Si está dañado, guarda una copia antes de empezar de nuevo.
+- Si no se puede guardar, avisa y reintenta.
+- Un evento mal escrito ya no deja afuera al resto del calendario.
+- Editar una tarea ya no se interrumpe cuando llega un cambio.
+- El panel vuelve a un lugar visible al cambiar de monitor o resolución.
+- Las reuniones que se pisan ya no cuentan doble en la semana.
+- Una descarga de actualización colgada se corta sola.
+
+### Mejorado
+- Los calendarios grandes se leen mucho más rápido.
+
 ## [3.0.0] - 2026-12-29
 
 ### Cambiado

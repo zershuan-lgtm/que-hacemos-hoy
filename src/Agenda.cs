@@ -77,6 +77,7 @@ namespace QueHacemosHoy
                     return "Google no reconoce ese enlace. Vuelve a copiar la dirección secreta.";
                 return "Sin conexión con el calendario. Vuelvo a probar en un minuto.";
             }
+            if (e is System.Security.Cryptography.CryptographicException) return "Este enlace se guardó en otra cuenta de Windows. Desconecta el calendario y vuelve a conectarlo.";
             if (e is FormatException) return "Ese enlace no devuelve un calendario. Tiene que terminar en .ics";
             return "No pude leer el calendario: " + e.Message;
         }
@@ -87,7 +88,7 @@ namespace QueHacemosHoy
             try
             {
                 var url = CleanUrl(raw);
-                if (data.S.Calendars.Any(c => Store.Unprotect(c.Secret) == url)) return "Ese calendario ya está conectado.";
+                if (data.S.Calendars.Any(c => Same(c, url))) return "Ese calendario ya está conectado.";
                 var text = await Task.Run(() => Fetch(url));
                 var from = Clock.Now.Date.AddDays(-1);
                 await Task.Run(() => Ics.Read(text, from, from.AddDays(2), 0));
@@ -97,10 +98,12 @@ namespace QueHacemosHoy
             }
             catch (FormatException e) { return e.Message == "No es un calendario" ? Explain(e) : e.Message; }
             catch (Exception e) { return Explain(e); }
+            while (Busy) await Task.Delay(100);      // si ya estaba leyendo, esa vuelta no incluye al nuevo
             await SyncAsync();
             return "";
         }
 
+        static bool Same(CalLink c, string url) { try { return Store.Unprotect(c.Secret) == url; } catch (Exception) { return false; } }
         public void Remove(CalLink c) { data.S.Calendars.Remove(c); perLink.Remove(c.Secret); Store.Save(data); Merge(); }
         public void Sync() { var _ = SyncAsync(); }
 

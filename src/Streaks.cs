@@ -67,7 +67,7 @@ namespace QueHacemosHoy
             {
                 if (busy) return; busy = true; if (full) { brain.ToggleHabit(h); return; }
                 box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 18, "OnEdge", 4.5); U.Bump(box, 1.6);
-                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 34, 1.1); After(620, () => brain.ToggleHabit(h));
+                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 34, 1.1); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
             };
             return b;
         }
@@ -162,11 +162,11 @@ namespace QueHacemosHoy
         }
 
         // ================= APARIENCIA =================
-        string role = ""; ContentControl lookHost;
+        string role = ""; ContentControl lookHost, shapeHost;
         FrameworkElement LookSection()
         {
-            lookHost = new ContentControl { Focusable = false }; FillLook();
-            return Section("Colores y estilo", lookHost);
+            lookHost = new ContentControl { Focusable = false }; shapeHost = new ContentControl { Focusable = false }; FillLook();
+            return Section("Colores", lookHost);
         }
         void Repaint() { Theme.Apply(D.S); PaintColors(); PaintTheme(); ThemeChanged(); pie.InvalidateVisual(); ribbon.InvalidateVisual(); }
         void FillLook()
@@ -195,7 +195,8 @@ namespace QueHacemosHoy
                 if (role != "") { var k = role; c.Children.Add(U.ColorPicker(cur[k], hex => { mine[k] = hex; Color n; Theme.TryHex(hex, out n); curSwatch.Background = new SolidColorBrush(n); Repaint(); check(); saveSoon(); })); }
                 c.Children.Add(warn); check();
             }
-            c.Children.Add(U.Text("Letra", 14).M(0, 8, 0, 5)); var fonts = Theme.Fonts.Keys.ToList(); bool other = !fonts.Contains(D.S.Font);
+            lookHost.Content = c; c = new StackPanel();
+            c.Children.Add(U.Text("Letra", 14).M(0, 0, 0, 5)); var fonts = Theme.Fonts.Keys.ToList(); bool other = !fonts.Contains(D.S.Font);
             c.Children.Add(U.Chips(fonts.Concat(new[] { other ? D.S.Font : "Otra..." }), i => i < fonts.Count ? D.S.Font == fonts[i] : other, i =>
             {
                 if (i < fonts.Count) D.S.Font = fonts[i];
@@ -206,7 +207,7 @@ namespace QueHacemosHoy
             c.Children.Add(U.Toggle("Modo cristal", "Transparente hasta que pasas el cursor", D.S.Glass, v => { D.S.Glass = v; keep(); if (!v) SetGlass(false); }));
             var sl = new Slider { Minimum = 0, Maximum = 80, Value = 100 - D.S.GlassPct - 10, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true }.Named("Transparencia"); sl.ValueChanged += (s, e) => { D.S.GlassPct = 90 - (int)sl.Value; peek = Clock.Now.AddSeconds(1.2); SetGlass(true); saveSoon(); };
             c.Children.Add(U.Cols("auto *").With(U.Text("Transparencia", 14).M(0, 0, 10, 0), sl.At(1)));
-            lookHost.Content = c;
+            shapeHost.Content = c;
         }
         Border curSwatch; DispatcherTimer lazy;
         void saveSoon() { if (lazy != null) lazy.Stop(); lazy = After(500, () => Store.Save(D)); }
@@ -238,7 +239,7 @@ namespace QueHacemosHoy
             rim.Background = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1), GradientStops = { new GradientStop(Color.FromArgb(38, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), .22), new GradientStop(Color.FromArgb(0, 255, 255, 255), .85), new GradientStop(Color.FromArgb(28, 255, 255, 255), 1) } };
             if (!Desktop) return;
             blur = new Native.Blur(this); LocationChanged += (s, e) => blur.Follow(r, d);
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) }; t.Tick += (s, e) => StepGlass(); t.Start(); Closed += (s, e) => t.Stop();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; t.Tick += (s, e) => StepGlass(); t.Start(); MouseEnter += (s, e) => StepGlass(); Closed += (s, e) => t.Stop();
             leftAt = Clock.Now;
         }
         void StepGlass()

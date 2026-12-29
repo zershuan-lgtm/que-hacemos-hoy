@@ -191,6 +191,7 @@ namespace QueHacemosHoy
             { "shield", "F1 M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z" },
             { "up", "M5,15 L12,8 L19,15" }, { "down", "M5,9 L12,16 L19,9" },
             { "tune", "M4,8 H20 M4,16 H20 M9,5.5 V10.5 M15,13.5 V18.5" },
+            { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
         public static Path Icon(string name, double size, string color, double weight = 3)
         {

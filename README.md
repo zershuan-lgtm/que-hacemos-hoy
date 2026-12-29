@@ -20,6 +20,8 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y a
 | `src/Weather.cs`, `src/Art.cs` | Clima, consejo de abrigo y sus dibujos |
 | `src/Updater.cs` | Busca, comprueba e instala versiones de GitHub |
 | `src/Toast.cs` | La tarjeta de avisos |
+| `src/Solo.cs` | Pasos de cada tarea y la vista "una sola cosa" |
+| `src/Quick.cs` | Atajo de teclado y ventanita para anotar |
 | `src/Sound.cs`, `src/sonidos/` | Sonidos grabados y sus créditos (CC0) |
 
 ## Cómo trabajamos
