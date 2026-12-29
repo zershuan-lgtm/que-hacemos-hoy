@@ -1,0 +1,7 @@
+build/
+dist/
+*.log
+datos.json*
+.vs/
+.vscode/
+.claude/

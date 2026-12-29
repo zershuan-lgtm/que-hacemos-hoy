@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+
+namespace QueHacemosHoy
+{
+    /// Reloj reemplazable para poder probar el motor sin esperar.
+    public static class Clock
+    {
+        public static Func<DateTime> Source = () => DateTime.Now;
+        public static DateTime Now { get { return Source(); } }
+        public static string DayKey(DateTime d) { return d.ToString("yyyy-MM-dd"); }
+        public static string Today { get { return DayKey(Now); } }
+    }
+
+    public class TaskItem
+    {
+        public string Id = Guid.NewGuid().ToString("N");
+        public string Title = "";
+        public bool Done;
+        public string Day = "";
+        public string DoneDay = "";
+        public int Pomos, Xp;
+        public string At = "", Reminded = "";     // hora opcional "HH:mm" y dia en que ya aviso
+    }
+
+    /// Rutina que se repite. Log guarda minutos por dia (o 1 si es solo marcar).
+    public class Habit
+    {
+        public string Id = Guid.NewGuid().ToString("N");
+        public string Title = "", At = "", Reminded = "", Rescued = "", Created = "", CheckedTo = "", XpDay = "", ShieldDay = "";
+        public int Minutes, Best, Shields, XpToday;
+        public List<int> Days = new List<int> { 0, 1, 2, 3, 4, 5, 6 };   // 0 = domingo
+        public Dictionary<string, int> Log = new Dictionary<string, int>();
+        public List<string> Shielded = new List<string>();
+
+        /// Version mini: con 5 minutos la racha sigue viva.
+        public int Mini { get { return Minutes == 0 ? 1 : Math.Min(5, Minutes); } }
+        public int Done(DateTime d) { int v; return Log.TryGetValue(Clock.DayKey(d), out v) ? v : 0; }
+        public bool Kept(DateTime d) { return Done(d) >= Mini; }
+        public bool Full(DateTime d) { return Done(d) >= Math.Max(1, Minutes); }
+        /// Cambia la meta sin borrar los dias ya ganados.
+        public void SetMinutes(int m)
+        {
+            if (m == Minutes) return; int full = Math.Max(1, Minutes), mini = Mini, nm = m == 0 ? 1 : Math.Min(5, m);
+            foreach (var k in Log.Keys.ToList()) if (k != Clock.Today || Log[k] >= mini) Log[k] = Log[k] >= full ? Math.Max(1, m) : Log[k] >= mini ? nm : 0;
+            Minutes = m;
+        }
+        public bool Due(DateTime d) { return Days.Contains((int)d.DayOfWeek); }
+        public int StreakAt(DateTime d)
+        {
+            int n = 0; d = d.Date;
+            for (int i = 0; i < 3660 && string.CompareOrdinal(Clock.DayKey(d), Created) >= 0; i++, d = d.AddDays(-1))
+            {
+                if (Kept(d)) n++;
+                else if (Due(d) && !Shielded.Contains(Clock.DayKey(d))) break;
+            }
+            return n;
+        }
+        /// Hoy sin hacer todavia no rompe nada.
+        public int Streak { get { var t = Clock.Now.Date; return Kept(t) ? StreakAt(t) : StreakAt(t.AddDays(-1)); } }
+    }
+
+    /// Colores propios: nombre del color -> #RRGGBB, uno para claro y otro para oscuro.
+    public class Scheme { public Dictionary<string, string> Light = new Dictionary<string, string>(), Dark = new Dictionary<string, string>(); }
+
+    public class CalLink { public string Name = ""; public string Secret = ""; }
+
+    public class Settings
+    {
+        public bool Dark;
+        public int FocusMin = 25, ShortMin = 5, LongMin = 15, LongEvery = 4;
+        public bool AutoStart;
+        public List<int> Leads = new List<int> { 15, 5, 0 };
+        public string Tone = "Kalimba";
+        public string Animal = "gato", Wear = "";
+        public bool Voices = true, Game = true;
+        public string Palette = "Trajinera", Font = "Inflada", Shape = "Juguete";
+        public Scheme Custom = new Scheme();
+        public bool Glass = true; public int GlassPct = 35;    // que tan solido queda sin el cursor
+        public int Volume = 60;
+        public string PetName = "Lolo";
+        public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
+        public bool OnTop;
+        public List<CalLink> Calendars = new List<CalLink>();
+        public double X = double.NaN, Y = double.NaN;
+    }
+
+    public enum Phase { Idle, Focus, Short, Long }
+
+    public class Data
+    {
+        public Settings S = new Settings();
+        public List<TaskItem> Tasks = new List<TaskItem>();
+        public List<Habit> Habits = new List<Habit>();
+        public string FocusTask = "", FocusHabit = "";
+        public int Xp, WinsToday; public string WinsDay = "", TipDay = "";
+        public bool Welcomed;
+        public string GreetedDay = "", TomorrowDay = "", PomoDay = "";
+        public int PomosToday, Cycle;
+        public Phase Phase = Phase.Idle;
+        public bool Running;
+        public long EndTicks;              // hora local a la que termina, si corre
+        public double LeftSec;             // lo que falta, si esta en pausa
+        public double TotalSec;
+    }
+
+    public static class Store
+    {
+        public static string Dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "QueHacemosHoy");
+        static string File_ { get { return Path.Combine(Dir, "datos.json"); } }
+
+        class Dto { public Data D; public string X, Y; }
+
+        public static Data Load()
+        {
+            foreach (var f in new[] { File_, File_ + ".bak" })
+            {
+                try
+                {
+                    if (!File.Exists(f)) continue;
+                    var dto = new JavaScriptSerializer().Deserialize<Dto>(File.ReadAllText(f, Encoding.UTF8));
+                    if (dto == null || dto.D == null) continue;
+                    var d = dto.D;
+                    if (d.S == null) d.S = new Settings();
+                    if (d.Tasks == null) d.Tasks = new List<TaskItem>();
+                    if (d.Habits == null) d.Habits = new List<Habit>();
+                    if (d.S.Custom == null) d.S.Custom = new Scheme();
+                    if (d.S.Leads == null) d.S.Leads = new List<int>();
+                    if (d.S.Calendars == null) d.S.Calendars = new List<CalLink>();
+                    d.S.X = Num(dto.X); d.S.Y = Num(dto.Y);
+                    return d;
+                }
+                catch { /* archivo roto: probamos la copia */ }
+            }
+            return new Data();
+        }
+
+        static double Num(string s)
+        {
+            double v;
+            return double.TryParse(s, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out v) ? v : double.NaN;
+        }
+
+        public static void Save(Data d)
+        {
+            Directory.CreateDirectory(Dir);
+            double x = d.S.X, y = d.S.Y;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var dto = new Dto { D = d, X = double.IsNaN(x) ? "" : x.ToString(inv), Y = double.IsNaN(y) ? "" : y.ToString(inv) };
+            string json;
+            try { d.S.X = 0; d.S.Y = 0; json = new JavaScriptSerializer().Serialize(dto); } // JSON no tiene NaN
+            finally { d.S.X = x; d.S.Y = y; }
+            var tmp = File_ + ".tmp";
+            File.WriteAllText(tmp, json, Encoding.UTF8);
+            if (File.Exists(File_)) File.Replace(tmp, File_, File_ + ".bak"); else File.Move(tmp, File_);
+        }
+
+        // La direccion secreta del calendario se guarda cifrada con la cuenta de Windows.
+        public static string Protect(string s)
+        {
+            return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), null, DataProtectionScope.CurrentUser));
+        }
+        public static string Unprotect(string s)
+        {
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(s), null, DataProtectionScope.CurrentUser));
+        }
+    }
+}

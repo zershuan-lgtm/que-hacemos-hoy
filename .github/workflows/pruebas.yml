@@ -1,0 +1,20 @@
+name: Pruebas
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar
+        shell: powershell
+        run: .\build.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Que-hacemos-hoy
+          path: dist/*.exe

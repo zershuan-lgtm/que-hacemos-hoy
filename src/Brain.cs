@@ -1,0 +1,515 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace QueHacemosHoy
+{
+    public enum Kind { Info, Timer, Meeting }
+
+    public class NoticeAction { public string Label; public Action Do; }
+
+    public class Notice
+    {
+        public string Key = "", Title = "", Body = "";
+        public Kind Kind;
+        public List<NoticeAction> Actions = new List<NoticeAction>();
+        public int MaxLevel = 3;               // hasta donde insiste
+        public int AutoCloseSec;               // 0 = espera respuesta
+        public DateTime? Expires;
+        public DateTime? Shown;
+        public int Level, Rings;
+        public DateTime LastRing;
+        public Notice Add(string label, Action a) { Actions.Add(new NoticeAction { Label = label, Do = a }); return this; }
+    }
+
+    /// Todo lo que decide: pomodoro, recordatorios, avisos y cuanto insiste la mascota.
+    public class Brain
+    {
+        public readonly Data D;
+        public readonly Agenda Agenda;
+        public readonly List<Notice> Queue = new List<Notice>();
+        public DateTime LastTouch = Clock.Now;
+        public DateTime QuietUntil = DateTime.MinValue;
+        public bool UserAway, FullScreen;      // los informa la ventana
+        public event Action Changed, Ticked, NoticeChanged, Cheered;
+        public event Action<int> Gained;       // puntos recien ganados
+        public event Action<string> Sound;     // "aviso", "alarma", "listo", "pop"
+        public Action OpenWidget = () => { }, OpenSettings = () => { };
+        public Action<string> OpenLink = s => { };
+
+        readonly HashSet<string> fired = new HashSet<string>();
+        readonly List<KeyValuePair<DateTime, Notice>> snoozed = new List<KeyValuePair<DateTime, Notice>>();
+        int nagBackoff = 1;
+        bool breakWarned;
+        string day = Clock.Today;
+
+        public Brain(Data d, Agenda a)
+        {
+            D = d; Agenda = a;
+            a.Changed += () => Fire(Changed);
+            RollDay();
+        }
+
+        static void Fire(Action a) { if (a != null) a(); }
+        void Ring(string s) { if (Sound != null) Sound(s); }
+        public void Save() { Store.Save(D); Fire(Changed); }
+        public bool Quiet { get { return Clock.Now < QuietUntil; } }
+        public Notice Current { get { return Queue.FirstOrDefault(); } }
+
+        // ---------- Tareas ----------
+        public List<TaskItem> Visible()
+        {
+            return D.Tasks.Where(t => !t.Done).OrderByDescending(t => t.Id == D.FocusTask)
+                .Concat(D.Tasks.Where(t => t.Done)).ToList();
+        }
+        public TaskItem FocusTask { get { return D.Tasks.FirstOrDefault(t => t.Id == D.FocusTask && !t.Done); } }
+        public TaskItem TopTask { get { return Visible().FirstOrDefault(t => !t.Done); } }
+
+        public TaskItem AddTask(string title)
+        {
+            title = (title ?? "").Trim();
+            if (title == "") return null;
+            var t = new TaskItem { Title = title, Day = Clock.Today };
+            // "llamar a Ana 18:30" o "... a las 18:30" ya trae su recordatorio
+            var m = System.Text.RegularExpressions.Regex.Match(title, @"^(.+?)\s+(?:a\s+las?\s+)?([01]?\d|2[0-3]):([0-5]\d)$");
+            if (m.Success) { t.Title = m.Groups[1].Value; t.At = m.Groups[2].Value.PadLeft(2, '0') + ":" + m.Groups[3].Value; }
+            D.Tasks.Add(t); Touch(); Save();
+            return t;
+        }
+        public void Toggle(TaskItem t)
+        {
+            t.Done = !t.Done; t.DoneDay = t.Done ? Clock.Today : "";
+            if (t.Done && D.FocusTask == t.Id) D.FocusTask = "";
+            Touch();
+            if (t.Done) { t.Xp = 10 + 5 * Math.Min(4, t.Pomos); Win(1); Gain(t.Xp); } else { Win(-1); Gain(-t.Xp); t.Xp = 0; }
+            Dismiss("t:" + t.Id);
+            if (t.Done)
+            {
+                Fire(Cheered);
+                if (D.Tasks.All(x => x.Done) && D.Tasks.Count > 1)
+                    Show(new Notice { Key = "todo", Title = "¡Lo hiciste todo!", Body = "La lista de hoy quedó en cero.", MaxLevel = 0, AutoCloseSec = 15 });
+            }
+            Save();
+        }
+        public void Delete(TaskItem t) { D.Tasks.Remove(t); if (D.FocusTask == t.Id) D.FocusTask = ""; Dismiss("t:" + t.Id); Touch(); Save(); }
+        public void Restore(TaskItem t, int index) { D.Tasks.Insert(Math.Min(index, D.Tasks.Count), t); Save(); }
+        public void Rename(TaskItem t, string s) { if (!string.IsNullOrWhiteSpace(s)) t.Title = s.Trim(); Touch(); Save(); }
+        public void FocusOn(TaskItem t, double minutes = 0)
+        {
+            Credit(); D.FocusHabit = ""; D.FocusTask = t.Id; Touch();
+            if (D.Phase == Phase.Focus && D.Running && minutes <= 0) Save(); else StartPhase(Phase.Focus, minutes);
+        }
+        /// Cuando elegir es lo que traba: una al azar.
+        readonly Random dice = new Random();
+        public TaskItem PickOne()
+        {
+            var l = D.Tasks.Where(t => !t.Done && t.Id != D.FocusTask).ToList(); if (l.Count == 0) l = D.Tasks.Where(t => !t.Done).ToList();
+            if (l.Count == 0) return null;
+            var p = l[dice.Next(l.Count)]; if (!Focusing) { D.FocusHabit = ""; D.FocusTask = p.Id; } Touch(); Save(); return p;
+        }
+
+        // ---------- Rutinas y rachas ----------
+        public List<Habit> DueToday { get { return D.Habits.Where(h => h.Due(Clock.Now)).ToList(); } }
+        public Habit FocusHabit { get { return D.Habits.FirstOrDefault(h => h.Id == D.FocusHabit); } }
+        public void SaveHabit(Habit h)
+        {
+            if (!D.Habits.Contains(h)) { h.Created = Clock.Today; h.CheckedTo = Clock.DayKey(Clock.Now.AddDays(-1)); D.Habits.Add(h); }
+            Touch(); Save();
+        }
+        public void DeleteHabit(Habit h) { D.Habits.Remove(h); if (D.FocusHabit == h.Id) D.FocusHabit = ""; Dismiss("h:" + h.Id); Touch(); Save(); }
+        public void StartHabit(Habit h, double minutes = 0)
+        {
+            Credit();
+            int left = Math.Max(0, h.Minutes - h.Done(Clock.Now));
+            D.FocusHabit = h.Id; D.FocusTask = "";
+            StartPhase(Phase.Focus, minutes > 0 ? minutes : left == 0 ? 0 : Math.Min(D.S.FocusMin, left));
+        }
+        /// Marcar a mano: completa lo que falte de hoy; otra vez, lo deshace.
+        public void ToggleHabit(Habit h)
+        {
+            var now = Clock.Now;
+            if (h.Full(now)) LogHabit(h, -h.Done(now)); else LogHabit(h, Math.Max(1, h.Minutes) - h.Done(now));
+            Touch(); Save();
+        }
+        void LogHabit(Habit h, int amount)
+        {
+            var now = Clock.Now; var key = Clock.Today; bool kept = h.Kept(now), full = h.Full(now);
+            int v = Math.Max(0, h.Done(now) + amount); if (v == 0) h.Log.Remove(key); else h.Log[key] = v;
+            if (h.XpDay != key) { h.XpDay = key; h.XpToday = 0; }
+            int streak = h.Streak; h.Best = Math.Max(h.Best, streak);
+            if (h.Kept(now) != kept) Win(kept ? -1 : 1);
+            // Mini suma algo; completa suma mas, y un poco extra por racha.
+            int want = h.Full(now) ? 15 + Math.Min(10, streak) : h.Kept(now) ? 8 : 0, diff = want - h.XpToday; h.XpToday = want; Gain(diff);
+            if (!kept && h.Kept(now))
+            {
+                Dismiss("h:" + h.Id);
+                if (streak % 7 == 0 && h.Shields < 2) { h.Shields++; h.ShieldDay = key; }
+                if (streak == 3 || streak % 7 == 0)
+                    Show(new Notice { Key = "racha", Title = "¡" + streak + " seguidas!", Body = h.Title + (h.ShieldDay == key ? ". Ganaste un escudo: te cubre un día que no puedas." : ". Ya le estás agarrando el ritmo."), MaxLevel = 0, AutoCloseSec = 20 });
+            }
+            else if (kept && !h.Kept(now) && h.ShieldDay == key) { h.ShieldDay = ""; h.Shields = Math.Max(0, h.Shields - 1); }
+            if (!full && h.Full(now)) Fire(Cheered);
+        }
+        /// Suma a la rutina los minutos de foco ya hechos, aunque cortes antes.
+        void Credit()
+        {
+            if (D.Phase != Phase.Focus) return;
+            var h = FocusHabit; if (h == null || h.Minutes == 0) return;
+            double left = Math.Max(0, D.Running ? (new DateTime(D.EndTicks) - Clock.Now).TotalSeconds : D.LeftSec);
+            int m = (int)Math.Floor((D.TotalSec - left) / 60 + .02);
+            if (m > 0) { D.TotalSec -= m * 60; LogHabit(h, m); }
+        }
+        /// Los dias que faltaron gastan escudo, si alcanza para cubrirlos todos.
+        void UseShields()
+        {
+            var y = Clock.Now.Date.AddDays(-1);
+            foreach (var h in D.Habits)
+            {
+                DateTime from; if (!DateTime.TryParse(h.CheckedTo, out from)) { h.CheckedTo = Clock.DayKey(y); continue; }
+                var miss = new List<string>(); int before = h.StreakAt(from);
+                for (var d = from.AddDays(1); d <= y; d = d.AddDays(1)) if (h.Due(d) && !h.Kept(d)) miss.Add(Clock.DayKey(d));
+                if (y > from) h.CheckedTo = Clock.DayKey(y);
+                if (miss.Count == 0 || miss.Count > h.Shields || before == 0) continue;
+                h.Shields -= miss.Count; h.Shielded.AddRange(miss);
+            }
+        }
+
+        // ---------- Puntos y niveles ----------
+        public static readonly string[] Wear = { "", "Moño", "Flor", "Bufanda", "Gorrito", "Estrella", "Corona" };   // se abren en los niveles 2 a 7
+        public static int XpFor(int level) { return (level - 1) * 60 + 15 * (level - 1) * (level - 2); }
+        public int Level { get { int l = 1; while (D.Xp >= XpFor(l + 1)) l++; return l; } }
+        public double LevelPart { get { int l = Level; return (D.Xp - XpFor(l)) / (double)(XpFor(l + 1) - XpFor(l)); } }
+        void Win(int n) { if (D.WinsDay != Clock.Today) { D.WinsDay = Clock.Today; D.WinsToday = 0; } D.WinsToday = Math.Max(0, D.WinsToday + n); }
+        void Gain(int n)
+        {
+            if (n == 0) return;
+            int was = Level; D.Xp = Math.Max(0, D.Xp + n);
+            if (n > 0 && Gained != null && D.S.Game) Gained(n);
+            int l = Level; if (l <= was || !D.S.Game) return;
+            var prize = l - 1 < Wear.Length ? Wear[l - 1] : "";
+            var note = new Notice { Key = "nivel", Title = "¡Nivel " + l + "!", Body = prize == "" ? "Cada cosa que terminas suma. Mira hasta dónde llegaste." : "Premio nuevo para " + D.S.PetName + ": " + prize.ToLower() + ".", MaxLevel = 1, AutoCloseSec = 60 };
+            if (prize != "") note.Add("Ponérselo", () => { D.S.Wear = prize; Save(); }); else note.Add("¡Vamos!", () => { });
+            Show(note);
+        }
+
+        void RollDay()
+        {
+            day = Clock.Today;
+            D.Tasks.RemoveAll(t => t.Done && t.DoneDay != day);   // lo hecho se despide; lo pendiente sigue
+            if (D.PomoDay != day) { D.PomoDay = day; D.PomosToday = 0; if (D.Phase == Phase.Idle) D.Cycle = 0; }
+            UseShields(); nagBackoff = 1;
+        }
+
+        // ---------- Pomodoro ----------
+        public double Minutes(Phase p) { return p == Phase.Short ? D.S.ShortMin : p == Phase.Long ? D.S.LongMin : D.S.FocusMin; }
+        public double SecondsLeft
+        {
+            get
+            {
+                if (D.Phase == Phase.Idle) return D.S.FocusMin * 60;
+                return Math.Max(0, D.Running ? (new DateTime(D.EndTicks) - Clock.Now).TotalSeconds : D.LeftSec);
+            }
+        }
+        public bool Focusing { get { return D.Phase == Phase.Focus && D.Running; } }
+        public bool Resting { get { return (D.Phase == Phase.Short || D.Phase == Phase.Long) && D.Running; } }
+
+        public void StartPhase(Phase p, double minutes = 0)
+        {
+            Credit(); if (minutes <= 0) minutes = Minutes(p);
+            D.Phase = p; D.Running = true; D.TotalSec = Math.Round(minutes * 60);
+            D.EndTicks = Clock.Now.AddMinutes(minutes).Ticks;
+            breakWarned = minutes <= 2;
+            Dismiss("timer"); Dismiss("nag");
+            Touch(); Save();
+        }
+        public void PlayPause()
+        {
+            if (D.Phase == Phase.Idle) { StartPhase(Phase.Focus); return; }
+            if (D.Running) { D.LeftSec = SecondsLeft; D.Running = false; }
+            else { D.EndTicks = Clock.Now.AddSeconds(D.LeftSec).Ticks; D.Running = true; }
+            Touch(); Save();
+        }
+        public void AddMinutes(int m)
+        {
+            if (D.Phase == Phase.Idle) D.S.FocusMin = Math.Max(5, Math.Min(120, D.S.FocusMin + m));
+            else
+            {
+                D.TotalSec += m * 60;
+                if (D.Running) D.EndTicks = new DateTime(D.EndTicks).AddMinutes(m).Ticks; else D.LeftSec += m * 60;
+            }
+            Touch(); Save();
+        }
+        /// Saltar no cuenta como pomodoro hecho.
+        public void Skip()
+        {
+            if (D.Phase == Phase.Focus) StartPhase(Phase.Short);
+            else Stop();
+        }
+        public void Stop() { Credit(); D.FocusHabit = ""; D.Phase = Phase.Idle; D.Running = false; Dismiss("timer"); Touch(); Save(); }
+
+        /// Evento que cae antes de que termine el foco (o el que empezaria ahora).
+        public Ev Clash()
+        {
+            if (D.Phase != Phase.Idle && D.Phase != Phase.Focus) return null;
+            var n = Agenda.Next(Clock.Now);
+            if (n == null) return null;
+            var mins = (n.Start - Clock.Now).TotalMinutes;
+            return mins >= 6 && mins * 60 < SecondsLeft - 30 ? n : null;
+        }
+        /// Acorta el foco para que termine 2 minutos antes de la reunion.
+        public void FitBefore(Ev e)
+        {
+            var m = Math.Floor((e.Start - Clock.Now).TotalMinutes - 2);
+            if (m >= 3) StartPhase(Phase.Focus, m);
+        }
+
+        void PhaseEnded()
+        {
+            var was = D.Phase;
+            bool tiny = was == Phase.Focus && D.TotalSec <= 330 && D.S.FocusMin > 5;   // antes de Credit, que descuenta
+            D.Running = false; D.LeftSec = 0; Credit();
+            var hb = FocusHabit; if (hb != null && was == Phase.Focus && hb.Full(Clock.Now)) { D.FocusHabit = ""; hb = null; }
+            if (tiny)
+            {
+                // Lo dificil era arrancar: ofrece seguir en vez de cortar.
+                D.Phase = Phase.Idle; if (FocusTask != null) Gain(5);
+                int more = Math.Max(5, D.S.FocusMin - 5); if (hb != null) more = Math.Max(1, Math.Min(more, hb.Minutes - hb.Done(Clock.Now)));
+                Fire(Cheered); Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = ""; Save(); }));
+                Save(); return;
+            }
+            if (was == Phase.Focus)
+            {
+                D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10);
+                var t = FocusTask; if (t != null) t.Pomos++;
+                var next = D.Cycle % Math.Max(1, D.S.LongEvery) == 0 ? Phase.Long : Phase.Short;
+                var mins = (int)Minutes(next);
+                D.Phase = Phase.Idle;
+                if (D.S.AutoStart) StartPhase(next);
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡A descansar!",
+                    Body = (next == Phase.Long ? "Te ganaste uno largo: " : "") + mins + " min. Estira las piernas y toma agua." };
+                if (D.S.AutoStart) n.Add("¡Voy!", () => { }); else n.Add("Descansar", () => StartPhase(next)).Add("5 min más", () => StartPhase(Phase.Focus, 5));
+                Fire(Cheered); Show(n);
+            }
+            else
+            {
+                D.Phase = Phase.Idle;
+                var t = hb != null ? null : TopTask;
+                if (D.S.AutoStart) StartPhase(Phase.Focus);
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + t.Title };
+                if (D.S.AutoStart) n.Add("¡Voy!", () => { });
+                else n.Add("Empezar", () => { if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add("5 min más", () => StartPhase(Phase.Short, 5));
+                Show(n);
+            }
+            Save();
+        }
+
+        // ---------- Avisos ----------
+        public void Show(Notice n)
+        {
+            Queue.RemoveAll(q => q.Key == n.Key);
+            var top = Current;
+            Queue.Add(n);
+            var sorted = Queue.OrderByDescending(q => q.Kind).ToList();
+            Queue.Clear(); Queue.AddRange(sorted);
+            if (Current != top) Present();
+        }
+        void Present()
+        {
+            var n = Current;
+            if (n != null)
+            {
+                n.Shown = Clock.Now; n.Level = 0; n.Rings = 1; n.LastRing = Clock.Now;
+                if (!Quiet) Ring(n.Kind == Kind.Info ? "aviso" : "alarma");
+            }
+            Fire(NoticeChanged);
+        }
+        public void Dismiss(string key)
+        {
+            var top = Current;
+            if (Queue.RemoveAll(q => q.Key == key) > 0 && Current != top) Present();
+        }
+        public void Answer(Notice n, NoticeAction a)
+        {
+            Touch();
+            Dismiss(n.Key);
+            if (a != null && a.Do != null) a.Do();
+        }
+        /// Una caricia lo calma, pero el cartel sigue ahi.
+        public void Pet()
+        {
+            Touch();
+            if (Current != null) { Current.Shown = Clock.Now; Current.Level = 0; Fire(NoticeChanged); }
+        }
+        public void Touch() { LastTouch = Clock.Now; }
+        public void Hush(int minutes) { QuietUntil = minutes > 0 ? Clock.Now.AddMinutes(minutes) : DateTime.MinValue; Touch(); Fire(NoticeChanged); }
+        void Snooze(Notice n, int min) { snoozed.Add(new KeyValuePair<DateTime, Notice>(Clock.Now.AddMinutes(min), n)); }
+
+        public int NagAfterMin { get { return new[] { 50, 25, 12 }[D.S.Intensity]; } }
+        /// 0 = recien le hiciste caso, 1 = esta por ir a buscarte.
+        public double Boredom { get { return Math.Max(0, Math.Min(1, (Clock.Now - LastTouch).TotalMinutes / (NagAfterMin * nagBackoff))); } }
+        public bool Calm { get { return Focusing || Quiet || FullScreen || Agenda.Current(Clock.Now) != null; } }
+
+        static readonly int[][] Steps = { new[] { 60, 150, 300 }, new[] { 20, 50, 100 }, new[] { 8, 22, 50 } };
+
+        void Escalate()
+        {
+            var n = Current;
+            if (n == null) return;
+            var now = Clock.Now;
+            var age = (now - n.Shown.Value).TotalSeconds;
+            if ((n.AutoCloseSec > 0 && age > n.AutoCloseSec) || (n.Expires.HasValue && now > n.Expires))
+            {
+                if (n.Key == "nag") { nagBackoff = Math.Min(4, nagBackoff * 2); LastTouch = now; }
+                Dismiss(n.Key); return;
+            }
+            int lvl = Steps[D.S.Intensity].Count(s => age >= s);
+            lvl = Math.Min(lvl, Math.Min(n.MaxLevel, Quiet || FullScreen ? 0 : 3));
+            bool up = lvl > n.Level;
+            if (lvl != n.Level) { n.Level = lvl; Fire(NoticeChanged); }
+            if (!Quiet && n.MaxLevel > 0 && n.Kind != Kind.Info && n.Rings < 6 && (up || (now - n.LastRing).TotalSeconds > 60))
+            { n.Rings++; n.LastRing = now; Ring("alarma"); }
+        }
+
+        public static string Ago(double min)
+        {
+            int m = (int)Math.Ceiling(min);
+            if (m < 60) return m + " min";
+            return m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min");
+        }
+
+        void Remind()
+        {
+            var now = Clock.Now;
+            foreach (var e in Agenda.Events)
+            {
+                if (e.AllDay || now >= e.Start.AddMinutes(5)) continue;
+                // El recordatorio mas cercano que ya toca; los anteriores se dan por hechos.
+                var due = D.S.Leads.Where(l => e.Start.AddMinutes(-l) <= now).OrderBy(l => l).ToList();
+                if (due.Count == 0 || fired.Contains(e.Key + due[0])) continue;
+                foreach (var l in due) fired.Add(e.Key + l);
+                ShowMeeting(e);
+            }
+        }
+        void ShowMeeting(Ev e)
+        {
+            var mins = (e.Start - Clock.Now).TotalMinutes;
+            var n = new Notice { Key = "ev:" + e.Key, Kind = Kind.Meeting, Expires = e.Start.AddMinutes(10),
+                Title = mins > 0.7 ? "En " + Ago(mins - 0.3) : mins > -1 ? "¡Ya empieza!" : "¡Ya empezó!",
+                Body = e.Title + " · " + e.Start.ToString("HH:mm") };
+            if (e.Link != "" && mins <= 6) n.Add("Entrar", () => OpenLink(e.Link)); else n.Add("Ya lo vi", () => { });
+            if (mins > 6) n.Add("En 5 min", () => Snooze(new Notice { Key = "ev:" + e.Key }, 5));
+            else if (e.Link != "") n.Add("Ya lo vi", () => { });
+            Show(n);
+        }
+
+        static bool Hit(string at, DateTime now, int windowMin)
+        {
+            TimeSpan t; if (string.IsNullOrEmpty(at) || !TimeSpan.TryParse(at, out t)) return false;
+            var m = (now.TimeOfDay - t).TotalMinutes; return m >= 0 && m < windowMin;
+        }
+        /// Tareas con hora, rutinas con hora y el rescate de rachas al final del dia.
+        void RemindMine()
+        {
+            var now = Clock.Now; if (UserAway) return;      // si no estas, espera a que vuelvas
+            foreach (var x in D.Tasks.Where(x => !x.Done && x.Reminded != day && Hit(x.At, now, 120)).ToList())
+            {
+                var t = x; t.Reminded = day; Store.Save(D); if (t.Id == D.FocusTask && Focusing) continue;
+                Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = "Son las " + now.ToString("HH:mm"), Body = "Toca: " + t.Title, Expires = now.AddHours(2) }
+                    .Add("Empezar", () => FocusOn(t)).Add("En 10 min", () => later.Add(new KeyValuePair<DateTime, Action>(Clock.Now.AddMinutes(10), () => t.Reminded = "")) ));
+            }
+            foreach (var x in DueToday.Where(x => !x.Kept(now) && x.Id != D.FocusHabit).ToList())
+            {
+                var h = x; int s = h.Streak;
+                if (h.Reminded != day && Hit(h.At, now, 180))
+                {
+                    h.Reminded = day; Store.Save(D);
+                    var n = new Notice { Key = "h:" + h.Id, Kind = Kind.Timer, Title = h.Title, Body = s > 0 ? "Llevas " + s + (s == 1 ? " vez." : " seguidas.") + (h.Minutes > 5 ? " Con 5 min ya cuenta." : "") : h.Minutes > 5 ? "Con 5 min ya cuenta." : "Es la hora que elegiste.", Expires = now.AddHours(3) };
+                    if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else { n.Add("Empezar", () => StartHabit(h)); if (h.Minutes > 5) n.Add("Solo 5", () => StartHabit(h, 5)); }
+                    n.Add("En 10 min", () => later.Add(new KeyValuePair<DateTime, Action>(Clock.Now.AddMinutes(10), () => h.Reminded = "")));
+                    Show(n);
+                }
+                else if (s >= 2 && h.Rescued != day && now.Hour >= 20 && now.Hour < 23 && Current == null && !Calm && !D.Running)
+                {
+                    h.Rescued = day; Store.Save(D);
+                    var n = new Notice { Key = "h:" + h.Id, Title = "Tu racha de " + s, Body = h.Title + (h.Shields > 0 ? ". Hoy puedes hacerla o dejar que la cubra un escudo." : h.Minutes > 5 ? ". Con 5 min la mantienes." : ". Todavía hay tiempo."), MaxLevel = 1, AutoCloseSec = 180 };
+                    if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else n.Add("Solo " + h.Mini + " min", () => StartHabit(h, h.Mini));
+                    Show(n.Add("Hoy no", () => { }));
+                }
+            }
+            foreach (var l in later.Where(l => l.Key <= now).ToList()) { later.Remove(l); l.Value(); }
+        }
+        readonly List<KeyValuePair<DateTime, Action>> later = new List<KeyValuePair<DateTime, Action>>();
+
+        void Greet()
+        {
+            var now = Clock.Now;
+            if (!D.Welcomed)
+            {
+                D.Welcomed = true; D.GreetedDay = day;
+                Show(new Notice { Key = "hola", Title = "¡Hola! Soy " + D.S.PetName, Body = "Te aviso lo que se viene. ¿Conectamos tu calendario?", MaxLevel = 1 }
+                    .Add("Conectar", () => OpenSettings()).Add("Después", () => { }));
+                Store.Save(D); return;
+            }
+            // Espera a la primera lectura del calendario para no saludar con datos incompletos.
+            if (Agenda.Connected && Agenda.LastSync == null && Agenda.Error == "") return;
+            if (D.GreetedDay != day && now.Hour >= 5 && !UserAway)
+            {
+                D.GreetedDay = day; Store.Save(D);
+                var evs = Agenda.Day(now).Where(e => !e.AllDay && e.Start > now).ToList();
+                var pend = D.Tasks.Count(t => !t.Done);
+                var body = evs.Count == 0 ? "Sin reuniones por delante." : (evs.Count == 1 ? "Una cosa en agenda" : evs.Count + " cosas en agenda") + ", la primera a las " + evs[0].Start.ToString("HH:mm") + ".";
+                if (pend > 0) body += pend == 1 ? " Y una tarea pendiente." : " Y " + pend + " tareas pendientes.";
+                Show(new Notice { Key = "hola", Title = "¿Qué hacemos hoy?", Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver el día", () => OpenWidget()));
+            }
+            if (D.TomorrowDay != day && now.Hour >= 18 && now.Hour < 23 && !UserAway && Current == null && !Calm)
+            {
+                D.TomorrowDay = day; Store.Save(D);
+                var tm = Agenda.Day(now.Date.AddDays(1));
+                if (tm.Count > 0)
+                {
+                    var f = tm.FirstOrDefault(e => !e.AllDay) ?? tm[0];
+                    Show(new Notice { Key = "manana", Title = tm.Count == 1 ? "Mañana: 1 cosa" : "Mañana: " + tm.Count + " cosas",
+                        Body = f.Title + (f.AllDay ? " (todo el día)" : " · " + f.Start.ToString("HH:mm")), MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver semana", () => OpenWidget()));
+                }
+            }
+        }
+
+        void Nag()
+        {
+            var h = Clock.Now.Hour;
+            if (Current != null || Calm || UserAway || D.Running || h < 8 || h >= 22 || Boredom < 1) return;
+            var t = TopTask;
+            var n = new Notice { Key = "nag", Title = "¿En qué andamos?", MaxLevel = 3, AutoCloseSec = 180 };
+            if (t != null) { n.Body = "¿Le damos a \"" + t.Title + "\"?"; n.Add("Solo 5 min", () => FocusOn(t, 5)); }
+            else { n.Body = "No hay nada anotado para hoy."; n.Add("Anotar algo", () => OpenWidget()); }
+            n.Add("Ahora no", () => nagBackoff = Math.Min(4, nagBackoff * 2));
+            Show(n);
+        }
+
+        /// Dos veces por segundo.
+        public void Tick()
+        {
+            if (Clock.Today != day) { RollDay(); Save(); }
+            if (UserAway && Current == null) LastTouch = LastTouch.AddSeconds(0.5);  // si no estas, no se aburre
+            if (D.Running && D.Phase != Phase.Idle)
+            {
+                if (Resting && !breakWarned && SecondsLeft <= 60)
+                {
+                    breakWarned = true;
+                    Show(new Notice { Key = "timer", Title = "Queda 1 minuto", Body = "Ve cerrando el descanso.", MaxLevel = 0, AutoCloseSec = 15 });
+                }
+                if (SecondsLeft <= 0) PhaseEnded();
+            }
+            Remind(); RemindMine();
+            foreach (var s in snoozed.Where(x => x.Key <= Clock.Now).ToList())
+            {
+                snoozed.Remove(s);
+                var e = Agenda.Events.FirstOrDefault(x => "ev:" + x.Key == s.Value.Key);
+                if (e != null && Clock.Now < e.Start.AddMinutes(5)) ShowMeeting(e);
+            }
+            Greet(); Nag(); Escalate();
+            Agenda.Poll();
+            Fire(Ticked);
+        }
+    }
+}

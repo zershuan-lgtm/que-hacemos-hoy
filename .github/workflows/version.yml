@@ -1,0 +1,31 @@
+name: Publicar version
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar
+        shell: powershell
+        run: .\build.ps1 -Test
+      - name: La etiqueta coincide con la version del programa
+        shell: powershell
+        run: |
+          $v = (Get-Item 'dist\Que hacemos hoy.exe').VersionInfo.FileVersion
+          if ("$env:GITHUB_REF_NAME.0" -ne "v$v") { throw "La etiqueta es $env:GITHUB_REF_NAME pero el programa dice $v" }
+      - name: Publicar con las notas del CHANGELOG
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $n = $env:GITHUB_REF_NAME.TrimStart('v'); $t = [IO.File]::ReadAllText("$PWD\CHANGELOG.md")
+          $m = [regex]::Match($t, "(?ms)^## \[$([regex]::Escape($n))\][^\n]*\n(.*?)(?=^## |\z)")
+          if (-not $m.Success) { throw "Falta la seccion $n en CHANGELOG.md" }
+          [IO.File]::WriteAllText("$PWD\notas.md", $m.Groups[1].Value.Trim())
+          gh release create $env:GITHUB_REF_NAME 'dist\Que hacemos hoy.exe' --title $env:GITHUB_REF_NAME --notes-file notas.md --verify-tag
+          if ($LASTEXITCODE) { throw 'No se pudo publicar' }

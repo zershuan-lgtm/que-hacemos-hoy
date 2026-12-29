@@ -1,0 +1,78 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+
+namespace QueHacemosHoy
+{
+    static class Native
+    {
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct LASTINPUT { public uint cb, time; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUT l);
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+
+        const uint NOSIZE = 1, NOMOVE = 2, NOZ = 4, NOACT = 16;
+        static IntPtr H(Window w) { return new WindowInteropHelper(w).Handle; }
+
+        public static Point Cursor { get { POINT p; GetCursorPos(out p); return new Point(p.X, p.Y); } }
+        public static double IdleSeconds
+        {
+            get { var l = new LASTINPUT { cb = 8 }; GetLastInputInfo(ref l); return unchecked((uint)Environment.TickCount - l.time) / 1000.0; }
+        }
+        /// Juego, video o presentacion a pantalla completa.
+        public static bool FullScreen { get { int s; return SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4; } }
+
+        public static void ToolWindow(Window w, bool noActivate)
+        {
+            SetLong(H(w), -20, new IntPtr(GetLong(H(w), -20).ToInt64() | (noActivate ? 0x08000080L : 0x80L)));
+        }
+        /// Cuelga la ventana del escritorio: asi sobrevive a Win+D.
+        public static void StickToDesktop(Window w, bool stick) { SetLong(H(w), -8, stick ? FindWindow("Progman", null) : IntPtr.Zero); }
+        public static void ToBottom(Window w) { SetWindowPos(H(w), new IntPtr(1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
+        public static void ToTopMost(Window w) { SetWindowPos(H(w), new IntPtr(-1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
+        public static void Move(Window w, double x, double y) { SetWindowPos(H(w), IntPtr.Zero, (int)Math.Round(x), (int)Math.Round(y), 0, 0, NOSIZE | NOZ | NOACT); }
+
+        // ---------- Vidrio: ventana aparte, detras del panel, que desenfoca lo que haya debajo ----------
+        [StructLayout(LayoutKind.Sequential)] struct Accent { public int State, Flags, Color, Anim; }
+        [StructLayout(LayoutKind.Sequential)] struct AttrData { public int Attr; public IntPtr Data; public int Size; }
+        [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref AttrData d);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+
+        public class Blur : IDisposable
+        {
+            readonly HwndSource src; readonly Window over; bool shown;
+            public Blur(Window o)
+            {
+                over = o; src = new HwndSource(new HwndSourceParameters("Vidrio") { WindowStyle = unchecked((int)0x80000000), ExtendedWindowStyle = 0x08000080, Width = 10, Height = 10, PositionX = -4000 });
+                src.CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
+                int round = 2, none = unchecked((int)0xFFFFFFFE); DwmSetWindowAttribute(src.Handle, 33, ref round, 4); DwmSetWindowAttribute(src.Handle, 34, ref none, 4);   // esquinas de Windows, sin borde
+            }
+            public void Tint(System.Windows.Media.Color c, double alpha)
+            {
+                var a = new Accent { State = 4, Flags = 0, Color = (int)Math.Max(1, alpha * 255) << 24 | c.B << 16 | c.G << 8 | c.R };
+                var p = Marshal.AllocHGlobal(16); try { Marshal.StructureToPtr(a, p, false); var d = new AttrData { Attr = 19, Data = p, Size = 16 }; SetWindowCompositionAttribute(src.Handle, ref d); } finally { Marshal.FreeHGlobal(p); }
+            }
+            /// Justo debajo del panel, un pelo mas chica para que no asome.
+            public void Follow(double radius, double bottom)
+            {
+                if (!shown || src.IsDisposed) return; var own = GetLong(H(over), -8); if (GetLong(src.Handle, -8) != own) SetLong(src.Handle, -8, own);   // mismo dueno: si no, quedaria detras del escritorio
+                RECT r; GetWindowRect(H(over), out r); var k = PresentationSource.FromVisual(over); double s = k == null ? 1 : k.CompositionTarget.TransformToDevice.M11;
+                // Windows solo redondea a 8: entra lo justo para que sus esquinas caigan dentro de la curva del panel.
+                int m = (int)Math.Ceiling(s * Math.Max(1, (radius - 8) * .3)), nw = r.R - r.L - 2 * m, nh = r.B - r.T - 2 * m - (int)(bottom * s);
+                SetWindowPos(src.Handle, H(over), r.L + m, r.T + m, nw, nh, NOACT);
+            }
+            public void Show(bool on) { if (on == shown || src.IsDisposed) return; shown = on; ShowWindow(src.Handle, on ? 8 : 0); }
+            public void Dispose() { if (!src.IsDisposed) src.Dispose(); }
+        }
+    }
+}
