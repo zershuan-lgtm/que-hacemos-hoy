@@ -12,7 +12,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("¿Qué hacemos hoy?")]
 [assembly: AssemblyProduct("¿Qué hacemos hoy?")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace QueHacemosHoy
@@ -20,7 +20,7 @@ namespace QueHacemosHoy
     class App : Application
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "QueHacemosHoy";
-        Data data; Agenda agenda; Brain brain; WidgetWindow widget; PetWindow pet; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
+        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
         static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
         static string dest;     // --destino: instalar en otra carpeta (pruebas)
         static string InstallDir { get { return dest ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "QueHacemosHoy"); } }
@@ -68,7 +68,7 @@ namespace QueHacemosHoy
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
             brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings();
-            BuildMenu(); NewWidget(); NewPet();
+            BuildMenu(); NewWidget(); NewToast();
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); };
@@ -87,16 +87,14 @@ namespace QueHacemosHoy
             bool swap = false; var me = widget;
             // Fuente o forma nuevas: panel nuevo en el mismo lugar y en la misma pagina.
             me.Rebuild = () => { var at = me.SettingsAt; swap = true; NewWidget(); widget.ShowPage("ajustes"); widget.SettingsAt = at; me.Close(); };
-            me.PetResized = () => { if (pet != null) pet.Resize(); };
             me.InstallUpdate = Update;
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
-        void NewPet()
+        void NewToast()
         {
-            pet = new PetWindow(brain) { Menu = OpenMenu, DoubleClick = () => widget.Reveal() };
-            pet.Closed += (s, e) => { if (!quitting) Later(1, NewPet); };
-            pet.Show();
+            toast = new ToastWindow(brain); toast.Closed += (s, e) => { if (!quitting) Later(1, NewToast); };
+            toast.OnNotice();      // por si ya habia un aviso esperando
         }
         static void Later(double sec, Action a) { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(sec) }; t.Tick += (s, e) => { t.Stop(); a(); }; t.Start(); }
 
@@ -116,13 +114,11 @@ namespace QueHacemosHoy
             menu.Items.Add(new WF.ToolStripSeparator());
             if (brain.Quiet) add("Volver a avisarme (silencio hasta " + brain.QuietUntil.ToString("HH:mm") + ")", () => brain.Hush(0));
             else { add("Silencio por 30 min", () => brain.Hush(30)); add("Silencio por 2 horas", () => brain.Hush(120)); }
-            if (pet != null) add(pet.IsVisible ? "Esconder a " + data.S.PetName : "Traer a " + data.S.PetName, () => { if (pet.IsVisible) pet.Hide(); else pet.Show(); });
             menu.Items.Add(new WF.ToolStripSeparator());
             add("Ajustes", () => widget.OpenSettings());
             add("Buscar actualizaciones", () => widget.OpenUpdates());
             add("Salir", Quit);
         }
-        void OpenMenu() { FillMenu(); menu.Show(WF.Cursor.Position); Native.SetForegroundWindow(menu.Handle); }
         void Quit() { quitting = true; Store.Save(data); tray.Visible = false; tray.Dispose(); Shutdown(); }
 
         static bool AutoRun

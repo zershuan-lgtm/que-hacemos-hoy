@@ -4,6 +4,15 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.0.0] - 2026-12-29
+
+### Cambiado
+- Los avisos salen en una tarjeta abajo a la derecha.
+- Ícono nuevo.
+
+### Quitado
+- Las mascotas, sus voces, sus accesorios y sus ajustes.
+
 ## [2.1.0] - 2026-12-29
 
 ### Nuevo

@@ -7,7 +7,6 @@ namespace QueHacemosHoy { static class Shots {
     var dir = a[0]; new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; Store.Dir = Path.Combine(dir, "datos"); Theme.Apply(new Settings());
     if (a.Length > 1) { Icon(a[1]); return; }
     var now = new DateTime(2026,12,29,14,40,20); Clock.Source = () => now;
-    var pets = new WrapPanel { Width = 1240, Background = new SolidColorBrush(Color.FromRgb(0x6A,0x8C,0x9A)) };
     foreach (var dark in new[]{false,true}) {
       var d = new Data { Welcomed = true, GreetedDay = Clock.Today, PomosToday = 2, Cycle = 2, PomoDay = Clock.Today }; d.S.Dark = dark; d.S.Glass = false; d.S.Volume = 0; var ag = new Agenda(d); var b = new Brain(d, ag); Theme.Apply(d.S);
       d.S.City = "París, Isla de Francia, Francia"; b.Sky.Read(Fake.Sky(now, dark ? 61 : 2, i => i < 18 ? 12 : 6, i => i >= now.Hour + 2 ? 60 : 0, i => i % 24 < 14 ? 2 : 61));
@@ -22,22 +21,19 @@ namespace QueHacemosHoy { static class Shots {
       w0 = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w0.Show(); Pump(1.2); Png(w0.Root,384,856,dir+"/mini-"+(dark?"oscuro":"claro")+".png"); w0.ShowPage("ajustes"); w0.SettingsAt = 640; Pump(.6); foreach (var bt in Find(w0)) if (System.Windows.Automation.AutomationProperties.GetName(bt) == "Color de Principal") { bt.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break; } Pump(.3); Png(w0.Root,384,856,dir+"/ajustes-"+(dark?"oscuro":"claro")+".png"); w0.Close();
     }
     Theme.Apply(new Settings());
-    for (int i = 0; i < 20; i++) {
-      var d = new Data { Welcomed = true }; d.S.Volume = 0; int kd = i / 4; d.S.Animal = Critter.Kinds[kd]; d.S.Wear = i % 4 == 1 ? "" : Brain.Wear[1 + (kd + i % 4) % 6]; var b = new Brain(d, new Agenda(d)); if (i%4==1) b.StartPhase(i%8==1 ? Phase.Focus : Phase.Short);
-      var p = new PetWindow(b) { Live = false, ShowActivated = false }; p.Show();
-      if (i%4==2 && kd%2==0) b.Show(new Notice { Key="a", Kind=Kind.Meeting, Title="En 15 min", Body="Reunión con el cliente por la casa · 15:00" }.Add("Ya lo vi", null).Add("En 5 min", null));
-      if (i%4==2 && kd%2==1) b.Show(new Notice { Key="a", Kind=Kind.Timer, Title="¡A descansar!", Body="5 min. Estira las piernas y toma agua." }.Add("Descansar", null).Add("5 min más", null));
-      if (i%4==3) { b.AddTask("x"); b.Toggle(d.Tasks[0]); }
-      for (int k = 0; k < (i%4==3 ? 14 : 100); k++) p.Animate(.016); if (i%4==0 && kd<3 && kd>0) { p.TestWings(); } Pump(i%4==2 ? 1 : .1);
-      var f = Path.Combine(dir, "p" + i + ".png"); Png(p.Root, 300, 400, f, 1); p.Close();
-      var im = new BitmapImage(); im.BeginInit(); im.CacheOption = BitmapCacheOption.OnLoad; im.UriSource = new Uri(Path.GetFullPath(f)); im.EndInit(); pets.Children.Add(new Image { Source = im, Width = 300, Height = 400 }); File.Delete(f);
+    var cards = new StackPanel { Background = new SolidColorBrush(Color.FromRgb(0x6A,0x8C,0x9A)) }; var nd = new Data { Welcomed = true }; nd.S.Volume = 0; var nb = new Brain(nd, new Agenda(nd)); var tw = new ToastWindow(nb);
+    foreach (var n in new[] { new Notice { Key="a", Kind=Kind.Meeting, Title="En 15 min", Body="Reunión con el cliente por la casa · 15:00" }.Add("Ya lo vi", null).Add("En 5 min", null), new Notice { Key="b", Kind=Kind.Timer, Title="¡A descansar!", Body="5 min. Estira las piernas y toma agua." }.Add("Descansar", null).Add("5 min más", null), new Notice { Key="c", Title="¿En qué andamos?", Body="¿Le damos a \"Mandar presupuesto\"?" }.Add("Solo 5 min", null).Add("Ahora no", null) }) {
+      nb.Queue.Clear(); nb.Show(n); Pump(.7); double w = tw.ActualWidth, h = tw.ActualHeight; var r = new RenderTargetBitmap((int)(w*1.5),(int)(h*1.5),144,144,PixelFormats.Pbgra32); r.Render((Visual)tw.Content); cards.Children.Add(new Image { Source = r, Width = w, Height = h });
     }
-    pets.Measure(new Size(1240, 9000)); pets.Arrange(new Rect(pets.DesiredSize)); Png(pets, 1240, 2000, dir + "/mascota.png", 1);
+    tw.Close(); cards.Measure(new Size(360, 900)); cards.Arrange(new Rect(cards.DesiredSize)); Png(cards, cards.DesiredSize.Width, cards.DesiredSize.Height, dir + "/avisos.png");
   }
   static void Icon(string file) {
-    var ax = new Critter("gato"); ax.Mood = Mood.Happy; ax.Pose(); var c = new Canvas { Width=256, Height=256 };
+    var c = new Canvas { Width=256, Height=256 };
     var bg = new Border { Width=256, Height=256, CornerRadius=new CornerRadius(62), Background = new SolidColorBrush(Color.FromRgb(0x2C,0xCB,0xB4)) }; c.Children.Add(bg);
-    var g = new Canvas { RenderTransform = new TransformGroup { Children = { new ScaleTransform(1.42,1.42), new TranslateTransform(128, 262) } } }; g.Children.Add(ax.Outline); g.Children.Add(ax.Back); g.Children.Add(ax.Front); c.Children.Add(g); c.Clip = new RectangleGeometry(new Rect(0,0,256,256),62,62);
+    // Un reloj de cocina: el mismo del pomodoro
+    Action<string, string, double> P = (path, col, st) => { var b = (Brush)new BrushConverter().ConvertFromString(col); c.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(path), Fill = st == 0 ? b : null, Stroke = st > 0 ? b : null, StrokeThickness = st, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); };
+    P("M128,40 a88,88 0 1 0 .01,0 Z", "#FFFFFF", 0); P("M128,128 V58 A70,70 0 0 1 188.6,163 Z", "#FFCB2E", 0); P("M128,128 V72 M128,128 L170,152", "#14284B", 17); P("M128,112 a16,16 0 1 0 .01,0 Z", "#E32662", 0);
+    c.Clip = new RectangleGeometry(new Rect(0,0,256,256),62,62);
     c.Measure(new Size(256,256)); c.Arrange(new Rect(0,0,256,256)); var sizes = new[]{256,64,48,32,16}; var data = new List<byte[]>();
     foreach (var s in sizes) { var r = new RenderTargetBitmap(s,s,96.0*s/256,96.0*s/256,PixelFormats.Pbgra32); r.Render(c); var m = new MemoryStream(); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); e.Save(m); data.Add(m.ToArray()); }
     using (var w = new BinaryWriter(File.Create(file))) { w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length); int off = 6+16*sizes.Length; for (int i=0;i<sizes.Length;i++) { w.Write((byte)(sizes[i]%256)); w.Write((byte)(sizes[i]%256)); w.Write((short)0); w.Write((short)1); w.Write((short)32); w.Write(data[i].Length); w.Write(off); off += data[i].Length; } foreach (var x in data) w.Write(x); }

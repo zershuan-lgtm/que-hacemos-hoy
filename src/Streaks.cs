@@ -108,13 +108,7 @@ namespace QueHacemosHoy
             var bar = new Grid { Height = 12, Margin = new Thickness(0, 6, 0, 5) }.With(new Border { CornerRadius = new CornerRadius(6) }.Res(Border.BackgroundProperty, "PinkEdge"), fill);
             var c = U.Col(U.Cols("* auto").With(new BubbleText("Nivel " + l, 27, "OnPink"), U.Text(wins == 0 ? "Hoy: a sumar la primera" : wins == 1 ? "1 cosa hecha hoy" : wins + " cosas hechas hoy", 13, "OnPink").At(1)), bar,
                 U.Text("Faltan " + (Brain.XpFor(l + 1) - D.Xp) + " puntos para el nivel " + (l + 1), 13, "OnPink"));
-            var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            for (int i = 0; i < Brain.Wear.Length; i++)
-            {
-                var k = Brain.Wear[i]; bool have = i == 0 || l > i, on = D.S.Wear == k;
-                var b = U.TextBtn(!have ? k + " (nivel " + (i + 1) + ")" : k == "" ? "Sin nada" : k, on ? "Yellow" : "Rose", on ? "YellowEdge" : "PinkEdge", on ? "OnYellow" : "Dark", () => { D.S.Wear = k; brain.Save(); }, 32, 12); b.IsEnabled = have; b.Padding = new Thickness(10, 0, 10, 0); w.Children.Add(b.M(0, 0, 6, 5));
-            }
-            c.Children.Add(w); return U.Block(c, "Pink", "PinkEdge", 22, new Thickness(14, 9, 12, 7), 6).M(0, 0, 2, 9);
+            return U.Block(c, "Pink", "PinkEdge", 22, new Thickness(14, 9, 12, 7), 6).M(0, 0, 2, 9);
         }
 
         FrameworkElement HabitCard(Habit h)

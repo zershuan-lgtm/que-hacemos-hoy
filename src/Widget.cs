@@ -31,7 +31,6 @@ namespace QueHacemosHoy
         public bool Desktop = true;            // false en las capturas de prueba
         public Action<bool> SetAutoRun = b => { }; public Func<bool> GetAutoRun = () => false;
         public Action InstallMe;               // null si ya esta instalada
-        public Action PetResized = () => { };
         public Action ThemeChanged = () => { };
 
         public WidgetWindow(Brain b)
@@ -441,18 +440,12 @@ namespace QueHacemosHoy
             vol.ValueChanged += (s, e) => D.S.Volume = (int)vol.Value;
             vol.PreviewMouseUp += (s, e) => { save(); Sound.Play("aviso", D.S.Tone, D.S.Volume); };
             vol.LostKeyboardFocus += (s, e) => save();
-            var size = new Slider { Minimum = 60, Maximum = 200, Value = D.S.PetSize, SmallChange = 5, LargeChange = 20, TickFrequency = 5, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true }.Named("Tamaño de la mascota"); var sizeText = U.Text(D.S.PetSize + " %", 13); sizeText.Width = 44;
-            size.ValueChanged += (s, e) => { D.S.PetSize = (int)size.Value; sizeText.Text = D.S.PetSize + " %"; PetResized(); saveSoon(); };
-            var name = new TextBox { Text = D.S.PetName, MaxLength = 16 }; var nameBox = U.Input(name, "Nombre", 40);
-            ((UIElement)nameBox.Children[1]).Visibility = D.S.PetName == "" ? Visibility.Visible : Visibility.Collapsed;
-            name.TextChanged += (s, e) => { if (name.Text.Trim() != "") D.S.PetName = name.Text.Trim(); }; name.LostKeyboardFocus += (s, e) => save();
 
             var col = U.Col(
                 Section("Google Calendar", cals, how, open, U.Input(url, "Pega aquí la dirección").M(0, 8, 0, 0), go, msg,
                     U.Wrap("Ese enlace es privado: queda cifrado en esta PC y solo sirve para leer.", 12).M(0, 8, 0, 0)),
                 ModSection(),
-                Section("Mascota", U.Chips(Critter.Names, i => D.S.Animal == Critter.Kinds[i], i => { D.S.Animal = Critter.Kinds[i]; brain.Save(); }), nameBox.M(0, 4, 0, 0),
-                    U.Toggle("Que hable", "Miau, guau y otros sonidos cuando te busca", D.S.Voices, v => { D.S.Voices = v; save(); if (v) Sound.Voice(D.S.Animal, D.S.Volume); }), U.Cols("auto * auto").M(0, 5, 0, 0).With(U.Text("Tamaño", 14).M(0, 0, 10, 0), size.At(1), sizeText.At(2).M(8, 0, 0, 0)), U.Text("Cuánto insiste", 14).M(0, 6, 0, 6),
+                Section("Cuánto insisten los avisos",
                     U.Chips(new[] { "Tranqui", "Normal", "Intenso" }, i => D.S.Intensity == i, i => { D.S.Intensity = i; save(); })),
                 LookSection(),
                 Section("Reloj",
@@ -468,8 +461,8 @@ namespace QueHacemosHoy
                     U.Chips(leads.Select(l => l == 0 ? "Al empezar" : l == 60 ? "1 h" : l + " min"), i => D.S.Leads.Contains(leads[i]), i => { if (!D.S.Leads.Remove(leads[i])) D.S.Leads.Add(leads[i]); save(); })),
                 Section("Alarma",
                     U.Chips(Sound.Tones, i => Sound.Pick(D.S.Tone) == Sound.Tones[i], i => { D.S.Tone = Sound.Tones[i]; save(); Sound.Play("alarma", D.S.Tone, D.S.Volume); }),
-                    U.Cols("auto *").With(U.Text("Volumen", 14).M(0, 0, 10, 0), vol.At(1)), U.Wrap("Instrumentos y voces grabados por personas, de Freesound (licencia CC0): hollandm, moodyfingers, DarkNightPrincess, qubodup, Caap y más.", 12).M(0, 8, 0, 0)),
-                Section("Juego", U.Toggle("Puntos, niveles y premios", "Las rachas siguen aunque lo apagues", D.S.Game, v => { D.S.Game = v; brain.Save(); })),
+                    U.Cols("auto *").With(U.Text("Volumen", 14).M(0, 0, 10, 0), vol.At(1)), U.Wrap("Instrumentos grabados por personas, de Freesound (licencia CC0): hollandm, moodyfingers y Reitanna.", 12).M(0, 8, 0, 0)),
+                Section("Juego", U.Toggle("Puntos y niveles", "Las rachas siguen aunque lo apagues", D.S.Game, v => { D.S.Game = v; brain.Save(); })),
                 Section("Ventana",
                     U.Toggle("Abrir al prender la PC", "", GetAutoRun(), v => SetAutoRun(v)),
                     U.Toggle("Siempre por encima", "Si no, vive pegado al escritorio", D.S.OnTop, v => { D.S.OnTop = v; save(); ApplyLayer(); })));
