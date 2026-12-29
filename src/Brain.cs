@@ -43,9 +43,10 @@ namespace QueHacemosHoy
         bool breakWarned;
         string day = Clock.Today;
 
+        public readonly Weather Sky;
         public Brain(Data d, Agenda a)
         {
-            D = d; Agenda = a;
+            D = d; Agenda = a; Sky = new Weather(d);
             a.Changed += () => Fire(Changed);
             RollDay();
         }
@@ -459,6 +460,7 @@ namespace QueHacemosHoy
                 var pend = D.Tasks.Count(t => !t.Done);
                 var body = evs.Count == 0 ? "Sin reuniones por delante." : (evs.Count == 1 ? "Una cosa en agenda" : evs.Count + " cosas en agenda") + ", la primera a las " + evs[0].Start.ToString("HH:mm") + ".";
                 if (pend > 0) body += pend == 1 ? " Y una tarea pendiente." : " Y " + pend + " tareas pendientes.";
+                if (Sky.Line != "") body = Sky.Line + " " + body;
                 Show(new Notice { Key = "hola", Title = "¿Qué hacemos hoy?", Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver el día", () => OpenWidget()));
             }
             if (D.TomorrowDay != day && now.Hour >= 18 && now.Hour < 23 && !UserAway && Current == null && !Calm)
@@ -508,7 +510,7 @@ namespace QueHacemosHoy
                 if (e != null && Clock.Now < e.Start.AddMinutes(5)) ShowMeeting(e);
             }
             Greet(); Nag(); Escalate();
-            Agenda.Poll();
+            Agenda.Poll(); Sky.Poll();
             Fire(Ticked);
         }
     }

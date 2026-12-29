@@ -13,11 +13,11 @@ namespace QueHacemosHoy
     /// Ventana de la mascota: camina por el piso, nada para ir a buscarte y levanta el cartel.
     class PetWindow : Window
     {
-        const double W = 300, H = 400, FX = 150, FY = 384;   // pies dentro de la ventana
-        const double S = .86;                                 // tamano del dibujo
+        double W, H, FX, FY, S;                              // ventana, pies dentro de ella y tamano del dibujo: los fija Resize
+        const double Sole = 6;                               // suela y contorno blanco, por debajo de los pies
         readonly Brain brain; Critter ax; string look = ""; readonly Random rnd = new Random();
-        readonly Canvas root = new Canvas { Width = W, Height = H }, behind = new Canvas(), body = new Canvas(), bits = new Canvas { IsHitTestVisible = false };
-        readonly Grid signHost = new Grid { Width = W }; readonly RotateTransform signR = new RotateTransform(); readonly TranslateTransform signT = new TranslateTransform();
+        readonly Canvas root = new Canvas(), behind = new Canvas(), body = new Canvas(), bits = new Canvas { IsHitTestVisible = false };
+        readonly Grid signHost = new Grid(); readonly RotateTransform signR = new RotateTransform(); readonly TranslateTransform signT = new TranslateTransform();
         readonly Rectangle stickL = Stick(), stickR = Stick();
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
         public bool Live = true; public Action Menu = () => { }, DoubleClick = () => { };
@@ -32,17 +32,16 @@ namespace QueHacemosHoy
 
         public PetWindow(Brain b)
         {
-            brain = b; Title = "Mascota"; Width = W; Height = H; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+            brain = b; Title = "Mascota"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; ResizeMode = ResizeMode.NoResize; Content = root; Left = -2000; Top = -2000;
             signHost.VerticalAlignment = VerticalAlignment.Bottom;
-            var signPos = new Grid { Width = W, Height = FY - 136 * S, RenderTransformOrigin = new Point(.5, 1) }; signPos.Children.Add(signHost);
+            signPos = new Grid { RenderTransformOrigin = new Point(.5, 1) }; signPos.Children.Add(signHost);
             signPos.RenderTransform = new TransformGroup { Children = { signR, signT } };
-            var pos = new TransformGroup { Children = { new ScaleTransform(S, S), new TranslateTransform(FX, FY) } };
+            var pos = new TransformGroup { Children = { petS, petT } };
             behind.RenderTransform = body.RenderTransform = pos; body.Cursor = behind.Cursor = Cursors.Hand; root.Children.Add(behind);
-            foreach (var s in new[] { stickL, stickR }) { s.Height = 108 * S + 8; s.RenderTransform = new TransformGroup { Children = { signR, signT } }; s.Visibility = Visibility.Hidden; Canvas.SetTop(s, FY - 140 * S); root.Children.Add(s); }
-            Canvas.SetLeft(stickL, FX - 46 * S - 3.5); Canvas.SetLeft(stickR, FX + 46 * S - 3.5);
+            foreach (var s in new[] { stickL, stickR }) { s.RenderTransform = new TransformGroup { Children = { signR, signT } }; s.Visibility = Visibility.Hidden; root.Children.Add(s); }
             stickL.RenderTransformOrigin = stickR.RenderTransformOrigin = new Point(.5, 1);
-            Dress();
+            Resize(); Dress();
             root.Children.Add(body); root.Children.Add(signPos); root.Children.Add(bits);
 
             MouseButtonEventHandler down = (s, e) => { if (e.ClickCount == 2) { pressed = false; DoubleClick(); return; } pressed = true; pressAt = Native.Cursor; grab = new Point(px - pressAt.X, py - pressAt.Y); body.CaptureMouse(); e.Handled = true; };
@@ -57,6 +56,17 @@ namespace QueHacemosHoy
             Loaded += (s, e) => { if (!Live) return; Native.ToolWindow(this, true); Settle(); timer.Start(); };
             timer.Interval = TimeSpan.FromMilliseconds(16); timer.Tick += (s, e) => Frame();
             OnNotice();
+        }
+
+        readonly ScaleTransform petS = new ScaleTransform(); readonly TranslateTransform petT = new TranslateTransform(); Grid signPos;
+        /// Aplica el tamano elegido. El cartel no cambia: tiene que leerse igual.
+        public void Resize()
+        {
+            S = .86 * Math.Max(60, Math.Min(200, brain.D.S.PetSize)) / 100; W = Math.Ceiling(Math.Max(300, 230 * S + 100)); H = Math.Ceiling(276 + 136 * S + Sole * S); FX = W / 2; FY = H - Sole * S;
+            Width = root.Width = signHost.Width = signPos.Width = W; Height = root.Height = H; signPos.Height = FY - 136 * S;
+            petS.ScaleX = petS.ScaleY = S; petT.X = FX; petT.Y = FY; lastX = double.NaN;
+            foreach (var s in new[] { stickL, stickR }) { s.Height = 108 * S + 8; Canvas.SetTop(s, FY - 140 * S); }
+            Canvas.SetLeft(stickL, FX - 46 * S - 3.5); Canvas.SetLeft(stickR, FX + 46 * S - 3.5);
         }
 
         /// Cambia de animal o de accesorio sin cerrar la ventana.
@@ -146,7 +156,7 @@ namespace QueHacemosHoy
         }
 
         // ---------- Movimiento ----------
-        double Floor { get { return area.Bottom; } }
+        double Floor { get { return area.Bottom - Sole * S * dpi; } }   // apoya la suela, no el centro del pie
         void Seek(double x, double y) { tx = x; ty = y; goal = true; }
 
         void Think(double dt)
@@ -164,7 +174,7 @@ namespace QueHacemosHoy
                 if (!goal && d > (lvl == 2 ? 420 : 290) * dpi || goal && d > 230 * dpi)
                 {
                     area = cs; double side = px < c.X ? -1 : 1; if (c.X + side * 210 * dpi < cs.Left + 150 * dpi || c.X + side * 210 * dpi > cs.Right - 150 * dpi) side = -side;
-                    Seek(c.X + side * 210 * dpi, Math.Min(cs.Bottom, Math.Max(cs.Top + H * dpi, c.Y + 110 * dpi)));
+                    Seek(c.X + side * 210 * dpi, Math.Min(cs.Bottom - Sole * S * dpi, Math.Max(cs.Top + H * dpi, c.Y + 110 * dpi)));
                 }
                 else if (d <= 230 * dpi) goal = false;
                 return;
@@ -197,7 +207,7 @@ namespace QueHacemosHoy
                 if (d < 4) goal = false; else { wantX = dx / d * v; wantY = dy / d * v; }
             }
             double k = 1 - Math.Exp(-dt * 7); vx += (wantX - vx) * k; vy += (wantY - vy) * k; px += vx * dt; py += vy * dt;
-            double m = (shown != null ? 150 : 70) * dpi;
+            double m = (shown != null ? 150 : 81 * S) * dpi;
             px = Math.Max(area.Left + m, Math.Min(area.Right - m, px));
             if (py > Floor && vy >= -1) { py = Floor; vy = 0; }
             if (shown != null) py = Math.Max(area.Top + H * dpi * .98, py);
@@ -263,7 +273,7 @@ namespace QueHacemosHoy
 
             // El cartel se balancea con retraso
             double pull = -vx / dpi * .035 + (lvl >= 2 ? Math.Sin(t * 14) * 5 : lvl == 1 ? Math.Sin(t * 6) * 3 : Math.Sin(t * 1.6) * 1.2);
-            signV += ((pull - signA) * 170 - signV * 9) * dt; signA = Math.Max(-13, Math.Min(13, signA + signV * dt)); signR.Angle = signA; signT.Y = -ax.Lift + ax.Squash * 40;
+            signV += ((pull - signA) * 170 - signV * 9) * dt; signA = Math.Max(-13, Math.Min(13, signA + signV * dt)); signR.Angle = signA; signT.Y = -ax.Lift * S + ax.Squash * 40;
 
             if (t > nextBit) { nextBit = t + (swimming ? .12 : 1.5); if (swimming) Emit(Swims ? "bubble" : "spark1", 1); else if (asleep) Emit("z", 1); }
             foreach (var p in live.ToList())

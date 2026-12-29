@@ -15,7 +15,7 @@ namespace QueHacemosHoy
 {
     partial class WidgetWindow : Window
     {
-        const double W = 384, H = 776;
+        const double W = 384, H = 856;
         static readonly CultureInfo Es = new CultureInfo("es-ES");
         readonly Brain brain; readonly Data D;
         readonly Grid root = new Grid { Width = W, Height = H };
@@ -31,6 +31,7 @@ namespace QueHacemosHoy
         public bool Desktop = true;            // false en las capturas de prueba
         public Action<bool> SetAutoRun = b => { }; public Func<bool> GetAutoRun = () => false;
         public Action InstallMe;               // null si ya esta instalada
+        public Action PetResized = () => { };
         public Action ThemeChanged = () => { };
 
         public WidgetWindow(Brain b)
@@ -66,8 +67,8 @@ namespace QueHacemosHoy
             today = BuildToday(); week = new Grid(); streaks = new Grid(); settings = new Grid();
             Go(today, false);
 
-            brain.Changed += OnChanged; brain.Ticked += OnTick; brain.Gained += FlyPoints;
-            Closed += (s, e) => { brain.Changed -= OnChanged; brain.Ticked -= OnTick; brain.Gained -= FlyPoints; if (blur != null) blur.Dispose(); };
+            brain.Changed += OnChanged; brain.Ticked += OnTick; brain.Gained += FlyPoints; brain.Sky.Changed += OnSky;
+            Closed += (s, e) => { brain.Changed -= OnChanged; brain.Ticked -= OnTick; brain.Gained -= FlyPoints; brain.Sky.Changed -= OnSky; if (blur != null) blur.Dispose(); };
             Loaded += (s, e) => { Place(); title.Wave(); WatchGlass(); };
             PreviewMouseDown += (s, e) => brain.Touch();
             PreviewKeyDown += (s, e) => { brain.Touch(); if (e.Key == Key.Escape && page != today) Go(today); };
@@ -97,20 +98,20 @@ namespace QueHacemosHoy
         public void Reveal() { Show(); Topmost = true; Topmost = D.S.OnTop; Activate(); Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle); title.Wave(); }
         public void OpenSettings() { Reveal(); Go(settings); }
         public void OpenToday() { Reveal(); Go(today); entry.Focus(); }
-        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "ajustes" ? settings : today, false); }
+        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "clima" ? forecast : p == "ajustes" ? settings : today, false); }
         public Grid Root { get { return root; } }
 
         void Go(Grid p, bool anim = true)
         {
             if (p == page) return;
-            int dir = p == settings || page == settings ? 0 : Index(p) < Index(page) ? -1 : 1;
+            int dir = p == settings || page == settings || p == forecast || page == forecast ? 0 : Index(p) < Index(page) ? -1 : 1;
             page = p; pageHost.Children.Clear();
-            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == settings) FillSettings();
+            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == settings) FillSettings(); if (p == forecast) FillForecast();
             pageHost.Children.Add(p);
             if (anim) U.SlideIn(p, dir * 70, dir == 0 ? 60 : 0);
-            tabBlob.Visibility = p == settings ? Visibility.Hidden : Visibility.Visible;
+            tabBlob.Visibility = p == settings || p == forecast ? Visibility.Hidden : Visibility.Visible;
             var t = tabBlob.RenderTransform as TranslateTransform; if (t == null) tabBlob.RenderTransform = t = new TranslateTransform();
-            t.BeginAnimation(TranslateTransform.XProperty, U.Anim(t.X, p == settings ? 0 : Index(p) * Tab, 450, new BackEase { Amplitude = .6, EasingMode = EasingMode.EaseOut }));
+            t.BeginAnimation(TranslateTransform.XProperty, U.Anim(t.X, p == settings || p == forecast ? 0 : Index(p) * Tab, 450, new BackEase { Amplitude = .6, EasingMode = EasingMode.EaseOut }));
             ((TextBlock)tabToday.Content).Res(TextBlock.ForegroundProperty, p == today ? "OnYellow" : "Ink");
             ((TextBlock)tabWeek.Content).Res(TextBlock.ForegroundProperty, p == week ? "OnYellow" : "Ink"); ((TextBlock)tabStreaks.Content).Res(TextBlock.ForegroundProperty, p == streaks ? "OnYellow" : "Ink");
             tuneBtn.Content = U.Icon(p == settings ? "x" : "tune", 20, "Ink");
@@ -154,10 +155,9 @@ namespace QueHacemosHoy
         Grid BuildToday()
         {
             var g = new Grid();
-            for (int i = 0; i < 5; i++) g.RowDefinitions.Add(new RowDefinition { Height = i == 3 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-
+            
             var timerRight = U.Col(U.Cols("auto * auto").With(phase, dots.At(2)), digits.M(0, 0, 0, 0), under, controls).M(14, 0, 0, 0);
-            var timer = U.Block(U.Cols("auto *").With(pie, timerRight.At(1)), "Pink", "PinkEdge", 24, new Thickness(14, 13, 14, 12), 6).M(0, 10, 0, 0);
+            var timer = U.Block(U.Cols("auto *").With(pie, timerRight.At(1)), "Pink", "PinkEdge", 24, new Thickness(14, 13, 14, 12), 6);
 
             Action add = () =>
             {
@@ -168,15 +168,15 @@ namespace QueHacemosHoy
             entry.KeyDown += (s, e) => { if (e.Key == Key.Enter) { justAdded = "?"; add(); } };
             var addRow = U.Cols("* auto").M(0, 5, 0, 8).With(U.Input(entry, "Anota algo (ej: llamar a Ana 18:30)"), U.Btn(U.Icon("plus", 22, "OnYellow", 4), "Yellow", "YellowEdge", () => { justAdded = "?"; add(); }, 14, 44, 46).Named("Agregar tarea").At(1).M(8, 0, 0, 0));
             diceBtn = U.Btn(U.Row(U.Icon("dice", 17, "Ink", 2.4), U.Text("Elige por mí", 12, "Ink").M(5, 0, 0, 0)), "Card", "CardEdge", Roll, 11, 32).Named("Elige una tarea por mí"); diceBtn.Padding = new Thickness(9, 0, 9, 0); diceBtn.ToolTip = "Si no sabes por dónde empezar, saco una al azar.";
-            var todoHead = U.Cols("auto * auto").M(2, 7, 0, 0).With(U.Text("Para hoy", 18, "Ink", true), count.At(1).M(9, 3, 0, 0), diceBtn.At(2));
+            var todoHead = U.Cols("auto * auto").M(2, 0, 0, 0).With(U.Text("Para hoy", 18, "Ink", true), count.At(1).M(9, 3, 0, 0), diceBtn.At(2));
             var top = U.Col(todoHead, addRow);
-            g.With(nextHost, timer.At(0, 1), top.At(0, 2), U.Scroll(list).At(0, 3), undoHost.At(0, 4));
+            parts["reloj"] = clockHost; parts["clima"] = skyHost; parts["agenda"] = nextHost; parts["pomodoro"] = timer; todoTop = top; todoList = U.Scroll(list);
             return g;
         }
 
         void OnChanged()
         {
-            PaintTheme(); PaintLevel(); FillTasks(); OnTick();
+            PaintTheme(); PaintLevel(); LayoutToday(); FillTasks(); OnTick();
             if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks();
             if (page == settings) PaintCalendars();
         }
@@ -185,7 +185,7 @@ namespace QueHacemosHoy
         {
             var now = Clock.Now;
             date.Text = now.ToString("dddd d 'de' MMMM", Es);
-            TickNext(now); TickTimer(now);
+            TickClock(now); TickSky(); TickNext(now); TickTimer(now);
         }
 
         void TickNext(DateTime now)
@@ -441,6 +441,8 @@ namespace QueHacemosHoy
             vol.ValueChanged += (s, e) => D.S.Volume = (int)vol.Value;
             vol.PreviewMouseUp += (s, e) => { save(); Sound.Play("aviso", D.S.Tone, D.S.Volume); };
             vol.LostKeyboardFocus += (s, e) => save();
+            var size = new Slider { Minimum = 60, Maximum = 200, Value = D.S.PetSize, SmallChange = 5, LargeChange = 20, TickFrequency = 5, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true }.Named("Tamaño de la mascota"); var sizeText = U.Text(D.S.PetSize + " %", 13); sizeText.Width = 44;
+            size.ValueChanged += (s, e) => { D.S.PetSize = (int)size.Value; sizeText.Text = D.S.PetSize + " %"; PetResized(); saveSoon(); };
             var name = new TextBox { Text = D.S.PetName, MaxLength = 16 }; var nameBox = U.Input(name, "Nombre", 40);
             ((UIElement)nameBox.Children[1]).Visibility = D.S.PetName == "" ? Visibility.Visible : Visibility.Collapsed;
             name.TextChanged += (s, e) => { if (name.Text.Trim() != "") D.S.PetName = name.Text.Trim(); }; name.LostKeyboardFocus += (s, e) => save();
@@ -448,10 +450,14 @@ namespace QueHacemosHoy
             var col = U.Col(
                 Section("Google Calendar", cals, how, open, U.Input(url, "Pega aquí la dirección").M(0, 8, 0, 0), go, msg,
                     U.Wrap("Ese enlace es privado: queda cifrado en esta PC y solo sirve para leer.", 12).M(0, 8, 0, 0)),
+                ModSection(),
                 Section("Mascota", U.Chips(Critter.Names, i => D.S.Animal == Critter.Kinds[i], i => { D.S.Animal = Critter.Kinds[i]; brain.Save(); }), nameBox.M(0, 4, 0, 0),
-                    U.Toggle("Que hable", "Miau, guau y otros sonidos cuando te busca", D.S.Voices, v => { D.S.Voices = v; save(); if (v) Sound.Voice(D.S.Animal, D.S.Volume); }), U.Text("Cuánto insiste", 14).M(0, 6, 0, 6),
+                    U.Toggle("Que hable", "Miau, guau y otros sonidos cuando te busca", D.S.Voices, v => { D.S.Voices = v; save(); if (v) Sound.Voice(D.S.Animal, D.S.Volume); }), U.Cols("auto * auto").M(0, 5, 0, 0).With(U.Text("Tamaño", 14).M(0, 0, 10, 0), size.At(1), sizeText.At(2).M(8, 0, 0, 0)), U.Text("Cuánto insiste", 14).M(0, 6, 0, 6),
                     U.Chips(new[] { "Tranqui", "Normal", "Intenso" }, i => D.S.Intensity == i, i => { D.S.Intensity = i; save(); })),
                 LookSection(),
+                Section("Reloj",
+                    U.Stepper("Mi día empieza", " h", () => D.S.DayFrom, v => { D.S.DayFrom = v; save(); }, 1, 5, 12),
+                    U.Stepper("Mi día termina", " h", () => D.S.DayTo, v => { D.S.DayTo = v; save(); }, 1, 18, 24)),
                 Section("Pomodoro",
                     U.Stepper("Foco", " min", () => D.S.FocusMin, v => { D.S.FocusMin = v; save(); }, 5, 5, 120),
                     U.Stepper("Descanso", " min", () => D.S.ShortMin, v => { D.S.ShortMin = v; save(); }, 1, 1, 30),
@@ -468,6 +474,7 @@ namespace QueHacemosHoy
                     U.Toggle("Abrir al prender la PC", "", GetAutoRun(), v => SetAutoRun(v)),
                     U.Toggle("Siempre por encima", "Si no, vive pegado al escritorio", D.S.OnTop, v => { D.S.OnTop = v; save(); ApplyLayer(); })));
             if (InstallMe != null) col.Children.Add(Section("Instalar", U.Wrap("Copia la app a tu usuario y crea accesos en el escritorio y el menú Inicio.", 13).M(0, 0, 0, 8), Left_(U.TextBtn("Instalar en esta PC", "Yellow", "YellowEdge", "OnYellow", () => InstallMe(), 40))));
+            col.Children.Add(UpdateSection());
             settings.Children.Add(settingsScroll = U.Scroll(col));
             PaintCalendars();
         }

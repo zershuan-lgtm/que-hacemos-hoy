@@ -78,6 +78,10 @@ namespace QueHacemosHoy
         public List<int> Leads = new List<int> { 15, 5, 0 };
         public string Tone = "Kalimba";
         public string Animal = "gato", Wear = "";
+        public int PetSize = 100;                                 // porcentaje
+        public List<string> Modules = new List<string> { "reloj", "clima", "agenda", "pomodoro", "tareas" }, ModOrder = new List<string>();
+        public int DayFrom = 8, DayTo = 23;
+        public string City = ""; public double Lat, Lon;
         public bool Voices = true, Game = true;
         public string Palette = "Trajinera", Font = "Inflada", Shape = "Juguete";
         public Scheme Custom = new Scheme();
@@ -131,6 +135,7 @@ namespace QueHacemosHoy
                     if (d.Tasks == null) d.Tasks = new List<TaskItem>();
                     if (d.Habits == null) d.Habits = new List<Habit>();
                     if (d.S.Custom == null) d.S.Custom = new Scheme();
+                    if (d.S.Modules == null) d.S.Modules = Mods.Ids.ToList(); if (d.S.ModOrder == null) d.S.ModOrder = new List<string>(); if (d.S.City == null) d.S.City = "";
                     if (d.S.Leads == null) d.S.Leads = new List<int>();
                     if (d.S.Calendars == null) d.S.Calendars = new List<CalLink>();
                     d.S.X = Num(dto.X); d.S.Y = Num(dto.Y);
