@@ -12,7 +12,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("¿Qué hacemos hoy?")]
 [assembly: AssemblyProduct("¿Qué hacemos hoy?")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace QueHacemosHoy
@@ -72,7 +72,7 @@ namespace QueHacemosHoy
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); };
-            tick.Start();
+            tick.Start(); Later(3, () => Updater.Clean(Exe));
             if (widget.InstallMe != null && File.Exists(InstalledExe) && Version.Parse(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion) < Assembly.GetExecutingAssembly().GetName().Version)
                 brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = "¡Versión nueva!", Body = "¿Actualizo la que tienes instalada? Tus datos se conservan.", MaxLevel = 1 }.Add("Actualizar", Install).Add("Ahora no", () => { }));
             if (dest == null && Array.IndexOf(Environment.GetCommandLineArgs(), "--datos") < 0 && AutoRun) AutoRun = true;       // refresca la ruta si se movio el exe
@@ -87,6 +87,8 @@ namespace QueHacemosHoy
             bool swap = false; var me = widget;
             // Fuente o forma nuevas: panel nuevo en el mismo lugar y en la misma pagina.
             me.Rebuild = () => { var at = me.SettingsAt; swap = true; NewWidget(); widget.ShowPage("ajustes"); widget.SettingsAt = at; me.Close(); };
+            me.PetResized = () => { if (pet != null) pet.Resize(); };
+            me.InstallUpdate = Update;
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
@@ -117,6 +119,7 @@ namespace QueHacemosHoy
             if (pet != null) add(pet.IsVisible ? "Esconder a " + data.S.PetName : "Traer a " + data.S.PetName, () => { if (pet.IsVisible) pet.Hide(); else pet.Show(); });
             menu.Items.Add(new WF.ToolStripSeparator());
             add("Ajustes", () => widget.OpenSettings());
+            add("Buscar actualizaciones", () => widget.OpenUpdates());
             add("Salir", Quit);
         }
         void OpenMenu() { FillMenu(); menu.Show(WF.Cursor.Position); Native.SetForegroundWindow(menu.Handle); }
@@ -132,6 +135,15 @@ namespace QueHacemosHoy
         {
             dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
             dynamic l = sh.CreateShortcut(lnk); l.TargetPath = target; l.WorkingDirectory = Path.GetDirectoryName(target); l.Save();
+        }
+
+        async void Update(Release r, Action<double> progress, Action<string> failed)
+        {
+            try { await Updater.Install(r, Exe, progress); }
+            catch (InvalidOperationException x) { failed(x.Message); return; }
+            catch (Exception x) { Log(x); failed("No pude instalarla: " + x.Message); return; }
+            var args = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--instalada").Select(a => a.StartsWith("--") ? a : "\"" + a + "\""));
+            Process.Start(Exe, ("--instalada " + args).Trim()); Quit();
         }
 
         void Install()

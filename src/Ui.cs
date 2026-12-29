@@ -158,6 +158,10 @@ namespace QueHacemosHoy
 <Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='9' Visibility='Collapsed'/></Grid>
 <ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
 
+        /// Sin adornos: el contenido ocupa todo (tarjetas que se tocan).
+        public static readonly ControlTemplate PlainT = (ControlTemplate)XamlReader.Parse(@"
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><ContentPresenter/><Border x:Name='R' BorderThickness='3' BorderBrush='{DynamicResource Ink}' CornerRadius='20' Visibility='Collapsed'/></Grid>
+<ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
         public static Button Btn(object content, string color, string edge, Action click, double radius = 14, double h = 40, double w = double.NaN)
         {
             var b = new Button { Content = content, Template = ButtonT, Tag = new CornerRadius(radius * Theme.Round), Height = h, Width = w, Cursor = Cursors.Hand,
@@ -185,6 +189,7 @@ namespace QueHacemosHoy
             { "flame", "F1 M12.5,2.5 C13,7 18.5,9 18.5,15 A6.5,6.5 0 0 1 5.5,15 C5.5,12 7,10.5 8,8.5 C9,10 9.5,10.5 10.5,11 C10,8 11,5 12.5,2.5 Z" },
             { "dice", "M5,5 H19 V19 H5 Z M9,9 h.1 M15,9 h.1 M12,12 h.1 M9,15 h.1 M15,15 h.1" }, { "pencil", "M5,19 L6,15 L16,5 L19,8 L9,18 Z" },
             { "shield", "F1 M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z" },
+            { "up", "M5,15 L12,8 L19,15" }, { "down", "M5,9 L12,16 L19,9" },
             { "tune", "M4,8 H20 M4,16 H20 M9,5.5 V10.5 M15,13.5 V18.5" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
         public static Path Icon(string name, double size, string color, double weight = 3)
@@ -324,6 +329,7 @@ namespace QueHacemosHoy
     {
         readonly double size; readonly string color; string text = "";
         public BubbleText(string t, double sz, string clr) { size = sz; color = clr; Height = sz * 1.18; HorizontalAlignment = HorizontalAlignment.Left; Set(t, false); }
+        public string Text { get { return text; } }
         public void Set(string t, bool bounce = true)
         {
             if (t == text) return;

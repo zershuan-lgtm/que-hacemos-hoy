@@ -4,6 +4,18 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [2.1.0] - 2026-12-29
+
+### Nuevo
+- Botón para buscar e instalar actualizaciones, en Ajustes y en el menú de la bandeja.
+- Reloj con cuánto queda de tu día.
+- Clima de tu ciudad y qué abrigo llevar, con dibujos de cada prenda.
+- Las partes del panel se apagan y se reordenan desde Ajustes.
+- Control para cambiar el tamaño de la mascota.
+
+### Arreglado
+- La mascota quedaba hundida en el borde de la pantalla.
+
 ## [2.0.0] - 2026-12-29
 
 ### Nuevo

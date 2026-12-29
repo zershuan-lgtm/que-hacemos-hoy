@@ -22,9 +22,11 @@ static class Tests {
     static IEnumerable<T> All<T>(System.Windows.DependencyObject o) where T : System.Windows.DependencyObject
     { for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++) { var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i); if (c is T) yield return (T)c; foreach (var x in All<T>(c)) yield return x; } }
     static string Nm(System.Windows.DependencyObject b) { var n = System.Windows.Automation.AutomationProperties.GetName(b); if (n != "") return n; var t = All<System.Windows.Controls.TextBlock>(b).FirstOrDefault(); return t == null ? "?" : t.Text; }
-    static bool Press(WidgetWindow w, string name) { w.UpdateLayout(); var b = All<System.Windows.Controls.Primitives.ButtonBase>(w).FirstOrDefault(x => Nm(x) == name && x.IsVisible); if (b == null) return false; b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); return true; }
+    static bool Press(WidgetWindow w, string name) { w.UpdateLayout(); var b = All<System.Windows.Controls.Primitives.ButtonBase>(w).FirstOrDefault(x => Nm(x) == name && x.IsVisible); if (b == null) return false; var tg = b as System.Windows.Controls.Primitives.ToggleButton; if (tg != null) tg.IsChecked = tg.IsChecked != true; b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); return true; }
     static void Clicks() {
         new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());   // como en la app: lo asincrono vuelve a este hilo
+        Updater.Api = "http://127.0.0.1:9/";
         var d = new Data { Welcomed = true, GreetedDay = Clock.Today }; d.S.Volume = 0; Theme.Apply(d.S); var b = new Brain(d, new Agenda(d)); var opened = new List<string>(); b.OpenLink = opened.Add;
         var t = b.AddTask("limpiar la casa"); b.AddTask("otra"); var h = new Habit { Title = "Dibujar", Minutes = 30 }; b.SaveHabit(h);
         var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.2);
@@ -32,7 +34,7 @@ static class Tests {
         Press(w, "Completar Dibujar"); Pump(.9); Is("marca la rutina", h.Full(Clock.Now), true);
         Press(w, "Solo 5 minutos"); Is("solo 5 minutos", b.Focusing && b.SecondsLeft <= 300, true); b.Stop();
         int n = 0; var err = "";
-        foreach (var pg in new[] { "hoy", "semana", "rachas", "ajustes" }) {
+        foreach (var pg in new[] { "hoy", "semana", "rachas", "clima", "ajustes" }) {
             w.ShowPage(pg); Pump(.05); var names = All<System.Windows.Controls.Primitives.ButtonBase>(w).Where(x => x.IsVisible && x.IsEnabled).Select(Nm).Distinct().ToList();
             foreach (var nm in names) { if (nm.StartsWith("Otra...") || nm == "?") continue; w.ShowPage(pg); try { if (Press(w, nm)) n++; Pump(.02); if (nm.StartsWith("Nueva") || nm.StartsWith("Editar")) { Press(w, "Guardar"); Press(w, "Cancelar"); } } catch (Exception x) { err += pg + ":" + nm + " " + x.GetType().Name + "; "; } }
         }
@@ -40,7 +42,45 @@ static class Tests {
         d.S.Palette = "Propio"; d.S.Custom = new Scheme(); w.ShowPage("hoy"); w.ShowPage("ajustes"); Press(w, "Bosque"); Pump(.05); Press(w, "Propio"); Pump(.05); Is("propio parte de la paleta", d.S.Custom.Light["Pink"], "#2F7D55");
         Press(w, "Color de Principal"); w.UpdateLayout(); var tb = All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == "Código del color"); tb.Text = "#123456"; Is("color propio", (d.S.Dark ? d.S.Custom.Dark : d.S.Custom.Light)["Pink"], "#123456");
         System.Windows.Media.Color c = Theme.On(System.Windows.Media.Colors.Black); double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
+        d.S.Modules = Mods.Ids.ToList(); d.S.ModOrder.Clear(); b.AddTask("tarea nueva"); w.ShowPage("hoy"); w.UpdateLayout(); Is("hay clima", Press(w, "Elegir ciudad"), true); Pump(.3);
+        w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima y abrigo"), true); Press(w, "Subir Para hoy"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
         Pump(.6); w.Close();
+        // la suela apoya justo en el borde, con cualquier tamano
+        foreach (var size in new[] { 60, 100, 200 }) {
+            d.S.PetSize = size; var p = new PetWindow(b); p.Show(); Pump(1.6); var r = (System.Windows.FrameworkElement)p.Content; double k = 2; int pw = (int)(p.Width * k), ph = (int)(p.Height * k);
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(pw, ph, 96 * k, 96 * k, System.Windows.Media.PixelFormats.Pbgra32); bmp.Render(r); var px = new byte[pw * ph * 4]; bmp.CopyPixels(px, pw * 4, 0);
+            int last = ph - 1; while (last > 0 && !Enumerable.Range(0, pw).Any(x => px[(last * pw + x) * 4 + 3] > 128)) last--;
+            double foot = p.Top + (last + 1) / k, floor = System.Windows.SystemParameters.WorkArea.Bottom; Is("pisa el borde a " + size + " (" + Math.Round(foot - floor, 1) + ")", Math.Abs(foot - floor) <= 2.5 && p.Top + p.Height <= floor + 1.5, true); p.Close();
+        }
+        Updates();
+    }
+    static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
+    static void Updates() {
+        var me = System.Reflection.Assembly.GetExecutingAssembly().Location; var good = File.ReadAllBytes(me); var body = good; var ver = Updater.Mine.ToString(3); string sha; using (var h = System.Security.Cryptography.SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(good)).Replace("-", "").ToLower();
+        int port = 20000 + new Random().Next(20000); var url = "http://127.0.0.1:" + port + "/"; Func<string, string, string> J = (v, from) => "{\"tag_name\":\"v" + v + "\",\"body\":\"### Nuevo\",\"assets\":[{\"name\":\"Que.hacemos.hoy.exe\",\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"" + from + "a.exe\"}]}"; var json = J(ver, url);
+        using (var hub = Fake.Hub(port, () => json, () => body)) {
+            Updater.Api = url + "latest"; Updater.From = url;
+            var c = Updater.Check(Updater.Mine); Is("sin novedad", Fails(c) + (c.Result == null), "True");
+            var c2 = Updater.Check(new Version(1, 0, 0, 0)); Is("encuentra la nueva", Fails(c2) + c2.Result.Name, ver); var r = c2.Result;
+            json = J(ver, "https://otro.com/"); Is("solo baja del proyecto", Fails(Updater.Check(new Version(1, 0, 0, 0))).Contains("no está lista"), true);
+            json = ""; Is("sin publicar", Fails(Updater.Check(Updater.Mine)), "Todavía no hay versiones públicas para descargar."); json = J(ver, url);
+            var exe = Path.Combine(Store.Dir, "app.exe"); Directory.CreateDirectory(Store.Dir); File.WriteAllText(exe, "vieja");
+            body = good.Take(good.Length - 9).ToArray(); Is("descarga rota no se instala", Fails(Updater.Install(r, exe, p => { })).Contains("no coincide") + File.ReadAllText(exe) + File.Exists(exe + ".nuevo"), "TrueviejaFalse"); body = good;
+            Is("version cambiada no se instala", Fails(Updater.Install(new Release { V = new Version(9, 9, 9, 0), Url = r.Url, Sha = r.Sha }, exe, p => { })).Contains("no es la versión") + File.ReadAllText(exe), "Truevieja");
+            Is("instala", Fails(Updater.Install(r, exe, p => { })) + (new FileInfo(exe).Length == good.Length) + File.ReadAllText(exe + ".viejo"), "Truevieja"); Updater.Clean(exe); Is("limpia la anterior", File.Exists(exe + ".viejo"), false);
+        }
+    }
+    static void SkyAndClock() {
+        now = new DateTime(2026, 12, 29, 9, 0, 0); var d = new Data(); var s = new Weather(d); Func<Outfit, string> I = o => o.Level + " " + string.Join(",", o.Items);
+        s.Read(Fake.Sky(now, 0, i => 28, i => 0, null, 7)); var a = s.Advice(); Is("calor", I(a), "0 camiseta,shorts,lentes"); Is("protector", a.Later.Last(), "Sol fuerte: usa protector.");
+        s.Read(Fake.Sky(now, 3, i => i < 16 ? 17 : 7, i => i >= 14 ? 70 : 0)); a = s.Advice(); Is("refresca y llueve", I(a), "2 sueter,paraguas"); Is("para volver", a.Later[0], "A las 16 se sentirán 7°: lleva un abrigo."); Is("cuando llueve", a.Later[1], "Puede llover desde las 14 (70 %).");
+        s.Read(Fake.Sky(now, 73, i => -4, i => 80)); Is("nieve", I(s.Advice()), "5 abrigo,botas,gorro,bufanda,guantes"); Is("frio en el saludo", s.Line, "-3°. Todo el abrigo.");
+        s.Read(Fake.Sky(now, 61, i => 11, i => 90, null, 0, 60)); a = s.Advice(); Is("viento", a.Later.Last(), "Mucho viento: mejor capucha que paraguas."); Is("menos cero", Weather.Deg(-.3), "0°"); now = now.AddHours(4); Is("clima viejo no se muestra", s.Ready, false);
+        foreach (var c in new[] { 0, 1, 2, 3, 45, 51, 61, 71, 80, 86, 95 }) foreach (var sun in new[] { true, false }) Art.Draw(Weather.Icon(c, sun), 30); foreach (var n in Art.Names.Keys) Art.Draw(n, 30);
+        string part, art; double done; Func<int, int, string> C = (h, m) => { var x = WidgetWindow.DayContext(new DateTime(2026, 12, 29, h, m, 0), 8, 23, out part, out art, out done); return part + ": " + x + " " + Math.Round(done, 2).ToString(System.Globalization.CultureInfo.InvariantCulture); };
+        Is("antes de empezar", C(7, 30), "Mañana: Tu día empieza en 30 min 0"); Is("cierre", C(22, 30), "Noche: Ve cerrando: 30 min 0.97"); Is("tarde", C(15, 30).StartsWith("Tarde: Quedan 7") && C(15, 30).EndsWith(" 0.5"), true); Is("noche", C(23, 10), "Noche: Hora de descansar 1"); Is("madrugada", C(2, 0), "Madrugada: Hora de dormir 1");
+        d.S.Modules = new List<string> { "tareas", "reloj" }; d.S.ModOrder = new List<string> { "tareas", "algo raro" }; d.S.City = "Paris"; d.S.PetSize = 140; Store.Save(d); var e = Store.Load(); Is("guarda las partes", string.Join(",", Mods.On(e.S)) + e.S.City + e.S.PetSize, "tareas,relojParis140"); Is("orden completo", string.Join(",", Mods.Order(e.S)), "tareas,reloj,clima,agenda,pomodoro");
+        File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
     }
 
     [STAThread] static int Main() {
@@ -116,7 +156,8 @@ static class Tests {
         }
         // datos de la version 1, sin nada de lo nuevo
         File.WriteAllText(Path.Combine(Store.Dir, "datos.json"), "{\"D\":{\"S\":{\"Dark\":true,\"Tone\":\"Marimba\",\"PetName\":\"Lolo\",\"Calendars\":[{\"Name\":\"yo\",\"Secret\":\"abc\"}]},\"Tasks\":[{\"Id\":\"1\",\"Title\":\"limpiar la casa\",\"Day\":\"2026-12-01\"}]},\"X\":\"10\",\"Y\":\"\"}");
-        { var o = Store.Load(); Is("abre datos viejos", o.Tasks[0].Title + o.S.Calendars.Count + o.S.Animal + o.Habits.Count + Sound.Pick(o.S.Tone) + o.S.Glass, "limpiar la casa1gato0KalimbaTrue"); }
+        { var o = Store.Load(); Is("abre datos viejos", o.Tasks[0].Title + o.S.Calendars.Count + o.S.Animal + o.Habits.Count + Sound.Pick(o.S.Tone) + o.S.Glass + Mods.On(o.S).Count + o.S.PetSize, "limpiar la casa1gato0KalimbaTrue5100"); }
+        SkyAndClock();
         foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo" }) if (Sound.Load(new[] { "kalimba", "cajita", "glock", "tambor" }[Array.IndexOf(Sound.Tones, tn)] + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
         foreach (var kd in Critter.Kinds) Is("voz " + kd, Sound.Voices(kd).Length >= 2, true);
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }

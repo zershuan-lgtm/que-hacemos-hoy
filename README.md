@@ -2,11 +2,12 @@
 
 App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y una mascota (gato, perrito, conejo, tortuga o ajolote) que te avisa.
 
-<p><img src="docs/hoy.png" width="260" alt="Panel de hoy en modo oscuro"> <img src="docs/rachas.png" width="260" alt="Rachas en modo claro"></p>
+<p><img src="docs/hoy.png" width="260" alt="Panel de hoy en modo oscuro"> <img src="docs/clima.png" width="260" alt="Clima y abrigo"> <img src="docs/rachas.png" width="260" alt="Rachas en modo claro"></p>
 <p><img src="docs/mascotas.png" width="526" alt="Mascotas"></p>
 
 - **Usarla:** descarga el exe desde Releases y ábrelo. En Ajustes, "Instalar en esta PC" crea los accesos directos.
-- **Actualizar:** abre el exe nuevo con la app andando y ofrece reemplazarla; tus datos se conservan.
+- **Actualizar:** Ajustes > Actualizaciones (desde la 2.1.0). También puedes abrir el exe nuevo con la app andando. Tus datos se conservan.
+- **Clima:** datos de [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Solo recibe el nombre de la ciudad que buscas y su ubicación aproximada.
 - **Compilar:** `.\build.ps1` (no necesita instalar nada; `-Test` corre las pruebas, `-Shots carpeta` saca capturas).
 - **Tus datos:** `%APPDATA%\QueHacemosHoy\datos.json`. El enlace del calendario se guarda cifrado.
 
@@ -16,6 +17,9 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y u
 | `src/Ics.cs`, `src/Agenda.cs` | Lectura de Google Calendar |
 | `src/Widget.cs`, `src/Ui.cs` | El panel, los colores y las animaciones |
 | `src/Streaks.cs` | Rachas, niveles, apariencia y modo cristal |
+| `src/Modules.cs` | Partes del panel, reloj, vista del clima y sección de actualizaciones |
+| `src/Weather.cs`, `src/Art.cs` | Clima, consejo de abrigo y sus dibujos |
+| `src/Updater.cs` | Busca, comprueba e instala versiones de GitHub |
 | `src/Pet.cs`, `src/Critter.cs` | Movimiento y dibujo de la mascota |
 | `src/Sound.cs`, `src/sonidos/` | Sonidos grabados y sus créditos (CC0) |
 
