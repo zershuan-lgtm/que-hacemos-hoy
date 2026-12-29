@@ -67,7 +67,7 @@ namespace QueHacemosHoy
             {
                 if (busy) return; busy = true; if (full) { brain.ToggleHabit(h); return; }
                 box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 18, "OnEdge", 4.5); U.Bump(box, 1.6);
-                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 34, 1.1); After(620, () => brain.ToggleHabit(h));
+                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 34, 1.1); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
             };
             return b;
         }
@@ -238,7 +238,7 @@ namespace QueHacemosHoy
             rim.Background = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1), GradientStops = { new GradientStop(Color.FromArgb(38, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), .22), new GradientStop(Color.FromArgb(0, 255, 255, 255), .85), new GradientStop(Color.FromArgb(28, 255, 255, 255), 1) } };
             if (!Desktop) return;
             blur = new Native.Blur(this); LocationChanged += (s, e) => blur.Follow(r, d);
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) }; t.Tick += (s, e) => StepGlass(); t.Start(); Closed += (s, e) => t.Stop();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; t.Tick += (s, e) => StepGlass(); t.Start(); MouseEnter += (s, e) => StepGlass(); Closed += (s, e) => t.Stop();
             leftAt = Clock.Now;
         }
         void StepGlass()

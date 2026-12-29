@@ -44,7 +44,13 @@ static class Tests {
         System.Windows.Media.Color c = Theme.On(System.Windows.Media.Colors.Black); double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
         d.S.Modules = Mods.Ids.ToList(); d.S.ModOrder.Clear(); b.AddTask("tarea nueva"); w.ShowPage("hoy"); w.UpdateLayout(); Is("hay clima", Press(w, "Elegir ciudad"), true); Pump(.3);
         w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima y abrigo"), true); Press(w, "Subir Para hoy"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
-        Pump(.6); w.Close();
+        Pump(.6);
+        // llegan cambios mientras editas: no se pierde lo escrito
+        var ed = b.AddTask("a medio escribir"); w.UpdateLayout(); var nm0 = All<System.Windows.Controls.TextBlock>(w).First(x => x.Text == "a medio escribir");
+        var dbl = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonDownEvent }; typeof(System.Windows.Input.MouseButtonEventArgs).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(dbl, 2); nm0.RaiseEvent(dbl);
+        w.UpdateLayout(); var box = All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == "Editar tarea"); box.Text = "escrito"; b.Save(); w.UpdateLayout(); Is("editar sobrevive a un cambio", All<System.Windows.Controls.TextBox>(w).Contains(box), true);
+        box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(w), 0, System.Windows.Input.Key.Enter) { RoutedEvent = System.Windows.UIElement.KeyDownEvent }); w.UpdateLayout(); Is("y se guarda", ed.Title + All<System.Windows.Controls.TextBox>(w).Contains(box), "escritoFalse");
+        w.Close();
         // la tarjeta de avisos: aparece dentro de la pantalla, sus botones responden y se va
         b.Queue.Clear(); int did = 0; var tw = new ToastWindow(b); tw.OnNotice(); Is("sin aviso no se ve", tw.IsVisible, false);
         b.Show(new Notice { Key = "p1", Title = "Uno", Body = "Largo largo largo largo largo largo largo largo largo largo largo largo" }.Add("Dale", () => did++).Add("Otro rato", () => { })); Pump(.4); var wa = System.Windows.SystemParameters.WorkArea;
@@ -52,6 +58,7 @@ static class Tests {
         b.Show(new Notice { Key = "p2", Kind = Kind.Meeting, Title = "Dos" }); Pump(.2); Is("la reunion pasa adelante", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Dos"), true);
         Action<string> hit = nm => All<System.Windows.Controls.Button>(tw).First(x => Nm(x) == nm).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         hit("Cerrar aviso"); Pump(.2); Is("vuelve el anterior", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Uno"), true); hit("Dale"); Pump(.2); Is("el boton responde y se va", did + "" + tw.IsVisible, "1False"); tw.Close();
+        tw = new ToastWindow(b); b.NoticeChanged += tw.OnNotice; b.Show(new Notice { Key = "ev:z", Title = "En 6 min" }); Pump(.1); b.Current.Title = "En 5 min"; tw.OnNotice(); Is("la tarjeta actualiza el texto", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "En 5 min"), true); b.NoticeChanged -= tw.OnNotice; tw.Close();
         Updates();
     }
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
@@ -105,6 +112,11 @@ static class Tests {
         l = R(E("UID:1|DTSTART;VALUE=DATE:20261229|DTEND;VALUE=DATE:20261231|SUMMARY:viaje|DESCRIPTION:ver https://meet.google.com/abc-defg-hij\\nchau"), "2026-12-30", "2026-12-31");
         Is("todo el dia en curso", l.Count == 1 && l[0].AllDay, true); Is("enlace", l[0].Link, "https://meet.google.com/abc-defg-hij");
         Is("evento roto no tumba", R(E("UID:1|DTSTART:basura|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Count, 1);
+        Is("cambio puntual roto no tumba", R(E("UID:1|RECURRENCE-ID:basura|DTSTART:20261201T150000Z|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Any(e => e.Title == "b"), true);
+        Is("numero enorme no tumba", R(E("UID:1|DTSTART:20261201T150000Z|RRULE:FREQ=DAILY;INTERVAL=99999999999|SUMMARY:a") + E("UID:2|DTSTART:20261201T150000Z|SUMMARY:b"), "2026-11-30", "2026-12-31").Any(e => e.Title == "b"), true);
+        // series viejas: arrancar cerca de hoy no cambia los dias (con COUNT enorme cuenta desde el principio)
+        foreach (var rr in new[] { "FREQ=DAILY;INTERVAL=3", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH", "FREQ=WEEKLY;INTERVAL=3;WKST=SU;BYDAY=SU,SA", "FREQ=MONTHLY;INTERVAL=4;BYMONTHDAY=31", "FREQ=MONTHLY;BYDAY=-1FR", "FREQ=YEARLY;INTERVAL=11;BYMONTH=12;BYDAY=1MO", "FREQ=DAILY;BYMONTH=12;INTERVAL=2" })
+        { var o = "UID:1|DTSTART;TZID=America/New_York:20150131T233000|RRULE:" + rr; var x = D(R(E(o + "|SUMMARY:a"), "2026-01-01", "2027-02-01")); Is("salto igual " + rr, x, D(R(E(o + ";COUNT=90000|SUMMARY:a"), "2026-01-01", "2027-02-01"))); Is("hay dias " + rr, x != "", true); }
         foreach (var u in new[] { "hola", "http://x.com/a.ics", "https://calendar.google.com/calendar/embed?src=x" }) { bool t = false; try { Agenda.CleanUrl(u); } catch (FormatException) { t = true; } Is("rechaza " + u, t, true); }
 
         // --- motor ---
@@ -152,6 +164,22 @@ static class Tests {
             int xp = q.Xp; b.Toggle(tk); Is("tarea da puntos", q.Xp - xp, 10); b.Toggle(tk); Is("deshacer los quita", q.Xp, xp);
             q.Xp = 59; b.Queue.Clear(); b.Toggle(tk); Is("sube de nivel", b.Level + b.Current.Title, "2¡Nivel 2!");
             Store.Save(q); var q2 = Store.Load(); Is("guarda rutinas", q2.Habits[0].Best + "/" + q2.Habits[0].Log.Count, "7/" + h.Log.Count);
+        }
+        // --- avisos que se pisan, suspension y datos en peligro ---
+        {
+            Func<Data> nd = () => { var x = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; x.S.Volume = 0; return x; };
+            Func<Brain, string, double, Ev> put = (bb, id, m) => { var e = new Ev { Uid = id, Title = id, Start = now.AddMinutes(m), End = now.AddMinutes(m + 45), Link = "https://meet.google.com/x" }; bb.Agenda.Events.Add(e); return e; };
+            now = new DateTime(2026, 12, 29, 10, 0, 0); var q = nd(); b = new Brain(q, new Agenda(q)); run = s => { for (double i = 0; i < s; i += 0.5) { now = now.AddSeconds(0.5); b.Tick(); } };
+            put(b, "A", 16); put(b, "B", 21); run(60 * 14); Is("dos reuniones: primero la proxima", b.Current.Body.Substring(0, 1), "A"); run(60 * 4); Is("al empezar una, sigue la otra", b.Current.Body.Substring(0, 1) + b.Current.Title, "BEn 3 min");
+            q = nd(); q.S.Leads = new List<int> { 15 }; b = new Brain(q, new Agenda(q)); put(b, "C", 16); run(62); Is("aviso temprano", b.Current.Title + b.Current.Actions[0].Label, "En 15 minYa lo vi"); run(60 * 10); Is("el texto se pone al dia", b.Current.Title + b.Current.Actions[0].Label, "En 5 minEntrar");
+            q = nd(); b = new Brain(q, new Agenda(q)); b.StartPhase(Phase.Focus); now = now.AddHours(3); b.Tick(); Is("desperto 3 h despues: cuenta sin molestar", q.PomosToday + "" + q.Phase + (b.Current == null), "1IdleTrue");
+            b.StartPhase(Phase.Focus); now = now.AddDays(1); q.GreetedDay = q.TomorrowDay = Clock.Today; b = new Brain(q, new Agenda(q)); b.Tick(); Is("foco de ayer no suma hoy", q.PomosToday + "" + q.Phase, "0Idle");
+            Func<int, int, Ev> at = (h1, h2) => new Ev { Start = now.Date.AddHours(h1), End = now.Date.AddHours(h2) }; Is("reuniones pisadas cuentan una vez", WidgetWindow.Busy(new[] { at(9, 12), at(10, 11), at(11, 13), at(-3, 1) }, now.Date), 5.0);
+            var f = Path.Combine(Store.Dir, "datos.json"); q = nd(); q.Tasks.Add(new TaskItem { Title = "importante" }); Store.Save(q); Store.Save(q);
+            bool threw = false; using (File.Open(f, FileMode.Open, FileAccess.Read, FileShare.None)) { try { Store.Load(); } catch (IOException) { threw = true; } Store.Save(q); Is("disco ocupado: lo sabe", Store.Failed, true); } Is("bloqueado: no abre una copia vieja", threw, true);
+            Store.Save(q); Is("y se recupera", Store.Failed + Store.Load().Tasks[0].Title, "Falseimportante");
+            File.WriteAllText(f, "{roto 1"); File.WriteAllText(f + ".bak", "{roto 2"); Is("los dos rotos: empieza de cero", Store.Load().Tasks.Count, 0); Is("pero guarda lo danado", Directory.GetFiles(Store.Dir, "danado-*").Length, 2);
+            foreach (var x in Directory.GetFiles(Store.Dir)) File.Delete(x);
         }
         // datos de la version 1, sin nada de lo nuevo
         File.WriteAllText(Path.Combine(Store.Dir, "datos.json"), "{\"D\":{\"S\":{\"Dark\":true,\"Tone\":\"Marimba\",\"PetName\":\"Lolo\",\"Animal\":\"gato\",\"Wear\":\"Moño\",\"PetSize\":140,\"Voices\":true,\"Calendars\":[{\"Name\":\"yo\",\"Secret\":\"abc\"}]},\"Tasks\":[{\"Id\":\"1\",\"Title\":\"limpiar la casa\",\"Day\":\"2026-12-01\"}]},\"X\":\"10\",\"Y\":\"\"}");

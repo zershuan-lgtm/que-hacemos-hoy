@@ -66,8 +66,8 @@ namespace QueHacemosHoy
             today = BuildToday(); week = new Grid(); streaks = new Grid(); settings = new Grid();
             Go(today, false);
 
-            brain.Changed += OnChanged; brain.Ticked += OnTick; brain.Gained += FlyPoints; brain.Sky.Changed += OnSky;
-            Closed += (s, e) => { brain.Changed -= OnChanged; brain.Ticked -= OnTick; brain.Gained -= FlyPoints; brain.Sky.Changed -= OnSky; if (blur != null) blur.Dispose(); };
+            brain.Changed += OnChanged; brain.Ticked += OnTick; brain.Gained += FlyPoints; brain.Sky.Changed += OnSky; brain.Agenda.Changed += OnAgenda; Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnScreens;
+            Closed += (s, e) => { brain.Changed -= OnChanged; brain.Ticked -= OnTick; brain.Gained -= FlyPoints; brain.Sky.Changed -= OnSky; brain.Agenda.Changed -= OnAgenda; Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreens; if (blur != null) blur.Dispose(); };
             Loaded += (s, e) => { Place(); title.Wave(); WatchGlass(); };
             PreviewMouseDown += (s, e) => brain.Touch();
             PreviewKeyDown += (s, e) => { brain.Touch(); if (e.Key == Key.Escape && page != today) Go(today); };
@@ -75,6 +75,8 @@ namespace QueHacemosHoy
             OnChanged();
         }
 
+        /// Cambio de monitor o de resolucion: espera a que Windows termine y vuelve a un lugar visible.
+        void OnScreens(object s, EventArgs e) { Dispatcher.BeginInvoke(new Action(() => After(1000, () => { if (IsLoaded) Place(); }))); }
         void Place()
         {
             if (!Desktop) return;
@@ -175,10 +177,14 @@ namespace QueHacemosHoy
 
         void OnChanged()
         {
-            PaintTheme(); PaintLevel(); LayoutToday(); FillTasks(); OnTick();
+            PaintTheme(); PaintLevel(); LayoutToday(); if (!renaming) FillTasks(); OnTick();
             if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks();
             if (page == settings) PaintCalendars();
         }
+
+        /// Llego el calendario: las tareas no cambiaron, no hace falta rehacerlas.
+        void OnAgenda() { OnTick(); if (page == week) FillWeek(); if (page == settings) PaintCalendars(); }
+        bool renaming;
 
         void OnTick()
         {
@@ -327,7 +333,7 @@ namespace QueHacemosHoy
                 U.Bump(box, 1.6); Sound.Play("listo", D.S.Tone, D.S.Volume);
                 name.TextDecorations = TextDecorations.Strikethrough;
                 confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 26);
-                After(620, () => brain.Toggle(t));     // deja ver el festejo antes de reordenar
+                After(620, () => { if (!t.Done && D.Tasks.Contains(t)) brain.Toggle(t); });     // deja ver el festejo antes de reordenar
             };
             var info = U.Row(); info.VerticalAlignment = VerticalAlignment.Center;
             if (t.At != "" && !t.Done) info.Children.Add(U.Text(t.At, 12, isFocus ? "OnYellow" : "Soft", true).M(0, 0, 5, 0));
@@ -345,10 +351,10 @@ namespace QueHacemosHoy
             {
                 if (e.ClickCount != 2) return;
                 var tb = new TextBox { Text = t.Title, FontSize = 14, FontFamily = U.Body, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center }.Res(TextBox.ForegroundProperty, ink).Res(TextBox.CaretBrushProperty, ink).Named("Editar tarea");
-                bool closed = false; Action<bool> end = ok => { if (closed) return; closed = true; if (ok) brain.Rename(t, tb.Text); else FillTasks(); };
+                bool closed = false; Action<bool> end = ok => { if (closed) return; closed = true; renaming = false; if (ok) brain.Rename(t, tb.Text); else FillTasks(); };
                 tb.KeyDown += (a, k) => { if (k.Key == Key.Enter) end(true); if (k.Key == Key.Escape) { k.Handled = true; end(false); } };
                 tb.LostKeyboardFocus += (a, k) => end(true);
-                g.Children.Remove(name); g.Children.Add(tb.At(1)); tb.Focus(); tb.SelectAll(); e.Handled = true;
+                renaming = true; g.Children.Remove(name); g.Children.Add(tb.At(1)); tb.Focus(); tb.SelectAll(); e.Handled = true;
             };
             return block;
         }
@@ -369,6 +375,7 @@ namespace QueHacemosHoy
         // ================= SEMANA =================
         void FillWeek()
         {
+            var was = week.Children.Count > 0 ? week.Children[0] as ScrollViewer : null; double at = was == null ? 0 : was.VerticalOffset;
             week.Children.Clear(); var col = new StackPanel(); var now = Clock.Now; var ag = brain.Agenda;
             if (!ag.Connected && ag.Events.Count == 0)
             {
@@ -379,7 +386,7 @@ namespace QueHacemosHoy
             for (int i = 0; i < 7; i++)
             {
                 var day = now.Date.AddDays(i); var evs = ag.Day(day);
-                var busy = evs.Where(e => !e.AllDay).Sum(e => (Min(e.End, day.AddDays(1)) - Max(e.Start, day)).TotalHours);
+                var busy = Busy(evs, day);
                 string bg = i == 0 ? "Yellow" : "Card", edge = i == 0 ? "YellowEdge" : "CardEdge", ink = i == 0 ? "OnYellow" : "Ink", soft = i == 0 ? "OnYellow" : "Soft";
                 var left = U.Col(U.Text(i == 0 ? "Hoy" : i == 1 ? "Mañana" : Cap(day.ToString("dddd", Es)), 13, soft), new BubbleText(day.Day.ToString(), 26, ink)); left.Width = 78;
                 var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -400,7 +407,14 @@ namespace QueHacemosHoy
                 var block = U.Block(U.Col(U.Cols("auto *").With(left, right.At(1)), load), bg, edge, 18, new Thickness(12, 8, 12, 9), 5).M(0, 0, 0, 8);
                 col.Children.Add(block);
             }
-            week.Children.Add(U.Scroll(col));
+            var sc = U.Scroll(col); week.Children.Add(sc); if (at > 0) { sc.UpdateLayout(); sc.ScrollToVerticalOffset(at); }
+        }
+        /// Horas ocupadas; lo que se pisa cuenta una sola vez.
+        public static double Busy(IEnumerable<Ev> evs, DateTime day)
+        {
+            double h = 0; var till = day;
+            foreach (var e in evs.Where(e => !e.AllDay).OrderBy(e => e.Start)) { var a = Max(e.Start, till); var b = Min(e.End, day.AddDays(1)); if (b > a) { h += (b - a).TotalHours; till = b; } }
+            return h;
         }
         static DateTime Min(DateTime a, DateTime b) { return a < b ? a : b; }
         static DateTime Max(DateTime a, DateTime b) { return a > b ? a : b; }

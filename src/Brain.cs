@@ -19,6 +19,8 @@ namespace QueHacemosHoy
         public DateTime? Shown;
         public int Level, Rings;
         public DateTime LastRing;
+        public DateTime When;                  // reuniones: a que hora empieza
+        public Action Refresh;                 // pone al dia un texto que envejece ("En 15 min")
         public Notice Add(string label, Action a) { Actions.Add(new NoticeAction { Label = label, Do = a }); return this; }
     }
 
@@ -47,7 +49,6 @@ namespace QueHacemosHoy
         public Brain(Data d, Agenda a)
         {
             D = d; Agenda = a; Sky = new Weather(d);
-            a.Changed += () => Fire(Changed);
             RollDay();
         }
 
@@ -258,6 +259,16 @@ namespace QueHacemosHoy
             if (m >= 3) StartPhase(Phase.Focus, m);
         }
 
+        /// Termino con la PC suspendida o la app cerrada: no tiene sentido avisarlo horas despues.
+        void EndedAway(DateTime end)
+        {
+            if (D.Phase == Phase.Focus && Clock.DayKey(end) == Clock.Today)
+            {
+                Credit(); D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10);
+                var t = FocusTask; if (t != null) t.Pomos++;
+            }
+            D.FocusHabit = ""; D.Phase = Phase.Idle; D.Running = false; D.LeftSec = 0; Save();
+        }
         void PhaseEnded()
         {
             var was = D.Phase;
@@ -301,12 +312,16 @@ namespace QueHacemosHoy
         // ---------- Avisos ----------
         public void Show(Notice n)
         {
+            var top = Current;               // antes de sacar el repetido: si era el que se veia, hay que mostrar otro
             Queue.RemoveAll(q => q.Key == n.Key);
-            var top = Current;
-            Queue.Add(n);
-            var sorted = Queue.OrderByDescending(q => q.Kind).ToList();
-            Queue.Clear(); Queue.AddRange(sorted);
+            Queue.Add(n); Sort();
             if (Current != top) Present();
+        }
+        void Sort()
+        {
+            // Entre reuniones, primero la proxima; las que ya empezaron ceden el lugar.
+            var sorted = Queue.OrderByDescending(q => q.Kind).ThenBy(q => q.When != default(DateTime) && q.When < Clock.Now).ThenBy(q => q.When).ToList();
+            Queue.Clear(); Queue.AddRange(sorted);
         }
         void Present()
         {
@@ -344,7 +359,9 @@ namespace QueHacemosHoy
         {
             var n = Current;
             if (n == null) return;
+            if (Queue.Count > 1) { Sort(); if (Current != n) { Present(); return; } }     // la que ya empezo cede el lugar a la proxima
             var now = Clock.Now;
+            if (n.Refresh != null) n.Refresh();
             var age = (now - n.Shown.Value).TotalSeconds;
             if ((n.AutoCloseSec > 0 && age > n.AutoCloseSec) || (n.Expires.HasValue && now > n.Expires))
             {
@@ -381,13 +398,19 @@ namespace QueHacemosHoy
         }
         void ShowMeeting(Ev e)
         {
-            var mins = (e.Start - Clock.Now).TotalMinutes;
-            var n = new Notice { Key = "ev:" + e.Key, Kind = Kind.Meeting, Expires = e.Start.AddMinutes(10),
-                Title = mins > 0.7 ? "En " + Ago(mins - 0.3) : mins > -1 ? "¡Ya empieza!" : "¡Ya empezó!",
-                Body = e.Title + " · " + e.Start.ToString("HH:mm") };
-            if (e.Link != "" && mins <= 6) n.Add("Entrar", () => OpenLink(e.Link)); else n.Add("Ya lo vi", () => { });
-            if (mins > 6) n.Add("En 5 min", () => Snooze(new Notice { Key = "ev:" + e.Key }, 5));
-            else if (e.Link != "") n.Add("Ya lo vi", () => { });
+            var n = new Notice { Key = "ev:" + e.Key, Kind = Kind.Meeting, When = e.Start, Expires = e.Start.AddMinutes(10), Body = e.Title + " · " + e.Start.ToString("HH:mm") };
+            bool? near = null;
+            Action fill = () =>
+            {
+                var mins = (e.Start - Clock.Now).TotalMinutes;
+                n.Title = mins > 0.7 ? "En " + Ago(mins - 0.3) : mins > -1 ? "¡Ya empieza!" : "¡Ya empezó!";
+                if (near == mins <= 6) return;
+                near = mins <= 6; n.Actions = new List<NoticeAction>();
+                if (e.Link != "" && mins <= 6) n.Add("Entrar", () => OpenLink(e.Link)); else n.Add("Ya lo vi", () => { });
+                if (mins > 6) n.Add("En 5 min", () => Snooze(new Notice { Key = "ev:" + e.Key }, 5));
+                else if (e.Link != "") n.Add("Ya lo vi", () => { });
+            };
+            fill(); n.Refresh = () => { var t = n.Title; var a = n.Actions; fill(); if (t != n.Title || a != n.Actions) Fire(NoticeChanged); };
             Show(n);
         }
 
@@ -464,6 +487,7 @@ namespace QueHacemosHoy
             }
         }
 
+        bool warned;
         void Nag()
         {
             var h = Clock.Now.Hour;
@@ -476,11 +500,15 @@ namespace QueHacemosHoy
             Show(n);
         }
 
-        /// Dos veces por segundo.
+        DateTime lastTick = Clock.Now;
+        /// Una o dos veces por segundo.
         public void Tick()
         {
+            var gone = Clock.Now - lastTick; lastTick = Clock.Now;
+            if (Store.Failed && !warned) { warned = true; Show(new Notice { Key = "disco", Title = "No pude guardar", Body = "Sigo probando. Revisa que el disco tenga espacio.", MaxLevel = 1 }.Add("Entendido", () => { })); }
+            if (Store.Failed) Store.Save(D); else warned = false;
             if (Clock.Today != day) { RollDay(); Save(); }
-            if (UserAway && Current == null) LastTouch = LastTouch.AddSeconds(0.5);  // si no estas, no se aburre
+            if (UserAway && Current == null || gone.TotalMinutes > 2) LastTouch += gone;  // si no estas, o la PC dormia, no se aburre
             if (D.Running && D.Phase != Phase.Idle)
             {
                 if (Resting && !breakWarned && SecondsLeft <= 60)
@@ -488,7 +516,7 @@ namespace QueHacemosHoy
                     breakWarned = true;
                     Show(new Notice { Key = "timer", Title = "Queda 1 minuto", Body = "Ve cerrando el descanso.", MaxLevel = 0, AutoCloseSec = 15 });
                 }
-                if (SecondsLeft <= 0) PhaseEnded();
+                if (SecondsLeft <= 0) { var end = new DateTime(D.EndTicks); if ((Clock.Now - end).TotalMinutes > 10) EndedAway(end); else PhaseEnded(); }
             }
             Remind(); RemindMine();
             foreach (var s in snoozed.Where(x => x.Key <= Clock.Now).ToList())

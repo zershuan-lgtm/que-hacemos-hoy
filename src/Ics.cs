@@ -13,7 +13,7 @@ namespace QueHacemosHoy
         public DateTime Start, End;        // hora local
         public bool AllDay;
         public int Cal;
-        public string Key { get { return Uid + "|" + Start.Ticks; } }
+        public string Key { get { return (Uid == "" ? Title : Uid) + "|" + Start.Ticks; } }
     }
 
     /// Lector de iCalendar: zonas horarias, repeticiones, excepciones y cambios puntuales.
@@ -21,6 +21,7 @@ namespace QueHacemosHoy
     {
         class Prop { public string Name, Value; public Dictionary<string, string> P = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
         class Comp { public string Name; public List<Prop> Props = new List<Prop>(); public List<Comp> Kids = new List<Comp>();
+            public Dictionary<int, List<KeyValuePair<DateTime, Comp>>> Shifts = new Dictionary<int, List<KeyValuePair<DateTime, Comp>>>();   // zonas: cambios de hora ya calculados, por anio
             public Prop Get(string n) { return Props.FirstOrDefault(p => p.Name == n); }
             public string Val(string n) { var p = Get(n); return p == null ? "" : p.Value; } }
 
@@ -43,13 +44,12 @@ namespace QueHacemosHoy
             foreach (var e in events)
             {
                 var r = e.Get("RECURRENCE-ID");
-                if (r != null) overridden.Add(e.Val("UID") + "|" + ToLocal(ReadWall(r, r.Value), zones).Ticks);
+                try { if (r != null) overridden.Add(e.Val("UID") + "|" + ToLocal(ReadWall(r, r.Value), zones).Ticks); } catch (Exception) { }
             }
             foreach (var e in events)
             {
                 try { Expand(e, zones, overridden, owner, from, to, cal, result); }
-                catch (FormatException) { }          // un evento raro no tumba al resto
-                catch (ArgumentException) { }
+                catch (Exception) { }          // un evento raro no tumba al resto
             }
             return result.OrderBy(x => x.Start).ThenBy(x => x.Title).ToList();
         }
@@ -162,7 +162,10 @@ namespace QueHacemosHoy
                 return all.ToList();
             };
 
-            for (int i = 0; i < 40000; i++)
+            // Sin COUNT no hace falta contar desde el principio: una serie de hace anios arranca cerca de hoy.
+            double days = freq == "DAILY" ? 1 : freq == "WEEKLY" ? 7 : freq == "MONTHLY" ? 31 : 366;
+            int first = r.ContainsKey("COUNT") || from <= d0 ? 0 : (int)Math.Max(0, Math.Floor((from - d0).TotalDays / (days * interval)) - 2);
+            for (int i = first; i < first + 40000; i++)
             {
                 var set = new List<DateTime>();
                 DateTime periodStart;
@@ -231,21 +234,22 @@ namespace QueHacemosHoy
         }
         static TimeSpan Offset(DateTime wall, Comp zone)
         {
-            DateTime best = DateTime.MinValue; Comp pick = null;
-            foreach (var c in zone.Kids)
+            List<KeyValuePair<DateTime, Comp>> shifts;
+            if (!zone.Shifts.TryGetValue(wall.Year, out shifts))
             {
-                var on = ReadWall(c.Get("DTSTART"), c.Val("DTSTART")).T;
-                if (on > wall) continue;
-                var rule = c.Val("RRULE");
-                if (rule != "")
+                shifts = new List<KeyValuePair<DateTime, Comp>>(); var a = new DateTime(wall.Year, 1, 1);
+                foreach (var c in zone.Kids)
                 {
-                    var parts = RuleParts(rule);
-                    DateTime? until = null;
+                    var on = ReadWall(c.Get("DTSTART"), c.Val("DTSTART")).T; shifts.Add(new KeyValuePair<DateTime, Comp>(on, c));
+                    var rule = c.Val("RRULE"); if (rule == "") continue;
+                    var parts = RuleParts(rule); DateTime? until = null;
                     if (parts.ContainsKey("UNTIL")) until = ReadWall(c.Get("DTSTART"), parts["UNTIL"]).T.AddDays(1);
-                    foreach (var o in Occurrences(on, parts, until, wall.AddDays(-800), wall.AddSeconds(1))) if (o > on) on = o;
+                    foreach (var o in Occurrences(on, parts, until, a.AddDays(-800), a.AddDays(367))) shifts.Add(new KeyValuePair<DateTime, Comp>(o, c));
                 }
-                if (pick == null || on > best) { best = on; pick = c; }
+                zone.Shifts[wall.Year] = shifts;
             }
+            DateTime best = DateTime.MinValue; Comp pick = null;
+            foreach (var x in shifts) if (x.Key <= wall && (pick == null || x.Key > best)) { best = x.Key; pick = x.Value; }
             if (pick == null) pick = zone.Kids.FirstOrDefault(k => k.Name == "STANDARD") ?? zone.Kids.FirstOrDefault();
             if (pick == null) return TimeZoneInfo.Local.GetUtcOffset(wall);
             var v = pick.Val("TZOFFSETTO");

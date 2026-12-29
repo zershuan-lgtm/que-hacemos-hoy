@@ -63,7 +63,9 @@ namespace QueHacemosHoy
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             DispatcherUnhandledException += (s, x) => { Log(x.Exception); x.Handled = true; };
-            data = Store.Load(); Theme.Apply(data.S);
+            try { data = Store.Load(); }
+            catch (IOException x) { Log(x); MessageBox.Show("Otro programa tiene ocupado el archivo con tus tareas. No abro la app para no pisarlas: prueba de nuevo en un momento.\n\n" + Store.Dir, "¿Qué hacemos hoy?"); Environment.Exit(1); }
+            Theme.Apply(data.S);
             agenda = new Agenda(data); brain = new Brain(data, agenda);
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
@@ -71,13 +73,13 @@ namespace QueHacemosHoy
             BuildMenu(); NewWidget(); NewToast();
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); };
+            tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
             tick.Start(); Later(3, () => Updater.Clean(Exe));
             if (widget.InstallMe != null && File.Exists(InstalledExe) && Version.Parse(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion) < Assembly.GetExecutingAssembly().GetName().Version)
                 brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = "¡Versión nueva!", Body = "¿Actualizo la que tienes instalada? Tus datos se conservan.", MaxLevel = 1 }.Add("Actualizar", Install).Add("Ahora no", () => { }));
             if (dest == null && Array.IndexOf(Environment.GetCommandLineArgs(), "--datos") < 0 && AutoRun) AutoRun = true;       // refresca la ruta si se movio el exe
         }
-        static void Log(Exception x) { try { Directory.CreateDirectory(Store.Dir); File.AppendAllText(Path.Combine(Store.Dir, "errores.log"), DateTime.Now + " " + x + "\r\n"); } catch (IOException) { } }
+        static void Log(Exception x) { try { Directory.CreateDirectory(Store.Dir); var f = Path.Combine(Store.Dir, "errores.log"); if (File.Exists(f) && new FileInfo(f).Length > 500000) File.Delete(f); File.AppendAllText(f, DateTime.Now + " " + x + "\r\n"); } catch (IOException) { } }
 
         void NewWidget()
         {
@@ -124,7 +126,7 @@ namespace QueHacemosHoy
         static bool AutoRun
         {
             get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(RunName) != null; }
-            set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(RunName, "\"" + Exe + "\""); else k.DeleteValue(RunName, false); }
+            set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(RunName, "\"" + (File.Exists(InstalledExe) ? InstalledExe : Exe) + "\""); else k.DeleteValue(RunName, false); }
         }
 
         public static void Shortcut(string lnk, string target)
