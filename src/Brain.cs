@@ -22,7 +22,7 @@ namespace QueHacemosHoy
         public Notice Add(string label, Action a) { Actions.Add(new NoticeAction { Label = label, Do = a }); return this; }
     }
 
-    /// Todo lo que decide: pomodoro, recordatorios, avisos y cuanto insiste la mascota.
+    /// Todo lo que decide: pomodoro, recordatorios, avisos y cuanto insisten.
     public class Brain
     {
         public readonly Data D;
@@ -31,7 +31,7 @@ namespace QueHacemosHoy
         public DateTime LastTouch = Clock.Now;
         public DateTime QuietUntil = DateTime.MinValue;
         public bool UserAway, FullScreen;      // los informa la ventana
-        public event Action Changed, Ticked, NoticeChanged, Cheered;
+        public event Action Changed, Ticked, NoticeChanged;
         public event Action<int> Gained;       // puntos recien ganados
         public event Action<string> Sound;     // "aviso", "alarma", "listo", "pop"
         public Action OpenWidget = () => { }, OpenSettings = () => { };
@@ -86,7 +86,6 @@ namespace QueHacemosHoy
             Dismiss("t:" + t.Id);
             if (t.Done)
             {
-                Fire(Cheered);
                 if (D.Tasks.All(x => x.Done) && D.Tasks.Count > 1)
                     Show(new Notice { Key = "todo", Title = "¡Lo hiciste todo!", Body = "La lista de hoy quedó en cero.", MaxLevel = 0, AutoCloseSec = 15 });
             }
@@ -134,7 +133,7 @@ namespace QueHacemosHoy
         }
         void LogHabit(Habit h, int amount)
         {
-            var now = Clock.Now; var key = Clock.Today; bool kept = h.Kept(now), full = h.Full(now);
+            var now = Clock.Now; var key = Clock.Today; bool kept = h.Kept(now);
             int v = Math.Max(0, h.Done(now) + amount); if (v == 0) h.Log.Remove(key); else h.Log[key] = v;
             if (h.XpDay != key) { h.XpDay = key; h.XpToday = 0; }
             int streak = h.Streak; h.Best = Math.Max(h.Best, streak);
@@ -149,7 +148,6 @@ namespace QueHacemosHoy
                     Show(new Notice { Key = "racha", Title = "¡" + streak + " seguidas!", Body = h.Title + (h.ShieldDay == key ? ". Ganaste un escudo: te cubre un día que no puedas." : ". Ya le estás agarrando el ritmo."), MaxLevel = 0, AutoCloseSec = 20 });
             }
             else if (kept && !h.Kept(now) && h.ShieldDay == key) { h.ShieldDay = ""; h.Shields = Math.Max(0, h.Shields - 1); }
-            if (!full && h.Full(now)) Fire(Cheered);
         }
         /// Suma a la rutina los minutos de foco ya hechos, aunque cortes antes.
         void Credit()
@@ -176,7 +174,6 @@ namespace QueHacemosHoy
         }
 
         // ---------- Puntos y niveles ----------
-        public static readonly string[] Wear = { "", "Moño", "Flor", "Bufanda", "Gorrito", "Estrella", "Corona" };   // se abren en los niveles 2 a 7
         public static int XpFor(int level) { return (level - 1) * 60 + 15 * (level - 1) * (level - 2); }
         public int Level { get { int l = 1; while (D.Xp >= XpFor(l + 1)) l++; return l; } }
         public double LevelPart { get { int l = Level; return (D.Xp - XpFor(l)) / (double)(XpFor(l + 1) - XpFor(l)); } }
@@ -187,10 +184,7 @@ namespace QueHacemosHoy
             int was = Level; D.Xp = Math.Max(0, D.Xp + n);
             if (n > 0 && Gained != null && D.S.Game) Gained(n);
             int l = Level; if (l <= was || !D.S.Game) return;
-            var prize = l - 1 < Wear.Length ? Wear[l - 1] : "";
-            var note = new Notice { Key = "nivel", Title = "¡Nivel " + l + "!", Body = prize == "" ? "Cada cosa que terminas suma. Mira hasta dónde llegaste." : "Premio nuevo para " + D.S.PetName + ": " + prize.ToLower() + ".", MaxLevel = 1, AutoCloseSec = 60 };
-            if (prize != "") note.Add("Ponérselo", () => { D.S.Wear = prize; Save(); }); else note.Add("¡Vamos!", () => { });
-            Show(note);
+            Show(new Notice { Key = "nivel", Title = "¡Nivel " + l + "!", Body = "Cada cosa que terminas suma. Mira hasta dónde llegaste.", MaxLevel = 1, AutoCloseSec = 60 }.Add("¡Vamos!", () => { }));
         }
 
         void RollDay()
@@ -275,7 +269,7 @@ namespace QueHacemosHoy
                 // Lo dificil era arrancar: ofrece seguir en vez de cortar.
                 D.Phase = Phase.Idle; if (FocusTask != null) Gain(5);
                 int more = Math.Max(5, D.S.FocusMin - 5); if (hb != null) more = Math.Max(1, Math.Min(more, hb.Minutes - hb.Done(Clock.Now)));
-                Fire(Cheered); Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = ""; Save(); }));
+                Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = ""; Save(); }));
                 Save(); return;
             }
             if (was == Phase.Focus)
@@ -289,7 +283,7 @@ namespace QueHacemosHoy
                 var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡A descansar!",
                     Body = (next == Phase.Long ? "Te ganaste uno largo: " : "") + mins + " min. Estira las piernas y toma agua." };
                 if (D.S.AutoStart) n.Add("¡Voy!", () => { }); else n.Add("Descansar", () => StartPhase(next)).Add("5 min más", () => StartPhase(Phase.Focus, 5));
-                Fire(Cheered); Show(n);
+                Show(n);
             }
             else
             {
@@ -335,18 +329,12 @@ namespace QueHacemosHoy
             Dismiss(n.Key);
             if (a != null && a.Do != null) a.Do();
         }
-        /// Una caricia lo calma, pero el cartel sigue ahi.
-        public void Pet()
-        {
-            Touch();
-            if (Current != null) { Current.Shown = Clock.Now; Current.Level = 0; Fire(NoticeChanged); }
-        }
         public void Touch() { LastTouch = Clock.Now; }
         public void Hush(int minutes) { QuietUntil = minutes > 0 ? Clock.Now.AddMinutes(minutes) : DateTime.MinValue; Touch(); Fire(NoticeChanged); }
         void Snooze(Notice n, int min) { snoozed.Add(new KeyValuePair<DateTime, Notice>(Clock.Now.AddMinutes(min), n)); }
 
         public int NagAfterMin { get { return new[] { 50, 25, 12 }[D.S.Intensity]; } }
-        /// 0 = recien le hiciste caso, 1 = esta por ir a buscarte.
+        /// 0 = recien le hiciste caso, 1 = toca preguntarte en que andas.
         public double Boredom { get { return Math.Max(0, Math.Min(1, (Clock.Now - LastTouch).TotalMinutes / (NagAfterMin * nagBackoff))); } }
         public bool Calm { get { return Focusing || Quiet || FullScreen || Agenda.Current(Clock.Now) != null; } }
 
@@ -447,7 +435,7 @@ namespace QueHacemosHoy
             if (!D.Welcomed)
             {
                 D.Welcomed = true; D.GreetedDay = day;
-                Show(new Notice { Key = "hola", Title = "¡Hola! Soy " + D.S.PetName, Body = "Te aviso lo que se viene. ¿Conectamos tu calendario?", MaxLevel = 1 }
+                Show(new Notice { Key = "hola", Title = "¡Hola!", Body = "Te aviso lo que se viene. ¿Conectamos tu calendario?", MaxLevel = 1 }
                     .Add("Conectar", () => OpenSettings()).Add("Después", () => { }));
                 Store.Save(D); return;
             }

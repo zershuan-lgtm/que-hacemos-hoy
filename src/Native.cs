@@ -7,9 +7,7 @@ namespace QueHacemosHoy
 {
     static class Native
     {
-        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct LASTINPUT { public uint cb, time; }
-        [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
@@ -21,7 +19,6 @@ namespace QueHacemosHoy
         const uint NOSIZE = 1, NOMOVE = 2, NOZ = 4, NOACT = 16;
         static IntPtr H(Window w) { return new WindowInteropHelper(w).Handle; }
 
-        public static Point Cursor { get { POINT p; GetCursorPos(out p); return new Point(p.X, p.Y); } }
         public static double IdleSeconds
         {
             get { var l = new LASTINPUT { cb = 8 }; GetLastInputInfo(ref l); return unchecked((uint)Environment.TickCount - l.time) / 1000.0; }
@@ -37,7 +34,6 @@ namespace QueHacemosHoy
         public static void StickToDesktop(Window w, bool stick) { SetLong(H(w), -8, stick ? FindWindow("Progman", null) : IntPtr.Zero); }
         public static void ToBottom(Window w) { SetWindowPos(H(w), new IntPtr(1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
         public static void ToTopMost(Window w) { SetWindowPos(H(w), new IntPtr(-1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
-        public static void Move(Window w, double x, double y) { SetWindowPos(H(w), IntPtr.Zero, (int)Math.Round(x), (int)Math.Round(y), 0, 0, NOSIZE | NOZ | NOACT); }
 
         // ---------- Vidrio: ventana aparte, detras del panel, que desenfoca lo que haya debajo ----------
         [StructLayout(LayoutKind.Sequential)] struct Accent { public int State, Flags, Color, Anim; }

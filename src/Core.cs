@@ -77,17 +77,14 @@ namespace QueHacemosHoy
         public bool AutoStart;
         public List<int> Leads = new List<int> { 15, 5, 0 };
         public string Tone = "Kalimba";
-        public string Animal = "gato", Wear = "";
-        public int PetSize = 100;                                 // porcentaje
         public List<string> Modules = new List<string> { "reloj", "clima", "agenda", "pomodoro", "tareas" }, ModOrder = new List<string>();
         public int DayFrom = 8, DayTo = 23;
         public string City = ""; public double Lat, Lon;
-        public bool Voices = true, Game = true;
+        public bool Game = true;
         public string Palette = "Trajinera", Font = "Inflada", Shape = "Juguete";
         public Scheme Custom = new Scheme();
         public bool Glass = true; public int GlassPct = 35;    // que tan solido queda sin el cursor
         public int Volume = 60;
-        public string PetName = "Lolo";
         public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
         public bool OnTop;
         public List<CalLink> Calendars = new List<CalLink>();

@@ -13,8 +13,7 @@ namespace QueHacemosHoy
         public static readonly string[] Tones = { "Kalimba", "Cajita de música", "Campanitas", "Tambor zen" };
         static readonly string[] Files = { "kalimba", "cajita", "glock", "tambor" };
         static readonly Dictionary<string, short[]> cache = new Dictionary<string, short[]>();
-        static readonly Random rnd = new Random();
-        static SoundPlayer player; static MemoryStream stream; static float[] now = new float[0]; static DateTime began; static string lastVoice = "";
+        static SoundPlayer player; static MemoryStream stream; static float[] now = new float[0]; static DateTime began;
         const int Rate = 44100;
 
         public static string Pick(string tone) { return Tones.Contains(tone) ? tone : Tones[0]; }   // tonos de la version anterior
@@ -24,15 +23,6 @@ namespace QueHacemosHoy
             var name = what == "pop" ? "pop" : Files[Array.IndexOf(Tones, Pick(tone))] + "-" + what;
             Mix(Load(name), volume, what == "pop" ? .4 : .8);
         }
-        public static string[] Voices(string kind) { return Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n => n.StartsWith(kind + "-")).OrderBy(n => n).ToArray(); }
-        /// Miau, guau... sin repetir el mismo dos veces seguidas.
-        public static void Voice(string kind, int volume)
-        {
-            var all = Voices(kind); if (all.Length == 0) return;
-            var l = all.Where(n => n != lastVoice).ToArray(); if (l.Length == 0) l = all;
-            lastVoice = l[rnd.Next(l.Length)]; Mix(Load(lastVoice.Replace(".wav", "")), volume, .8);
-        }
-
         public static short[] Load(string name)
         {
             short[] d; if (cache.TryGetValue(name, out d)) return d;
