@@ -4,6 +4,8 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.1.0] - 2026-12-29
+
 ### Nuevo
 - Anotar desde cualquier programa con Ctrl + Alt + Espacio. Se cambia o se apaga en Ajustes > Más opciones.
 - Dividir una tarea en pasos chiquitos. Los avisos nombran el paso que toca.
