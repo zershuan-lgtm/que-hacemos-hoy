@@ -40,7 +40,6 @@ namespace QueHacemosHoy
         public Action<string> OpenLink = s => { };
 
         readonly HashSet<string> fired = new HashSet<string>();
-        readonly List<KeyValuePair<DateTime, Notice>> snoozed = new List<KeyValuePair<DateTime, Notice>>();
         int nagBackoff = 1;
         bool breakWarned;
         string day = Clock.Today;
@@ -92,6 +91,9 @@ namespace QueHacemosHoy
             }
             Save();
         }
+        public bool AddStep(TaskItem t, string s) { if (string.IsNullOrWhiteSpace(s)) return false; t.Steps.Add(new Step { Title = s.Trim() }); Touch(); Save(); return true; }
+        public void ToggleStep(TaskItem t, Step s) { s.Done = !s.Done; Touch(); Save(); }
+        public void RemoveStep(TaskItem t, Step s) { t.Steps.Remove(s); Touch(); Save(); }
         public void Delete(TaskItem t) { D.Tasks.Remove(t); if (D.FocusTask == t.Id) D.FocusTask = ""; Dismiss("t:" + t.Id); Touch(); Save(); }
         public void Restore(TaskItem t, int index) { D.Tasks.Insert(Math.Min(index, D.Tasks.Count), t); Save(); }
         public void Rename(TaskItem t, string s) { if (!string.IsNullOrWhiteSpace(s)) t.Title = s.Trim(); Touch(); Save(); }
@@ -301,7 +303,7 @@ namespace QueHacemosHoy
                 D.Phase = Phase.Idle;
                 var t = hb != null ? null : TopTask;
                 if (D.S.AutoStart) StartPhase(Phase.Focus);
-                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + t.Title };
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + Say(t) };
                 if (D.S.AutoStart) n.Add("¡Voy!", () => { });
                 else n.Add("Empezar", () => { if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add("5 min más", () => StartPhase(Phase.Short, 5));
                 Show(n);
@@ -346,7 +348,19 @@ namespace QueHacemosHoy
         }
         public void Touch() { LastTouch = Clock.Now; }
         public void Hush(int minutes) { QuietUntil = minutes > 0 ? Clock.Now.AddMinutes(minutes) : DateTime.MinValue; Touch(); Fire(NoticeChanged); }
-        void Snooze(Notice n, int min) { snoozed.Add(new KeyValuePair<DateTime, Notice>(Clock.Now.AddMinutes(min), n)); }
+        void Snooze(string key, int min) { D.Snoozes[key] = Clock.Now.AddMinutes(min).Ticks; Store.Save(D); }
+        /// Lo pospuesto vuelve a su hora, aunque en el medio se haya cerrado la app.
+        void Wake()
+        {
+            foreach (var s in D.Snoozes.Where(x => x.Value <= Clock.Now.Ticks).ToList())
+            {
+                bool ev = s.Key.StartsWith("ev:"); if (ev ? Agenda.Connected && Agenda.LastSync == null && Agenda.Error == "" : UserAway) continue;     // espera al calendario, o a que vuelvas
+                D.Snoozes.Remove(s.Key); Store.Save(D);
+                var e = Agenda.Events.FirstOrDefault(x => "ev:" + x.Key == s.Key); if (e != null && Clock.Now < e.Start.AddMinutes(5)) ShowMeeting(e);
+                var t = D.Tasks.FirstOrDefault(x => "t:" + x.Id == s.Key); if (t != null && !t.Done && !(t.Id == D.FocusTask && Focusing)) ShowTask(t);
+                var h = D.Habits.FirstOrDefault(x => "h:" + x.Id == s.Key); if (h != null && h.Due(Clock.Now) && !h.Kept(Clock.Now) && h.Id != D.FocusHabit) ShowHabit(h);
+            }
+        }
 
         public int NagAfterMin { get { return new[] { 50, 25, 12 }[D.S.Intensity]; } }
         /// 0 = recien le hiciste caso, 1 = toca preguntarte en que andas.
@@ -392,7 +406,9 @@ namespace QueHacemosHoy
                 // El recordatorio mas cercano que ya toca; los anteriores se dan por hechos.
                 var due = D.S.Leads.Where(l => e.Start.AddMinutes(-l) <= now).OrderBy(l => l).ToList();
                 if (due.Count == 0 || fired.Contains(e.Key + due[0])) continue;
+                bool fresh = !D.S.Leads.Any(l => fired.Contains(e.Key + l));
                 foreach (var l in due) fired.Add(e.Key + l);
+                if (fresh && D.Snoozes.ContainsKey("ev:" + e.Key)) continue;       // recien abierta y ya estaba pospuesto
                 ShowMeeting(e);
             }
         }
@@ -407,7 +423,7 @@ namespace QueHacemosHoy
                 if (near == mins <= 6) return;
                 near = mins <= 6; n.Actions = new List<NoticeAction>();
                 if (e.Link != "" && mins <= 6) n.Add("Entrar", () => OpenLink(e.Link)); else n.Add("Ya lo vi", () => { });
-                if (mins > 6) n.Add("En 5 min", () => Snooze(new Notice { Key = "ev:" + e.Key }, 5));
+                if (mins > 6) n.Add("En 5 min", () => Snooze("ev:" + e.Key, 5));
                 else if (e.Link != "") n.Add("Ya lo vi", () => { });
             };
             fill(); n.Refresh = () => { var t = n.Title; var a = n.Actions; fill(); if (t != n.Title || a != n.Actions) Fire(NoticeChanged); };
@@ -426,19 +442,14 @@ namespace QueHacemosHoy
             foreach (var x in D.Tasks.Where(x => !x.Done && x.Reminded != day && Hit(x.At, now, 120)).ToList())
             {
                 var t = x; t.Reminded = day; Store.Save(D); if (t.Id == D.FocusTask && Focusing) continue;
-                Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = "Son las " + now.ToString("HH:mm"), Body = "Toca: " + t.Title, Expires = now.AddHours(2) }
-                    .Add("Empezar", () => FocusOn(t)).Add("En 10 min", () => later.Add(new KeyValuePair<DateTime, Action>(Clock.Now.AddMinutes(10), () => t.Reminded = "")) ));
+                ShowTask(t);
             }
             foreach (var x in DueToday.Where(x => !x.Kept(now) && x.Id != D.FocusHabit).ToList())
             {
                 var h = x; int s = h.Streak;
                 if (h.Reminded != day && Hit(h.At, now, 180))
                 {
-                    h.Reminded = day; Store.Save(D);
-                    var n = new Notice { Key = "h:" + h.Id, Kind = Kind.Timer, Title = h.Title, Body = s > 0 ? "Llevas " + s + (s == 1 ? " vez." : " seguidas.") + (h.Minutes > 5 ? " Con 5 min ya cuenta." : "") : h.Minutes > 5 ? "Con 5 min ya cuenta." : "Es la hora que elegiste.", Expires = now.AddHours(3) };
-                    if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else { n.Add("Empezar", () => StartHabit(h)); if (h.Minutes > 5) n.Add("Solo 5", () => StartHabit(h, 5)); }
-                    n.Add("En 10 min", () => later.Add(new KeyValuePair<DateTime, Action>(Clock.Now.AddMinutes(10), () => h.Reminded = "")));
-                    Show(n);
+                    h.Reminded = day; Store.Save(D); ShowHabit(h);
                 }
                 else if (s >= 2 && h.Rescued != day && now.Hour >= 20 && now.Hour < 23 && Current == null && !Calm && !D.Running)
                 {
@@ -448,9 +459,21 @@ namespace QueHacemosHoy
                     Show(n.Add("Hoy no", () => { }));
                 }
             }
-            foreach (var l in later.Where(l => l.Key <= now).ToList()) { later.Remove(l); l.Value(); }
         }
-        readonly List<KeyValuePair<DateTime, Action>> later = new List<KeyValuePair<DateTime, Action>>();
+        void ShowTask(TaskItem t)
+        {
+            Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = "Son las " + Clock.Now.ToString("HH:mm"), Body = "Toca: " + Say(t), Expires = Clock.Now.AddHours(2) }
+                .Add("Empezar", () => FocusOn(t)).Add("En 10 min", () => Snooze("t:" + t.Id, 10)));
+        }
+        void ShowHabit(Habit h)
+        {
+            int s = h.Streak;
+            var n = new Notice { Key = "h:" + h.Id, Kind = Kind.Timer, Title = h.Title, Body = s > 0 ? "Llevas " + s + (s == 1 ? " vez." : " seguidas.") + (h.Minutes > 5 ? " Con 5 min ya cuenta." : "") : h.Minutes > 5 ? "Con 5 min ya cuenta." : "Es la hora que elegiste.", Expires = Clock.Now.AddHours(3) };
+            if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else { n.Add("Empezar", () => StartHabit(h)); if (h.Minutes > 5) n.Add("Solo 5", () => StartHabit(h, 5)); }
+            Show(n.Add("En 10 min", () => Snooze("h:" + h.Id, 10)));
+        }
+        /// Con pasos, nombra el que toca: es mas facil arrancar por ahi.
+        static string Say(TaskItem t) { return t.Next == null ? t.Title : t.Title + ". Empieza por: " + t.Next.Title; }
 
         void Greet()
         {
@@ -494,7 +517,7 @@ namespace QueHacemosHoy
             if (Current != null || Calm || UserAway || D.Running || h < 8 || h >= 22 || Boredom < 1) return;
             var t = TopTask;
             var n = new Notice { Key = "nag", Title = "¿En qué andamos?", MaxLevel = 3, AutoCloseSec = 180 };
-            if (t != null) { n.Body = "¿Le damos a \"" + t.Title + "\"?"; n.Add("Solo 5 min", () => FocusOn(t, 5)); }
+            if (t != null) { n.Body = "¿Le damos a \"" + t.Title + "\"?" + (t.Next == null ? "" : " Empieza por: " + t.Next.Title); n.Add("Solo 5 min", () => FocusOn(t, 5)); }
             else { n.Body = "No hay nada anotado para hoy."; n.Add("Anotar algo", () => OpenWidget()); }
             n.Add("Ahora no", () => nagBackoff = Math.Min(4, nagBackoff * 2));
             Show(n);
@@ -519,12 +542,7 @@ namespace QueHacemosHoy
                 if (SecondsLeft <= 0) { var end = new DateTime(D.EndTicks); if ((Clock.Now - end).TotalMinutes > 10) EndedAway(end); else PhaseEnded(); }
             }
             Remind(); RemindMine();
-            foreach (var s in snoozed.Where(x => x.Key <= Clock.Now).ToList())
-            {
-                snoozed.Remove(s);
-                var e = Agenda.Events.FirstOrDefault(x => "ev:" + x.Key == s.Value.Key);
-                if (e != null && Clock.Now < e.Start.AddMinutes(5)) ShowMeeting(e);
-            }
+            Wake();
             Greet(); Nag(); Escalate();
             Agenda.Poll(); Sky.Poll();
             Fire(Ticked);

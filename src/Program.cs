@@ -20,7 +20,7 @@ namespace QueHacemosHoy
     class App : Application
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "QueHacemosHoy";
-        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
+        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
         static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
         static string dest;     // --destino: instalar en otra carpeta (pruebas)
         static string InstallDir { get { return dest ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "QueHacemosHoy"); } }
@@ -70,7 +70,7 @@ namespace QueHacemosHoy
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
             brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings();
-            BuildMenu(); NewWidget(); NewToast();
+            hot = new HotKey(Quick); hotOk = hot.Set(data.S.Shortcut); BuildMenu(); NewWidget(); NewToast();
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
@@ -89,10 +89,11 @@ namespace QueHacemosHoy
             bool swap = false; var me = widget;
             // Fuente o forma nuevas: panel nuevo en el mismo lugar y en la misma pagina.
             me.Rebuild = () => { var at = me.SettingsAt; swap = true; NewWidget(); widget.ShowPage("ajustes"); widget.SettingsAt = at; me.Close(); };
-            me.InstallUpdate = Update;
+            me.InstallUpdate = Update; me.ShortcutOk = hotOk; me.SetShortcut = s => hotOk = hot.Set(s);
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
+        void Quick() { if (quick != null) { quick.Grab(); return; } quick = new QuickWindow(brain); quick.Closed += (s, e) => quick = null; quick.Show(); }
         void NewToast()
         {
             toast = new ToastWindow(brain); toast.Closed += (s, e) => { if (!quitting) Later(1, NewToast); };
@@ -112,6 +113,7 @@ namespace QueHacemosHoy
             menu.Items.Clear();
             Action<string, Action> add = (t, a) => menu.Items.Add(t, null, (s, e) => a());
             add("Mostrar el panel", () => widget.Reveal());
+            add("Anotar algo" + (hotOk && data.S.Shortcut != HotKey.Off ? "  (" + data.S.Shortcut + ")" : ""), Quick);
             add(data.Running ? "Pausar" : data.Phase == Phase.Idle ? "Empezar foco" : "Seguir", () => brain.PlayPause());
             menu.Items.Add(new WF.ToolStripSeparator());
             if (brain.Quiet) add("Volver a avisarme (silencio hasta " + brain.QuietUntil.ToString("HH:mm") + ")", () => brain.Hush(0));
@@ -121,7 +123,7 @@ namespace QueHacemosHoy
             add("Buscar actualizaciones", () => widget.OpenUpdates());
             add("Salir", Quit);
         }
-        void Quit() { quitting = true; Store.Save(data); tray.Visible = false; tray.Dispose(); Shutdown(); }
+        void Quit() { quitting = true; hot.Dispose(); Store.Save(data); tray.Visible = false; tray.Dispose(); Shutdown(); }
 
         static bool AutoRun
         {

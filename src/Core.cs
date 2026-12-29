@@ -17,6 +17,8 @@ namespace QueHacemosHoy
         public static string Today { get { return DayKey(Now); } }
     }
 
+    public class Step { public string Title = ""; public bool Done; }
+
     public class TaskItem
     {
         public string Id = Guid.NewGuid().ToString("N");
@@ -26,6 +28,8 @@ namespace QueHacemosHoy
         public string DoneDay = "";
         public int Pomos, Xp;
         public string At = "", Reminded = "";     // hora opcional "HH:mm" y dia en que ya aviso
+        public List<Step> Steps = new List<Step>();
+        [ScriptIgnore] public Step Next { get { return Steps.FirstOrDefault(s => !s.Done); } }     // el paso que toca
     }
 
     /// Rutina que se repite. Log guarda minutos por dia (o 1 si es solo marcar).
@@ -87,6 +91,8 @@ namespace QueHacemosHoy
         public int Volume = 60;
         public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
         public bool OnTop;
+        public bool Solo;                  // vista de una sola cosa
+        public string Shortcut = "Ctrl + Alt + Espacio";
         public List<CalLink> Calendars = new List<CalLink>();
         public double X = double.NaN, Y = double.NaN;
     }
@@ -98,6 +104,7 @@ namespace QueHacemosHoy
         public Settings S = new Settings();
         public List<TaskItem> Tasks = new List<TaskItem>();
         public List<Habit> Habits = new List<Habit>();
+        public Dictionary<string, long> Snoozes = new Dictionary<string, long>();    // avisos pospuestos: clave -> cuando vuelven
         public string FocusTask = "", FocusHabit = "";
         public int Xp, WinsToday; public string WinsDay = "", TipDay = "";
         public bool Welcomed;
