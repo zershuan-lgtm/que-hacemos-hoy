@@ -205,8 +205,9 @@ namespace QueHacemosHoy
             }));
             c.Children.Add(U.Text("Forma", 14).M(0, 4, 0, 5)); c.Children.Add(U.Chips(Theme.Shapes, i => D.S.Shape == Theme.Shapes[i], i => { D.S.Shape = Theme.Shapes[i]; Restyle(); }));
             c.Children.Add(U.Toggle("Modo cristal", "Transparente hasta que pasas el cursor", D.S.Glass, v => { D.S.Glass = v; keep(); if (!v) SetGlass(false); }));
-            var sl = new Slider { Minimum = 0, Maximum = 80, Value = 100 - D.S.GlassPct - 10, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true }.Named("Transparencia"); sl.ValueChanged += (s, e) => { D.S.GlassPct = 90 - (int)sl.Value; peek = Clock.Now.AddSeconds(1.2); SetGlass(true); saveSoon(); };
+            var sl = new Slider { Minimum = 0, Maximum = 100, Value = 100 - D.S.GlassPct, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true }.Named("Transparencia"); sl.ValueChanged += (s, e) => { D.S.GlassPct = 100 - (int)Math.Round(sl.Value); peek = Clock.Now.AddSeconds(1.2); SetGlass(true); saveSoon(); };
             c.Children.Add(U.Cols("auto *").With(U.Text("Transparencia", 14).M(0, 0, 10, 0), sl.At(1)));
+            c.Children.Add(U.Toggle("Desenfocar lo de atrás", "Vidrio esmerilado. Apagado, se ve el fondo nítido", D.S.Frost, v => { D.S.Frost = v; keep(); if (D.S.Glass) { peek = Clock.Now.AddSeconds(1.8); SetGlass(true); } }));
             shapeHost.Content = c;
         }
         Border curSwatch; DispatcherTimer lazy;
@@ -229,15 +230,15 @@ namespace QueHacemosHoy
             }
             if (glass) { glass = false; SetGlass(true); }
         }
-        readonly Border rim = new Border { IsHitTestVisible = false, Opacity = 0, Margin = new Thickness(0), BorderThickness = new Thickness(1.6) };
+        readonly Border rim = new Border { IsHitTestVisible = false, Opacity = 0, Margin = new Thickness(0), BorderThickness = new Thickness(1) };
         bool glass; DateTime leftAt = DateTime.MinValue, peek = DateTime.MinValue; Native.Blur blur; public bool Glassy { get { return glass; } }
         void WatchGlass()
         {
             double r = 32 * Theme.Round, d = 8 * Theme.Depth; rim.CornerRadius = new CornerRadius(r); rim.Margin = new Thickness(0, 0, 0, d);
             // Filo de luz: brilla arriba a la izquierda y vuelve abajo a la derecha, como el borde de un vidrio grueso
-            rim.BorderBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1), GradientStops = { new GradientStop(Color.FromArgb(235, 255, 255, 255), 0), new GradientStop(Color.FromArgb(50, 255, 255, 255), .32), new GradientStop(Color.FromArgb(25, 255, 255, 255), .68), new GradientStop(Color.FromArgb(190, 255, 255, 255), 1) } };
+            rim.BorderBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1), GradientStops = { new GradientStop(Color.FromArgb(150, 255, 255, 255), 0), new GradientStop(Color.FromArgb(50, 255, 255, 255), .32), new GradientStop(Color.FromArgb(25, 255, 255, 255), .68), new GradientStop(Color.FromArgb(110, 255, 255, 255), 1) } };
             rim.Background = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1), GradientStops = { new GradientStop(Color.FromArgb(38, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), .22), new GradientStop(Color.FromArgb(0, 255, 255, 255), .85), new GradientStop(Color.FromArgb(28, 255, 255, 255), 1) } };
-            if (!Desktop) return;
+            if (!Desktop) return; Behind = Wallpaper;
             blur = new Native.Blur(this); LocationChanged += (s, e) => blur.Follow(r, d);
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; t.Tick += (s, e) => StepGlass(); t.Start(); MouseEnter += (s, e) => StepGlass(); Closed += (s, e) => t.Stop();
             leftAt = Clock.Now;
@@ -250,17 +251,44 @@ namespace QueHacemosHoy
             if (busy) { leftAt = Clock.Now; if (glass) SetGlass(false); } else if (!glass && (Clock.Now - leftAt).TotalMilliseconds > 700) SetGlass(true);
             if (blur != null && glass) blur.Follow(32 * Theme.Round, 8 * Theme.Depth);
         }
+        /// Que tan claro es el fondo de escritorio detras del panel, de 0 a 1.
+        public Func<double> Behind = () => .5; string paperKey = ""; double[] paper; const int PW = 48, PH = 27;
+        double Wallpaper()
+        {
+            try
+            {
+                var f = Native.Wallpaper(); var c = SystemColors.DesktopColor; double flat = (.299 * c.R + .587 * c.G + .114 * c.B) / 255; if (f == "" || !System.IO.File.Exists(f)) return flat;
+                var key = f + System.IO.File.GetLastWriteTimeUtc(f).Ticks;
+                if (key != paperKey)
+                {
+                    var i = new System.Windows.Media.Imaging.BitmapImage(); i.BeginInit(); i.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; i.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache; i.DecodePixelWidth = PW; i.DecodePixelHeight = PH; i.UriSource = new Uri(f); i.EndInit();
+                    var g = new System.Windows.Media.Imaging.FormatConvertedBitmap(i, PixelFormats.Gray8, null, 0); var px = new byte[PW * PH]; g.CopyPixels(px, PW, 0); paper = px.Select(v => v / 255.0).ToArray(); paperKey = key;
+                }
+                double w = SystemParameters.PrimaryScreenWidth, h = SystemParameters.PrimaryScreenHeight; if (Left < 0 || Left >= w || Top >= h) return paper.Average();   // otro monitor: el promedio alcanza
+                int x0 = (int)(Left / w * PW), x1 = Math.Min(PW - 1, (int)((Left + ActualWidth) / w * PW)), y0 = Math.Max(0, (int)(Top / h * PH)), y1 = Math.Min(PH - 1, (int)((Top + ActualHeight) / h * PH)); double sum = 0; int n = 0;
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { sum += paper[y * PW + x]; n++; }
+                return n == 0 ? .5 : sum / n;
+            }
+            catch (Exception) { return .5; }      // formato raro o archivo tomado: se queda con el modo elegido
+        }
         public void SetGlass(bool on)
         {
-            glass = on; double p = Math.Max(.1, Math.Min(.9, D.S.GlassPct / 100.0)), ms = on ? 650 : 170; var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            glass = on; double p = Math.Max(0, Math.Min(1, D.S.GlassPct / 100.0)), ms = on ? 650 : 170; var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             Action<string, double> op = (k, v) => { var b = (SolidColorBrush)Resources[k]; b.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(on ? v : 1, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease }); };
-            op("Water", p * .75); op("WaterEdge", p * .5); op("Card", p); op("CardEdge", p * .5); op("Well", p);
-            foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { op(k, .3 + p * .5); op(k + "Edge", .25 + p * .4); }
-            var all = Theme.All(D.S, D.S.Dark);      // sobre vidrio, toda letra usa la tinta del modo
-            foreach (var k in new[] { "OnPink", "OnYellow", "OnTeal", "OnEdge", "Soft", "Hint" }) ((SolidColorBrush)Resources[k]).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(on ? all["Ink"] : all[k], TimeSpan.FromMilliseconds(ms)));
-            rim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(ms)));
+            // Todo baja junto hasta casi cero, y los bordes mas rapido que las caras: son lo que mas marca
+            op("Water", p * p); op("Card", .03 + .97 * p); op("Well", .03 + .97 * p); op("White", .06 + .94 * p); op("Rose", .3 + .7 * p); op("Hint", .4 + .6 * p);
+            foreach (var k in new[] { "WaterEdge", "CardEdge" }) op(k, p * p * p);
+            foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { op(k, .1 + .9 * p); op(k + "Edge", .04 + .96 * p * p * p); }
+            // Sobre un fondo de escritorio oscuro la letra va clara, y al reves, aunque el modo sea el otro
+            bool dark = D.S.Dark; if (on && p < .75) { var l = Behind(); if (l < .4) dark = true; else if (l > .6) dark = false; }
+            var all = Theme.All(D.S, D.S.Dark); var pal = Theme.All(D.S, dark);
+            Action<string, Color> to = (k, c) => ((SolidColorBrush)Resources[k]).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(ms)));
+            foreach (var k in new[] { "Water", "WaterEdge", "Card", "CardEdge", "Well", "Ink" }) to(k, on ? pal[k] : all[k]);
+            foreach (var k in new[] { "OnPink", "OnYellow", "OnTeal", "OnEdge", "Soft", "Hint", "Dark" }) to(k, on ? pal["Ink"] : all[k]);
+            to("White", on ? pal["Card"] : all["White"]);
+            rim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? p * (1 - p) * 2 : 0, TimeSpan.FromMilliseconds(ms)));
             if (blur == null) return;
-            if (on) { blur.Tint(all["Water"], .12 + p * .5); blur.Show(true); blur.Follow(32 * Theme.Round, 8 * Theme.Depth); } else After(ms + 60, () => { if (!glass) blur.Show(false); });
+            if (on && D.S.Frost) { blur.Tint(pal["Water"], p * .5); blur.Show(true); blur.Follow(32 * Theme.Round, 8 * Theme.Depth); } else if (on) blur.Show(false); else After(ms + 60, () => { if (!glass) blur.Show(false); });
         }
     }
 }

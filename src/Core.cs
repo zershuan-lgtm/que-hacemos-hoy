@@ -80,14 +80,15 @@ namespace QueHacemosHoy
         public int FocusMin = 25, ShortMin = 5, LongMin = 15, LongEvery = 4;
         public bool AutoStart;
         public List<int> Leads = new List<int> { 15, 5, 0 };
-        public string Tone = "Kalimba";
+        public string Tone = "Arpa";
         public List<string> Modules = new List<string> { "reloj", "clima", "agenda", "pomodoro", "tareas" }, ModOrder = new List<string>();
         public int DayFrom = 8, DayTo = 23;
         public string City = ""; public double Lat, Lon;
         public bool Game = true;
         public string Palette = "Trajinera", Font = "Inflada", Shape = "Juguete";
         public Scheme Custom = new Scheme();
-        public bool Glass = true; public int GlassPct = 35;    // que tan solido queda sin el cursor
+        public bool Glass = true; public int GlassPct = 30;    // que tan solido queda sin el cursor: 0 es vidrio limpio
+        public bool Frost;                 // desenfocar lo de atras
         public int Volume = 60;
         public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
         public bool OnTop;

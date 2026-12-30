@@ -44,6 +44,10 @@ namespace QueHacemosHoy
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SystemParametersInfoW")] static extern bool GetParam(int what, int size, System.Text.StringBuilder s, int flags);
+        /// Archivo del fondo de escritorio, o "" si es un color liso.
+        public static string Wallpaper() { var s = new System.Text.StringBuilder(520); return GetParam(0x73, 260, s, 0) ? s.ToString() : ""; }
+
         public class Blur : IDisposable
         {
             readonly HwndSource src; readonly Window over; bool shown;
