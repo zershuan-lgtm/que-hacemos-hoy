@@ -4,6 +4,8 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.2.0] - 2026-12-30
+
 ### Nuevo
 - Sección Proyectos: eliges cuánto tiempo le das (tres semanas como máximo), lo divides en partes y te dice si entra antes de empezar.
 - El avance se ve en dos barras, tiempo usado y trabajo hecho, con una frase que dice si llegas.
