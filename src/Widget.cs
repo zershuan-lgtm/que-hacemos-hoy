@@ -388,7 +388,7 @@ namespace QueHacemosHoy
         {
             var was = week.Children.Count > 0 ? week.Children[0] as ScrollViewer : null; double at = was == null ? 0 : was.VerticalOffset;
             week.Children.Clear(); var col = new StackPanel(); var now = Clock.Now; var ag = brain.Agenda;
-            if (!ag.Connected && ag.Events.Count == 0)
+            if (!ag.Connected && ag.Events.Count == 0 && brain.Active == null)
             {
                 week.Children.Add(U.Block(U.Col(U.Text("Tu semana de un vistazo", 18, "OnTeal", true), U.Wrap("Con tu Google Calendar conectado, aquí ves los próximos siete días.", 13, "OnTeal").M(0, 4, 0, 10),
                     U.TextBtn("Conectar calendario", "Yellow", "YellowEdge", "OnYellow", () => Go(settings), 38).M(0, 0, 70, 0)), "Teal", "TealEdge", 24, new Thickness(16, 12, 16, 14), 6).M(0, 0, 0, 0));
