@@ -72,6 +72,14 @@ static class Tests {
         w.ShowPage("hoy"); Is("en hoy", Press(w, "Ver proyecto Retrato de Ana") && Has(w, "Partes"), true); w.ShowPage("hoy"); Press(w, "Hacer ahora: Otra idea"); w.ShowPage("solo"); Is("en una sola cosa", Has(w, "Otra idea"), true); Press(w, "Listo"); Pump(.8); Is("completo", p.Complete, true); w.ShowPage("proyectos");
         Is("cerrar", Press(w, "Cerrar el proyecto") && Press(w, "Terminado") && p.State == "listo", true); Pump(.1); Is("version 2", Press(w, "Planear la versión 2") && d.Draft.Version == 2, true); Press(w, "Dejarlo para después"); Is("descarta", Press(w, "Descartar borrador") && d.Draft == null, true); w.Close();
     }
+    static void GlassRules() {
+        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; Theme.Apply(d.S); var w = new WidgetWindow(new Brain(d, new Agenda(d))) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show();
+        Func<string, System.Windows.Media.SolidColorBrush> b = k => (System.Windows.Media.SolidColorBrush)w.Resources[k]; Func<string, bool> light = k => b(k).Color.R > 128;
+        d.S.GlassPct = 0; w.SetGlass(true); Pump(.9); Is("al maximo no quedan bordes", b("Water").Opacity == 0 && b("CardEdge").Opacity == 0 && b("Card").Opacity < .05 && b("PinkEdge").Opacity < .05, true);
+        d.S.GlassPct = 100; w.SetGlass(true); Pump(.9); Is("al minimo es solido", b("Water").Opacity == 1 && b("Card").Opacity == 1 && b("Pink").Opacity == 1, true);
+        d.S.GlassPct = 20; w.Behind = () => .1; w.SetGlass(true); Pump(.9); Is("fondo oscuro, letra clara", light("Ink"), true); w.Behind = () => .9; w.SetGlass(true); Pump(.9); Is("fondo claro, letra oscura", light("Ink"), false);
+        w.Behind = () => .1; w.SetGlass(true); Pump(.9); w.SetGlass(false); Pump(.4); Is("con el cursor vuelve todo", b("Ink").Color.R + "/" + b("White").Color.R + "/" + b("Card").Opacity, Theme.All(d.S, false)["Ink"].R + "/255/1"); w.Close();
+    }
     static void News() {
         var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; var b = new Brain(d, new Agenda(d)); var t = b.AddTask("Ordenar el escritorio"); var o = b.AddTask("Otra");
         var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.2); double H = w.Root.ActualHeight;
@@ -129,7 +137,7 @@ static class Tests {
         Action<string> hit = nm => All<System.Windows.Controls.Button>(tw).First(x => Nm(x) == nm).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         hit("Cerrar aviso"); Pump(.2); Is("vuelve el anterior", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Uno"), true); hit("Dale"); Pump(.2); Is("el boton responde y se va", did + "" + tw.IsVisible, "1False"); tw.Close();
         tw = new ToastWindow(b); b.NoticeChanged += tw.OnNotice; b.Show(new Notice { Key = "ev:z", Title = "En 6 min" }); Pump(.1); b.Current.Title = "En 5 min"; tw.OnNotice(); Is("la tarjeta actualiza el texto", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "En 5 min"), true); b.NoticeChanged -= tw.OnNotice; tw.Close();
-        News(); ProjectClicks(); Updates();
+        News(); ProjectClicks(); GlassRules(); Updates();
     }
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
     static void Updates() {
@@ -263,9 +271,10 @@ static class Tests {
         ProjectRules();
         // datos de la version 1, sin nada de lo nuevo
         File.WriteAllText(Path.Combine(Store.Dir, "datos.json"), "{\"D\":{\"S\":{\"Dark\":true,\"Tone\":\"Marimba\",\"PetName\":\"Lolo\",\"Animal\":\"gato\",\"Wear\":\"Moño\",\"PetSize\":140,\"Voices\":true,\"Calendars\":[{\"Name\":\"yo\",\"Secret\":\"abc\"}]},\"Tasks\":[{\"Id\":\"1\",\"Title\":\"limpiar la casa\",\"Day\":\"2026-12-01\"}]},\"X\":\"10\",\"Y\":\"\"}");
-        { var o = Store.Load(); Is("abre datos viejos", o.Tasks[0].Title + o.S.Calendars.Count + o.Habits.Count + Sound.Pick(o.S.Tone) + o.S.Glass + Mods.On(o.S).Count, "limpiar la casa10KalimbaTrue5"); }
+        { var o = Store.Load(); Is("abre datos viejos", o.Tasks[0].Title + o.S.Calendars.Count + o.Habits.Count + Sound.Pick(o.S.Tone) + o.S.Glass + Mods.On(o.S).Count, "limpiar la casa10MarimbaTrue5"); }
         SkyAndClock();
-        foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo" }) if (Sound.Load(new[] { "kalimba", "cajita", "glock", "tambor" }[Array.IndexOf(Sound.Tones, tn)] + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
+        Is("tonos viejos", Sound.Pick("Cajita de música") + Sound.Pick("Campanitas") + Sound.Pick("Tambor zen") + Sound.Pick("nada"), "ArpaCampanas de manoMarimbaArpa");
+        foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo", "listo2" }) if (Sound.Load(Sound.File_(tn) + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
         Clicks();
         now = new DateTime(2026, 12, 30, 10, 0, 0); File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
