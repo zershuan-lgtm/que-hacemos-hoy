@@ -4,6 +4,8 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.3.0] - 2026-12-30
+
 ### Cambiado
 - Sonidos nuevos: arpa, vibráfono, marimba, campanas de mano y kalimba. Son instrumentos reales grabados nota por nota, en estéreo y sin alterar el tono.
 - El sonido de "listo" alterna dos versiones.
