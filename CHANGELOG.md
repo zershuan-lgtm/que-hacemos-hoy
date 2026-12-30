@@ -4,6 +4,16 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+### Nuevo
+- Sección Proyectos: eliges cuánto tiempo le das (tres semanas como máximo), lo divides en partes y te dice si entra antes de empezar.
+- El avance se ve en dos barras, tiempo usado y trabajo hecho, con una frase que dice si llegas.
+- Las ideas nuevas esperan en "Para la próxima versión". Para que una entre, otra parte tiene que salir.
+- En los días que eliges, la parte que toca aparece en "Para hoy" y te la recuerda. Hay una revisión corta por semana y un aviso cuando hay que recortar.
+- Al cerrar compara lo calculado con lo real. Con tres partes medidas, los próximos planes ya cuentan cuánto sueles tardar.
+
+### Corregido
+- Al pasar directo de una tarea a una rutina, los minutos de la tarea ya no se suman a la rutina.
+
 ## [3.1.0] - 2026-12-29
 
 ### Nuevo

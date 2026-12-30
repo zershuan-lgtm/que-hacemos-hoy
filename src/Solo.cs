@@ -57,19 +57,21 @@ namespace QueHacemosHoy
 
         void FillSolo()
         {
-            solo.Children.Clear(); var h = brain.FocusHabit; var t = h != null ? null : brain.FocusTask ?? brain.TopTask;
+            solo.Children.Clear(); var h = brain.FocusHabit; var fp = brain.FocusPart; if (fp == null && h == null && brain.FocusTask == null && brain.TopTask == null && ProjectToday && !brain.Active.Over) fp = brain.NextPart;
+            var t = h != null || fp != null ? null : brain.FocusTask ?? brain.TopTask;
             soloNext = U.Text("", 14, "OnTeal"); soloNextBox = new Border { CornerRadius = new CornerRadius(12 * Theme.Round), Padding = new Thickness(12, 6, 12, 7), Margin = new Thickness(0, 0, 0, 9), Child = soloNext }.Res(Border.BackgroundProperty, "Teal");
             var col = new StackPanel(); col.Children.Add(soloNextBox);
 
-            if (h == null && t == null)
+            if (h == null && t == null && fp == null)
             {
                 var tb = new TextBox { MaxLength = 160 }; tb.KeyDown += (s, e) => { if (e.Key == Key.Enter) brain.AddTask(tb.Text); };
                 col.Children.Add(U.Wrap(D.Tasks.Count > 0 ? "¡No queda nada! Puedes parar, o sumar una cosa más." : "¿Cuál es la única cosa de ahora?", 19, "Ink").M(2, 8, 2, 12)); col.Children.Add(U.Input(tb, "Escríbela y pulsa Enter"));
             }
             else
             {
-                var name = U.Wrap(h != null ? h.Title : t.Title, 21, "Ink"); name.FontFamily = U.Fat; name.FontWeight = U.FatW; name.TextAlignment = TextAlignment.Center; name.MaxHeight = 84; name.TextTrimming = TextTrimming.CharacterEllipsis; name.ToolTip = name.Text;
+                var name = U.Wrap(fp != null ? fp.Title : h != null ? h.Title : t.Title, 21, "Ink"); name.FontFamily = U.Fat; name.FontWeight = U.FatW; name.TextAlignment = TextAlignment.Center; name.MaxHeight = 84; name.TextTrimming = TextTrimming.CharacterEllipsis; name.ToolTip = name.Text;
                 col.Children.Add(name.M(4, 2, 4, 8));
+                if (fp != null) { var ap = brain.Active; var where = U.Text(Label(ap) + ", " + (ap.DaysLeft == 1 ? "último día" : "quedan " + ap.DaysLeft + " días"), 13, "Soft"); where.HorizontalAlignment = HorizontalAlignment.Center; col.Children.Add(where.M(4, -4, 4, 9)); }
                 if (t != null)
                 {
                     // Solo el paso que toca: los demas distraen.
@@ -77,14 +79,14 @@ namespace QueHacemosHoy
                 }
                 soloPie = new PieClock { Width = 178, Height = 178, HorizontalAlignment = HorizontalAlignment.Center }; soloDigits = new BubbleText("00:00", 50, "OnPink") { HorizontalAlignment = HorizontalAlignment.Center };
                 var row = U.Row(); row.HorizontalAlignment = HorizontalAlignment.Center;
-                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 4.5), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 46, 70).Named(D.Running ? "Pausar" : "Empezar"));
-                if (D.Phase == Phase.Idle) { var five = U.TextBtn("Solo 5", "Rose", "PinkEdge", "Dark", () => { if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 46).Named("Solo 5 minutos"); row.Children.Add(five.M(8, 0, 0, 0)); }
+                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 4.5), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (fp != null) brain.StartPart(fp); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 46, 70).Named(D.Running ? "Pausar" : "Empezar"));
+                if (D.Phase == Phase.Idle) { var five = U.TextBtn("Solo 5", "Rose", "PinkEdge", "Dark", () => { if (fp != null) brain.StartPart(fp, 5); else if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 46).Named("Solo 5 minutos"); row.Children.Add(five.M(8, 0, 0, 0)); }
                 else { row.Children.Add(Small("+5", "Cinco minutos más", () => brain.AddMinutes(5)).M(8, 0, 0, 0)); if (brain.Resting) row.Children.Add(U.Btn(U.Icon("stop", 18, "Dark"), "Rose", "PinkEdge", () => brain.Stop(), 14, 42, 44).Named("Terminar descanso").M(8, 0, 0, 0)); }
                 bool busy = false; Button ok = null;
                 ok = U.TextBtn("¡Listo!", "Teal", "TealEdge", "OnTeal", () =>
                 {
                     if (busy) return; busy = true; Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(ok.TranslatePoint(new Point(35, 20), confetti), 40, 1.2);
-                    After(620, () => { if (h != null) { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) { brain.Stop(); brain.ToggleHabit(h); } } else if (!t.Done && D.Tasks.Contains(t)) brain.Toggle(t); });
+                    After(620, () => { if (fp != null) { if (!fp.Done) brain.TogglePart(fp); } else if (h != null) { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) { brain.Stop(); brain.ToggleHabit(h); } } else if (!t.Done && D.Tasks.Contains(t)) brain.Toggle(t); });
                 }, 46); row.Children.Add(ok.Named("Listo").M(8, 0, 0, 0));
                 col.Children.Add(U.Block(U.Col(soloPie, soloDigits.M(0, 6, 0, 8), row), "Pink", "PinkEdge", 24, new Thickness(14, 14, 14, 14), 6));
             }

@@ -167,7 +167,7 @@ namespace QueHacemosHoy
             var b = new Button { Content = content, Template = ButtonT, Tag = new CornerRadius(radius * Theme.Round), Height = h, Width = w, Cursor = Cursors.Hand,
                 FocusVisualStyle = null, Padding = new Thickness(double.IsNaN(w) ? 14 : 0, 0, double.IsNaN(w) ? 14 : 0, 0), RenderTransformOrigin = new Point(.5, .5) };
             b.Res(Button.BackgroundProperty, color).Res(Button.BorderBrushProperty, edge);
-            b.Click += (s, e) => click();
+            if (click != null) b.Click += (s, e) => click();
             return b;
         }
         public static Button TextBtn(string t, string color, string edge, string ink, Action click, double h = 40, double size = 14)
@@ -175,7 +175,7 @@ namespace QueHacemosHoy
         public static Button Bare(UIElement content, string name, Action click, double size = 28)
         {
             var b = new Button { Content = content, Template = BareT, Width = size, Height = size, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = name }.Named(name);
-            if (click != null) b.Click += (s, e) => click();
+            if (click != null) if (click != null) b.Click += (s, e) => click();
             return b;
         }
 
@@ -191,7 +191,7 @@ namespace QueHacemosHoy
             { "shield", "F1 M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z" },
             { "up", "M5,15 L12,8 L19,15" }, { "down", "M5,9 L12,16 L19,9" },
             { "tune", "M4,8 H20 M4,16 H20 M9,5.5 V10.5 M15,13.5 V18.5" },
-            { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
+            { "flag", "F1 M7,3.5 V21 M7,4.5 C11,2 13,7.5 18.5,4.5 V13 C13,16 11,10.5 7,13 Z" }, { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
         public static Path Icon(string name, double size, string color, double weight = 3)
         {

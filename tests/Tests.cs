@@ -27,6 +27,51 @@ static class Tests {
     static void KeyOn(System.Windows.UIElement e, System.Windows.Input.Key k) { e.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(e), 0, k) { RoutedEvent = System.Windows.UIElement.KeyDownEvent }); }
     static double Fit(WidgetWindow w) { w.UpdateLayout(); return w.Root.ActualHeight; }
     static bool Has(WidgetWindow w, string s) { w.UpdateLayout(); return All<System.Windows.Controls.TextBlock>(w).Any(x => x.IsVisible && x.Text == s); }
+    static Project Plan(params int[] sizes) { var p = new Project { Title = "Retrato", Goal = "Colgado", Limit = 7, Mins = 60, Days = new List<int> { 0, 1, 2, 3, 4, 5, 6 } }; foreach (var s in sizes) p.Parts.Add(new Part { Title = "P" + p.Parts.Count, Size = s }); return p; }
+    static void ProjectRules() {
+        now = new DateTime(2026, 12, 7, 10, 0, 0); Func<Data> nd = () => { var x = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; x.S.Volume = 0; return x; };   // lunes
+        var d = nd(); var b = new Brain(d, new Agenda(d)); Action<double> run = s => { for (double i = 0; i < s; i += 0.5) { now = now.AddSeconds(0.5); b.Tick(); } };
+        Action<int, int> to = (days, h) => { now = now.Date.AddDays(days).AddHours(h); d.GreetedDay = d.TomorrowDay = Clock.Today; b.Tick(); };
+        // planear
+        var p = Plan(240, 240); Is("no entra", b.PlanProblem(p), "Lo imprescindible se pasa por 1 h."); Is("no arranca", b.Launch(p), false); p.Parts[1].Extra = true; Is("con extra entra", b.PlanProblem(p), "");
+        var few = Plan(60, 60); few.Limit = 3; few.Days = new List<int> { 0 }; Is("plazo sin dias", b.PlanProblem(few), "En ese plazo no cae ninguno de tus días."); Is("una sola parte", b.PlanProblem(Plan(60)), "Divídelo en 2 partes o más."); var ex = Plan(60, 60); ex.Parts.ForEach(x => x.Extra = true); Is("todo extra", b.PlanProblem(ex) != "", true);
+        p.Limit = 90; Is("tope", b.Launch(p) && (p.To - p.From).Days == 20, true); b.Discard(p);
+        // en marcha
+        p = Plan(120, 60, 60); p.Parts[2].Extra = true; b.Launch(p); Is("activo", b.Active == p && p.End == "2026-12-13" && p.DaysLeft == 7 && p.Budget == 420, true); Is("ritmo", b.PaceOf(p), Pace.Good);
+        var other = Plan(60, 60); b.Launch(other); Is("el segundo espera", other.State, "espera");
+        b.StartPart(p.Parts[0]); run(10 * 60 + 1); b.Stop(); Is("el reloj suma", p.Parts[0].Spent + "/" + p.Done(now) + "/" + p.TimeLeft, "10/10/410"); b.AddTime(p.Parts[0], 50); Is("sumar a mano", p.Parts[0].Spent + "/" + p.Done(now), "60/60"); Is("mitad de la parte", Math.Round(p.WorkDone, 3), .25);
+        var t = b.AddTask("otra cosa"); b.FocusOn(t); run(300); b.StartPart(p.Parts[1]); Is("los minutos de una tarea no son del proyecto", p.Parts[1].Spent, 0.0); var hb = new Habit { Title = "H", Minutes = 30 }; b.SaveHabit(hb); b.FocusOn(t); run(300); b.StartHabit(hb); Is("ni de la rutina", hb.Done(now), 0); b.Stop();
+        b.StartPart(p.Parts[1]); run(25 * 60 + 1); Is("descanso", b.Current.Title, "¡A descansar!"); b.Answer(b.Current, b.Current.Actions[0]); run(301); Is("vuelve a la parte", b.Current.Body, "Toca: P1"); b.Answer(b.Current, b.Current.Actions[0]); Is("sigue", b.FocusPart, p.Parts[1]);
+        int xp = d.Xp; run(120); b.TogglePart(p.Parts[1]); Is("lista: para el reloj y guarda", p.Parts[1].Done + "" + d.Phase + p.Parts[1].Spent + (d.Xp > xp), "TrueIdle27True"); xp = d.Xp; int px = p.Parts[1].Xp; b.TogglePart(p.Parts[1]); Is("deshacer", xp - d.Xp, px); b.TogglePart(p.Parts[1]);
+        // limites
+        b.AddIdea(p, "marco dorado"); var idea = p.Later[0]; Is("la idea espera", p.Parts.Contains(idea), false); idea.Size = 240; Is("nada tan grande", b.Swappable(p, 240).Count, 0); idea.Size = 60; Is("no sale algo hecho", b.Swap(p, idea, p.Parts[1]), false); Is("entra una, sale otra", b.Swap(p, idea, p.Parts[2]) && p.Parts.Count == 3 && p.Parts[2] == idea && idea.Extra && p.Later.Count == 1, true);
+        b.Simplify(p.Parts[0]); Is("mas simple", p.Parts[0].Size, 60); b.CutExtras(p); Is("sin extras", p.Parts.Count + "/" + p.Later.Count, "2/2");
+        // ritmo y avisos
+        b.Queue.Clear(); d = nd(); b = new Brain(d, new Agenda(d)); p = Plan(120, 120, 60); p.Parts[2].Extra = true; p.At = "19:00"; b.Launch(p); now = now.Date.AddHours(18).AddMinutes(59).AddSeconds(50); b.Queue.Clear(); run(15);
+        Is("recuerda a su hora", b.Current != null ? b.Current.Title + b.Current.Body : "", "RetratoToca: P0. Quedan 7 días."); b.Answer(b.Current, b.Current.Actions[2]); d = Store.Load(); b = new Brain(d, new Agenda(d)); p = b.Active; run(590); Is("pospuesto", b.Queue.Any(q => q.Key == "p:" + p.Id), false); run(20); Is("vuelve aunque se cierre", b.Queue.Any(q => q.Key == "p:" + p.Id), true); b.Queue.Clear();
+        to(1, 11); to(1, 11); Is("miercoles", b.PaceOf(p), Pace.Good); p.Parts[2].Size = 90; Is("solo lo importante", b.PaceOf(p), Pace.Core); p.Parts[2].Size = 60; to(1, 11); Is("justo", b.PaceOf(p), Pace.Tight); to(1, 11); Is("recortar", b.PaceOf(p) + b.PaceText(p), "CutHay que recortar 1 h.");
+        to(1, 11); Is("aviso de recorte", b.Current.Title + b.Current.Actions[0].Label, "Quedan 2 díasSacar los extras"); b.Answer(b.Current, b.Current.Actions[0]); Is("los saco", p.Parts.Count, 2);
+        to(2, 11); Is("se termino", p.Over && b.Current.Title == "Se terminó el tiempo", true); Is("no se corre la fecha", p.End, "2026-12-13"); b.AddTime(p.Parts[0], 200); p.Parts[0].Done = true; b.Close(p, "chico"); Is("cierra", b.Active == null && p.Parts.Count == 1 && p.Later.Count == 2 && b.Queue.Count(q => q.Key.StartsWith("p:")) == 0, true);
+        var v2 = b.NextVersion(p); Is("version 2", v2.Version + "/" + v2.Parts.Count + d.Draft.Title, "2/2Retrato");
+        // revision semanal
+        d = nd(); b = new Brain(d, new Agenda(d)); p = Plan(120, 60); p.Limit = 21; b.Launch(p); to(7, 11); Is("revision", b.Current.Title + b.Current.Body.Contains("nada para mostrar"), "Revisión de la semanaTrue"); b.Answer(b.Current, null); to(1, 11); Is("una por semana", b.Current, null);
+        now = now.Date.AddHours(17.5); b.Tick(); Is("sin hora, avisa a la tarde", b.Current != null && b.Current.Title == "Retrato", true);
+        // aprende
+        Is("todavia no sabe", b.Habitual, 0.0); foreach (var x in p.Parts) { x.Spent = x.Size * 2; x.Done = true; } b.Close(p, "listo"); Is("con dos no alcanza", b.Habitual, 0.0); var q3 = Plan(60, 60); b.Launch(q3); q3.Parts[0].Spent = 120; q3.Parts[0].Done = true; b.Close(q3, "chico"); Is("tarda el doble", b.Habitual, 2.0); Is("y lo cuenta", b.PlanProblem(Plan(120, 120)), "Lo imprescindible se pasa por 1 h.");
+        Store.Save(d); Is("se guarda", Store.Load().Projects.Count + "" + Store.Load().Projects[0].Parts[0].Spent, "2240"); foreach (var x in Directory.GetFiles(Store.Dir)) File.Delete(x);
+    }
+    static System.Windows.Controls.TextBox Bx(WidgetWindow w, string hint) { w.UpdateLayout(); return All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == hint); }
+    static void ProjectClicks() {
+        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; var b = new Brain(d, new Agenda(d)); var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.1); var en = System.Windows.Input.Key.Enter;
+        Is("abre proyectos", Press(w, "Proyectos") && Press(w, "Planear uno"), true); Bx(w, "¿Qué quieres hacer?").Text = "Retrato de Ana"; Press(w, "Seguir"); Is("pide la meta", d.Draft.Goal + Has(w, "¿Cómo se ve terminado?"), "True"); Bx(w, "Un retrato de 40x50, colgado").Text = "Colgado"; Press(w, "Seguir");
+        Press(w, "3 semanas"); foreach (var x in new[] { "S", "D" }) Press(w, x); Press(w, "1 h"); Bx(w, "Hora (ej: 19:00)").Text = "19"; Is("plazo", d.Draft.Limit + "/" + d.Draft.Days.Count + "/" + d.Draft.Mins + d.Draft.At, "21/7/6019:00"); Press(w, "Seguir");
+        foreach (var x in new[] { "Boceto", "Color", "Marco" }) { Bx(w, "Una parte (ej: boceto)").Text = x; KeyOn(Bx(w, "Una parte (ej: boceto)"), en); } Press(w, "Tamaño de Color"); Press(w, "Hacer extra Marco"); Press(w, "Subir Color"); Is("partes", string.Join(",", d.Draft.Parts.Select(x => x.Title + x.Size + x.Extra)), "Color120False,Boceto60False,Marco60True");
+        Is("empieza hoy", Press(w, "Empezar hoy") && b.Active != null && d.Draft == null, true); var p = b.Active; Press(w, "Sumar 30 minutos"); Is("suma", p.Parts[0].Spent, 30.0); Press(w, "Empezar"); Is("foco", b.FocusPart, p.Parts[0]); Press(w, "Pausar"); Is("pausa", d.Running, false); Press(w, "Está lista"); Pump(.8); Is("parte lista", p.Parts[0].Done, true);
+        Bx(w, "¿Se te ocurrió algo más?").Text = "Otra idea"; KeyOn(Bx(w, "¿Se te ocurrió algo más?"), en); Is("cambiar", Press(w, "Cambiar por otra") && Press(w, "Sale Boceto") && p.Parts.Any(x => x.Title == "Otra idea"), true);
+        Press(w, "Abrir Marco"); Press(w, "Más simple: 30 min"); Is("simple", p.Parts.Last().Size, 30); Press(w, "Sacar"); Is("sacada", p.Parts.Count, 2);
+        w.ShowPage("hoy"); Is("en hoy", Press(w, "Ver proyecto Retrato de Ana") && Has(w, "Partes"), true); w.ShowPage("hoy"); Press(w, "Hacer ahora: Otra idea"); w.ShowPage("solo"); Is("en una sola cosa", Has(w, "Otra idea"), true); Press(w, "Listo"); Pump(.8); Is("completo", p.Complete, true); w.ShowPage("proyectos");
+        Is("cerrar", Press(w, "Cerrar el proyecto") && Press(w, "Terminado") && p.State == "listo", true); Pump(.1); Is("version 2", Press(w, "Planear la versión 2") && d.Draft.Version == 2, true); Press(w, "Dejarlo para después"); Is("descarta", Press(w, "Descartar borrador") && d.Draft == null, true); w.Close();
+    }
     static void News() {
         var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; var b = new Brain(d, new Agenda(d)); var t = b.AddTask("Ordenar el escritorio"); var o = b.AddTask("Otra");
         var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.2); double H = w.Root.ActualHeight;
@@ -84,7 +129,7 @@ static class Tests {
         Action<string> hit = nm => All<System.Windows.Controls.Button>(tw).First(x => Nm(x) == nm).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         hit("Cerrar aviso"); Pump(.2); Is("vuelve el anterior", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Uno"), true); hit("Dale"); Pump(.2); Is("el boton responde y se va", did + "" + tw.IsVisible, "1False"); tw.Close();
         tw = new ToastWindow(b); b.NoticeChanged += tw.OnNotice; b.Show(new Notice { Key = "ev:z", Title = "En 6 min" }); Pump(.1); b.Current.Title = "En 5 min"; tw.OnNotice(); Is("la tarjeta actualiza el texto", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "En 5 min"), true); b.NoticeChanged -= tw.OnNotice; tw.Close();
-        News(); Updates();
+        News(); ProjectClicks(); Updates();
     }
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
     static void Updates() {
@@ -215,6 +260,7 @@ static class Tests {
             q = Store.Load(); b = new Brain(q, new Agenda(q)); b.Agenda.Events.Add(ev); run(30); Is("al reabrir respeta la espera", b.Queue.Count, 0); run(200); Is("vuelve la reunion", b.Current != null && b.Current.Key == "ev:" + ev.Key, true);
             run(480); Is("vuelven tarea y rutina", b.Queue.Count(x => x.Key[1] == ':') + "" + q.Snoozes.Count, "20"); Is("los pasos se guardan", Store.Load().Tasks[0].Next.Title, "llenar la jarra");
         }
+        ProjectRules();
         // datos de la version 1, sin nada de lo nuevo
         File.WriteAllText(Path.Combine(Store.Dir, "datos.json"), "{\"D\":{\"S\":{\"Dark\":true,\"Tone\":\"Marimba\",\"PetName\":\"Lolo\",\"Animal\":\"gato\",\"Wear\":\"Moño\",\"PetSize\":140,\"Voices\":true,\"Calendars\":[{\"Name\":\"yo\",\"Secret\":\"abc\"}]},\"Tasks\":[{\"Id\":\"1\",\"Title\":\"limpiar la casa\",\"Day\":\"2026-12-01\"}]},\"X\":\"10\",\"Y\":\"\"}");
         { var o = Store.Load(); Is("abre datos viejos", o.Tasks[0].Title + o.S.Calendars.Count + o.Habits.Count + Sound.Pick(o.S.Tone) + o.S.Glass + Mods.On(o.S).Count, "limpiar la casa10KalimbaTrue5"); }
