@@ -24,7 +24,7 @@ namespace QueHacemosHoy
         readonly TextBlock date = U.Text("", 14, "Soft");
         readonly Grid pageHost = new Grid();
         readonly Grid today, week, streaks, settings;
-        readonly Button tabToday, tabWeek, tabStreaks, tuneBtn;
+        readonly Button tabToday, tabWeek, tabStreaks, tabProjects, tuneBtn;
         readonly Border tabBlob; readonly Grid tabs;
         Border themeIcon;
         Grid page;
@@ -51,9 +51,9 @@ namespace QueHacemosHoy
 
             // Pestanas
             tabBlob = new Border { CornerRadius = new CornerRadius(13 * Theme.Round), Width = Tab, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4) }.Res(Border.BackgroundProperty, "Yellow");
-            tabToday = U.Bare(U.Text("Hoy", 15, "OnYellow", true), "Hoy", () => Go(today)); tabWeek = U.Bare(U.Text("Semana", 15, "Ink", true), "Semana", () => Go(week)); tabStreaks = U.Bare(U.Text("Rachas", 15, "Ink", true), "Rachas", () => Go(streaks));
-            foreach (var t in new[] { tabToday, tabWeek, tabStreaks }) { t.Width = Tab; t.Height = 40; t.ToolTip = null; }
-            tabs = new Grid { Height = 42 }.With(new Border { CornerRadius = new CornerRadius(17 * Theme.Round) }.Res(Border.BackgroundProperty, "Card"), tabBlob, U.Cols("* * *").With(tabToday, tabWeek.At(1), tabStreaks.At(2)));
+            tabToday = U.Bare(U.Text("Hoy", TabFont, "OnYellow", true), "Hoy", () => Go(today)); tabWeek = U.Bare(U.Text("Semana", TabFont, "Ink", true), "Semana", () => Go(week)); tabStreaks = U.Bare(U.Text("Rachas", TabFont, "Ink", true), "Rachas", () => Go(streaks)); tabProjects = U.Bare(U.Text("Proyectos", TabFont, "Ink", true), "Proyectos", () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); });
+            foreach (var t in new[] { tabToday, tabWeek, tabStreaks, tabProjects }) { t.Width = Tab; t.Height = 40; t.ToolTip = null; }
+            tabs = new Grid { Height = 42 }.With(new Border { CornerRadius = new CornerRadius(17 * Theme.Round) }.Res(Border.BackgroundProperty, "Card"), tabBlob, U.Cols("* * * *").With(tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3)).M(4, 0, 4, 0));
 
             var body = new Grid { Margin = new Thickness(18, 14, 18, 16) };
             for (int i = 0; i < 4; i++) body.RowDefinitions.Add(new RowDefinition { Height = i == 3 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
@@ -99,7 +99,7 @@ namespace QueHacemosHoy
         public void Reveal() { Show(); Topmost = true; Topmost = D.S.OnTop; Activate(); Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle); title.Wave(); }
         public void OpenSettings() { Reveal(); Go(settings); }
         public void OpenToday() { Reveal(); Go(today); entry.Focus(); }
-        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "clima" ? forecast : p == "ajustes" ? settings : p == "solo" ? solo : today, false); }
+        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "proyectos" ? projects : p == "clima" ? forecast : p == "ajustes" ? settings : p == "solo" ? solo : today, false); }
         public Grid Root { get { return root; } }
 
         void Go(Grid p, bool anim = true)
@@ -109,18 +109,18 @@ namespace QueHacemosHoy
             if (p == today || p == solo) { bool one = p == solo; if (D.S.Solo != one) { D.S.Solo = one; if (one) openTask = ""; Store.Save(D); } }
             page = p; pageHost.Children.Clear(); root.Height = p == solo ? double.NaN : H; tabs.Visibility = p == solo ? Visibility.Collapsed : Visibility.Visible;
             if (p == solo) FillSolo();
-            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == settings) FillSettings(); if (p == forecast) FillForecast();
+            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == projects) FillProjects(); if (p == settings) FillSettings(); if (p == forecast) FillForecast();
             pageHost.Children.Add(p);
             if (anim) U.SlideIn(p, dir * 70, dir == 0 ? 60 : 0);
             tabBlob.Visibility = p == settings || p == forecast ? Visibility.Hidden : Visibility.Visible;
             var t = tabBlob.RenderTransform as TranslateTransform; if (t == null) tabBlob.RenderTransform = t = new TranslateTransform();
             t.BeginAnimation(TranslateTransform.XProperty, U.Anim(t.X, p == settings || p == forecast ? 0 : Index(p) * Tab, 450, new BackEase { Amplitude = .6, EasingMode = EasingMode.EaseOut }));
             ((TextBlock)tabToday.Content).Res(TextBlock.ForegroundProperty, p == today ? "OnYellow" : "Ink");
-            ((TextBlock)tabWeek.Content).Res(TextBlock.ForegroundProperty, p == week ? "OnYellow" : "Ink"); ((TextBlock)tabStreaks.Content).Res(TextBlock.ForegroundProperty, p == streaks ? "OnYellow" : "Ink");
+            ((TextBlock)tabWeek.Content).Res(TextBlock.ForegroundProperty, p == week ? "OnYellow" : "Ink"); ((TextBlock)tabStreaks.Content).Res(TextBlock.ForegroundProperty, p == streaks ? "OnYellow" : "Ink"); ((TextBlock)tabProjects.Content).Res(TextBlock.ForegroundProperty, p == projects ? "OnYellow" : "Ink");
             tuneBtn.Content = U.Icon(p == settings ? "x" : "tune", 20, "Ink");
         }
 
-        const double Tab = 340.0 / 3; int Index(Grid p) { return p == week ? 1 : p == streaks ? 2 : 0; }
+        const double Tab = 85, TabFont = 13; int Index(Grid p) { return p == projects ? 3 : p == week ? 1 : p == streaks ? 2 : 0; }
 
         void FlipTheme()
         {
@@ -163,7 +163,7 @@ namespace QueHacemosHoy
             var timerRight = U.Col(U.Cols("auto * auto").With(phase, dots.At(2)), digits.M(0, 0, 0, 0), under, controls).M(14, 0, 0, 0);
             timerBig = U.Block(U.Cols("auto *").With(pie, timerRight.At(1)), "Pink", "PinkEdge", 24, new Thickness(14, 13, 14, 12), 6); timerBig.Visibility = Visibility.Collapsed;
             // Arrancar es lo que mas cuesta: "Solo 5" es una puerta chiquita.
-            Action<double> begin = m => { var fh = brain.FocusHabit; if (fh != null) brain.StartHabit(fh, m); else brain.StartPhase(Phase.Focus, m); };
+            Action<double> begin = m => { var fh = brain.FocusHabit; if (brain.FocusPart != null) brain.StartPart(brain.FocusPart, m); else if (fh != null) brain.StartHabit(fh, m); else brain.StartPhase(Phase.Focus, m); };
             var five = U.TextBtn("Solo 5", "White", "PinkEdge", "Dark", () => begin(5), 34, 13).Named("Solo 5 minutos"); five.Padding = new Thickness(10, 0, 10, 0); five.ToolTip = "Para cuando no sale arrancar. Después decides si sigues.";
             var play = U.Btn(U.Icon("play", 20, "OnYellow", 4.5), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 38, 48).Named("Empezar"); play.ToolTip = "Empezar pomodoro";
             Func<string, string, int, Button> tiny = (t, n, m) => { var b = U.Btn(U.Text(t, 13, "Dark", true), "Rose", "PinkEdge", () => brain.AddMinutes(m), 11, 34, 34).Named(n); b.ToolTip = n; return b; };
@@ -189,7 +189,7 @@ namespace QueHacemosHoy
         void OnChanged()
         {
             PaintTheme(); PaintLevel(); LayoutToday(); if (!renaming) FillTasks(); OnTick();
-            if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks();
+            if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks(); OnProjects();
             if (page == settings) PaintCalendars(); if (page == solo) FillSolo();
         }
 
@@ -201,7 +201,7 @@ namespace QueHacemosHoy
         {
             var now = Clock.Now;
             date.Text = now.ToString("dddd d 'de' MMMM", Es);
-            TickClock(now); TickSky(); TickNext(now); TickTimer(now); TickSolo(now);
+            TickClock(now); TickSky(); TickNext(now); TickTimer(now); TickSolo(now); TickProjects();
         }
 
         void TickNext(DateTime now)
@@ -269,7 +269,7 @@ namespace QueHacemosHoy
             }
 
             var clash = brain.Clash(); var ft = brain.FocusTask; var fh = brain.FocusHabit;
-            var uk = (clash != null ? "c" + clash.Key + (int)(clash.Start - now).TotalMinutes : "t" + (ft == null ? "" : ft.Id + ft.Title + (ft.Next == null ? "" : ft.Next.Title)) + (fh == null ? "" : fh.Id + fh.Title)) + D.Phase;
+            var uk = (clash != null ? "c" + clash.Key + (int)(clash.Start - now).TotalMinutes : "t" + (ft == null ? "" : ft.Id + ft.Title + (ft.Next == null ? "" : ft.Next.Title)) + (fh == null ? "" : fh.Id + fh.Title) + (brain.FocusPart == null ? "" : brain.FocusPart.Id + brain.FocusPart.Title)) + D.Phase;
             if (uk != underKey)
             {
                 bool pop = clash != null && !underKey.StartsWith("c"); underKey = uk; miniUnder.Content = under.Content = null;
@@ -280,7 +280,7 @@ namespace QueHacemosHoy
                     b.ToolTip = "\"" + clash.Title + "\" empieza antes de que termines. Así cierras 2 minutos antes.";
                     if (idle) miniUnder.Content = b.M(0, 8, 0, 0); else under.Content = b; if (pop) U.PopIn(b);
                 }
-                else if (!idle) { var on = U.Text(D.Phase != Phase.Focus ? "Suelta la pantalla un rato" : fh != null ? fh.Title : ft != null ? ft.Next != null ? ft.Next.Title : ft.Title : "Una cosa a la vez", 13, "OnPink"); on.ToolTip = on.Text; under.Content = on; }
+                else if (!idle) { var on = U.Text(D.Phase != Phase.Focus ? "Suelta la pantalla un rato" : brain.FocusPart != null ? brain.FocusPart.Title : fh != null ? fh.Title : ft != null ? ft.Next != null ? ft.Next.Title : ft.Title : "Una cosa a la vez", 13, "OnPink"); on.ToolTip = on.Text; under.Content = on; }
             }
 
             var ck = D.Phase + "" + D.Running;
@@ -303,9 +303,10 @@ namespace QueHacemosHoy
             var all = brain.Visible(); list.Children.Clear(); if (all.All(t => t.Id != openTask)) openTask = "";
             int done = all.Count(t => t.Done);
             count.Text = all.Count == 0 ? "" : done == all.Count ? "¡Todo listo!" : done + " de " + all.Count;
-            if (all.Count == 0 && D.Habits.Count == 0) list.Children.Add(U.Wrap("Vacío por ahora. Con una o dos cosas ya es un buen día.", 14).M(4, 4, 4, 0));
+            if (all.Count == 0 && D.Habits.Count == 0 && !ProjectToday) list.Children.Add(U.Wrap("Vacío por ahora. Con una o dos cosas ya es un buen día.", 14).M(4, 4, 4, 0));
             diceBtn.Visibility = all.Count(t => !t.Done) > 1 ? Visibility.Visible : Visibility.Collapsed;
             var habits = brain.DueToday;
+            var proj = brain.Active; if (ProjectToday && proj.Done(Clock.Now) < proj.Mins) list.Children.Add(ProjectRow(proj));
             foreach (var h in habits.Where(h => !h.Full(Clock.Now))) list.Children.Add(HabitRow(h));
             foreach (var t in all)
             {
@@ -313,6 +314,7 @@ namespace QueHacemosHoy
                 if (justAdded == "?" && t == D.Tasks.Last()) { U.PopIn(row, 0, .7); justAdded = ""; var r = row; Dispatcher.BeginInvoke(new Action(() => r.BringIntoView()), DispatcherPriority.Loaded); }
             }
             foreach (var h in habits.Where(h => h.Full(Clock.Now))) list.Children.Add(HabitRow(h));
+            if (ProjectToday && proj.Done(Clock.Now) >= proj.Mins) list.Children.Add(ProjectRow(proj));
             if (typing) FocusStep(Math.Min(caret, stepDraft.Length));       // llego un cambio mientras escribias
         }
 
@@ -386,7 +388,7 @@ namespace QueHacemosHoy
         {
             var was = week.Children.Count > 0 ? week.Children[0] as ScrollViewer : null; double at = was == null ? 0 : was.VerticalOffset;
             week.Children.Clear(); var col = new StackPanel(); var now = Clock.Now; var ag = brain.Agenda;
-            if (!ag.Connected && ag.Events.Count == 0)
+            if (!ag.Connected && ag.Events.Count == 0 && brain.Active == null)
             {
                 week.Children.Add(U.Block(U.Col(U.Text("Tu semana de un vistazo", 18, "OnTeal", true), U.Wrap("Con tu Google Calendar conectado, aquí ves los próximos siete días.", 13, "OnTeal").M(0, 4, 0, 10),
                     U.TextBtn("Conectar calendario", "Yellow", "YellowEdge", "OnYellow", () => Go(settings), 38).M(0, 0, 70, 0)), "Teal", "TealEdge", 24, new Thickness(16, 12, 16, 14), 6).M(0, 0, 0, 0));
@@ -399,7 +401,8 @@ namespace QueHacemosHoy
                 string bg = i == 0 ? "Yellow" : "Card", edge = i == 0 ? "YellowEdge" : "CardEdge", ink = i == 0 ? "OnYellow" : "Ink", soft = i == 0 ? "OnYellow" : "Soft";
                 var left = U.Col(U.Text(i == 0 ? "Hoy" : i == 1 ? "Mañana" : Cap(day.ToString("dddd", Es)), 13, soft), new BubbleText(day.Day.ToString(), 26, ink)); left.Width = 78;
                 var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                if (evs.Count == 0) right.Children.Add(U.Text("Libre", 14, soft));
+                var pr = brain.Active; if (pr != null && pr.To == day) { var fin = U.Text("Termina " + Label(pr), 14, ink, true); fin.ToolTip = fin.Text; right.Children.Add(U.Cols("auto *").M(-4, 0, 0, 1).With(U.Icon("flag", 16, i == 0 ? "OnYellow" : "Pink", 2), fin.At(1).M(6, 0, 0, 0))); }
+                else if (evs.Count == 0) right.Children.Add(U.Text("Libre", 14, soft));
                 foreach (var e in evs.Take(5))
                 {
                     bool past = !e.AllDay && e.End <= now;

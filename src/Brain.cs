@@ -25,7 +25,7 @@ namespace QueHacemosHoy
     }
 
     /// Todo lo que decide: pomodoro, recordatorios, avisos y cuanto insisten.
-    public class Brain
+    public partial class Brain
     {
         public readonly Data D;
         public readonly Agenda Agenda;
@@ -99,7 +99,7 @@ namespace QueHacemosHoy
         public void Rename(TaskItem t, string s) { if (!string.IsNullOrWhiteSpace(s)) t.Title = s.Trim(); Touch(); Save(); }
         public void FocusOn(TaskItem t, double minutes = 0)
         {
-            Credit(); D.FocusHabit = ""; D.FocusTask = t.Id; Touch();
+            Credit(); D.FocusHabit = D.FocusPart = ""; D.FocusTask = t.Id; Touch();
             if (D.Phase == Phase.Focus && D.Running && minutes <= 0) Save(); else StartPhase(Phase.Focus, minutes);
         }
         /// Cuando elegir es lo que traba: una al azar.
@@ -108,7 +108,7 @@ namespace QueHacemosHoy
         {
             var l = D.Tasks.Where(t => !t.Done && t.Id != D.FocusTask).ToList(); if (l.Count == 0) l = D.Tasks.Where(t => !t.Done).ToList();
             if (l.Count == 0) return null;
-            var p = l[dice.Next(l.Count)]; if (!Focusing) { D.FocusHabit = ""; D.FocusTask = p.Id; } Touch(); Save(); return p;
+            var p = l[dice.Next(l.Count)]; if (!Focusing) { D.FocusHabit = D.FocusPart = ""; D.FocusTask = p.Id; } Touch(); Save(); return p;
         }
 
         // ---------- Rutinas y rachas ----------
@@ -119,12 +119,12 @@ namespace QueHacemosHoy
             if (!D.Habits.Contains(h)) { h.Created = Clock.Today; h.CheckedTo = Clock.DayKey(Clock.Now.AddDays(-1)); D.Habits.Add(h); }
             Touch(); Save();
         }
-        public void DeleteHabit(Habit h) { D.Habits.Remove(h); if (D.FocusHabit == h.Id) D.FocusHabit = ""; Dismiss("h:" + h.Id); Touch(); Save(); }
+        public void DeleteHabit(Habit h) { D.Habits.Remove(h); if (D.FocusHabit == h.Id) D.FocusHabit = D.FocusPart = ""; Dismiss("h:" + h.Id); Touch(); Save(); }
         public void StartHabit(Habit h, double minutes = 0)
         {
-            Credit();
+            Credit(); D.Phase = Phase.Idle;       // lo hecho para otra cosa no se suma a la rutina
             int left = Math.Max(0, h.Minutes - h.Done(Clock.Now));
-            D.FocusHabit = h.Id; D.FocusTask = "";
+            D.FocusHabit = h.Id; D.FocusPart = ""; D.FocusTask = "";
             StartPhase(Phase.Focus, minutes > 0 ? minutes : left == 0 ? 0 : Math.Min(D.S.FocusMin, left));
         }
         /// Marcar a mano: completa lo que falte de hoy; otra vez, lo deshace.
@@ -156,10 +156,10 @@ namespace QueHacemosHoy
         void Credit()
         {
             if (D.Phase != Phase.Focus) return;
-            var h = FocusHabit; if (h == null || h.Minutes == 0) return;
+            var h = FocusHabit; var fp = FocusPart; if (fp == null && (h == null || h.Minutes == 0)) return;
             double left = Math.Max(0, D.Running ? (new DateTime(D.EndTicks) - Clock.Now).TotalSeconds : D.LeftSec);
             int m = (int)Math.Floor((D.TotalSec - left) / 60 + .02);
-            if (m > 0) { D.TotalSec -= m * 60; LogHabit(h, m); }
+            if (m > 0) { D.TotalSec -= m * 60; if (fp != null) LogPart(fp, m); else LogHabit(h, m); }
         }
         /// Los dias que faltaron gastan escudo, si alcanza para cubrirlos todos.
         void UseShields()
@@ -243,7 +243,7 @@ namespace QueHacemosHoy
             if (D.Phase == Phase.Focus) StartPhase(Phase.Short);
             else Stop();
         }
-        public void Stop() { Credit(); D.FocusHabit = ""; D.Phase = Phase.Idle; D.Running = false; Dismiss("timer"); Touch(); Save(); }
+        public void Stop() { Credit(); D.FocusHabit = D.FocusPart = ""; D.Phase = Phase.Idle; D.Running = false; Dismiss("timer"); Touch(); Save(); }
 
         /// Evento que cae antes de que termine el foco (o el que empezaria ahora).
         public Ev Clash()
@@ -269,20 +269,20 @@ namespace QueHacemosHoy
                 Credit(); D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10);
                 var t = FocusTask; if (t != null) t.Pomos++;
             }
-            D.FocusHabit = ""; D.Phase = Phase.Idle; D.Running = false; D.LeftSec = 0; Save();
+            D.FocusHabit = D.FocusPart = ""; D.Phase = Phase.Idle; D.Running = false; D.LeftSec = 0; Save();
         }
         void PhaseEnded()
         {
             var was = D.Phase;
             bool tiny = was == Phase.Focus && D.TotalSec <= 330 && D.S.FocusMin > 5;   // antes de Credit, que descuenta
             D.Running = false; D.LeftSec = 0; Credit();
-            var hb = FocusHabit; if (hb != null && was == Phase.Focus && hb.Full(Clock.Now)) { D.FocusHabit = ""; hb = null; }
+            var part = FocusPart; var hb = FocusHabit; if (hb != null && was == Phase.Focus && hb.Full(Clock.Now)) { D.FocusHabit = D.FocusPart = ""; hb = null; }
             if (tiny)
             {
                 // Lo dificil era arrancar: ofrece seguir en vez de cortar.
-                D.Phase = Phase.Idle; if (FocusTask != null) Gain(5);
+                D.Phase = Phase.Idle; if (FocusTask != null || part != null) Gain(5);
                 int more = Math.Max(5, D.S.FocusMin - 5); if (hb != null) more = Math.Max(1, Math.Min(more, hb.Minutes - hb.Done(Clock.Now)));
-                Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = ""; Save(); }));
+                Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = D.FocusPart = ""; Save(); }));
                 Save(); return;
             }
             if (was == Phase.Focus)
@@ -301,11 +301,11 @@ namespace QueHacemosHoy
             else
             {
                 D.Phase = Phase.Idle;
-                var t = hb != null ? null : TopTask;
+                var t = hb != null || part != null ? null : TopTask;
                 if (D.S.AutoStart) StartPhase(Phase.Focus);
-                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + Say(t) };
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = part != null ? "Toca: " + part.Title : hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + Say(t) };
                 if (D.S.AutoStart) n.Add("¡Voy!", () => { });
-                else n.Add("Empezar", () => { if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add("5 min más", () => StartPhase(Phase.Short, 5));
+                else n.Add("Empezar", () => { if (part != null && !part.Done) { StartPart(part); return; } if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add("5 min más", () => StartPhase(Phase.Short, 5));
                 Show(n);
             }
             Save();
@@ -358,6 +358,7 @@ namespace QueHacemosHoy
                 D.Snoozes.Remove(s.Key); Store.Save(D);
                 var e = Agenda.Events.FirstOrDefault(x => "ev:" + x.Key == s.Key); if (e != null && Clock.Now < e.Start.AddMinutes(5)) ShowMeeting(e);
                 var t = D.Tasks.FirstOrDefault(x => "t:" + x.Id == s.Key); if (t != null && !t.Done && !(t.Id == D.FocusTask && Focusing)) ShowTask(t);
+                var p = Active; if (p != null && "p:" + p.Id == s.Key && !p.Over && FocusPart == null) ShowProject(p);
                 var h = D.Habits.FirstOrDefault(x => "h:" + x.Id == s.Key); if (h != null && h.Due(Clock.Now) && !h.Kept(Clock.Now) && h.Id != D.FocusHabit) ShowHabit(h);
             }
         }
@@ -541,7 +542,7 @@ namespace QueHacemosHoy
                 }
                 if (SecondsLeft <= 0) { var end = new DateTime(D.EndTicks); if ((Clock.Now - end).TotalMinutes > 10) EndedAway(end); else PhaseEnded(); }
             }
-            Remind(); RemindMine();
+            Remind(); RemindMine(); RemindProject();
             Wake();
             Greet(); Nag(); Escalate();
             Agenda.Poll(); Sky.Poll();

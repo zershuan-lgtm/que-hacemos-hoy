@@ -104,8 +104,9 @@ namespace QueHacemosHoy
         public Settings S = new Settings();
         public List<TaskItem> Tasks = new List<TaskItem>();
         public List<Habit> Habits = new List<Habit>();
+        public List<Project> Projects = new List<Project>(); public Project Draft;    // el borrador no se pierde al cerrar
         public Dictionary<string, long> Snoozes = new Dictionary<string, long>();    // avisos pospuestos: clave -> cuando vuelven
-        public string FocusTask = "", FocusHabit = "";
+        public string FocusTask = "", FocusHabit = "", FocusPart = "";
         public int Xp, WinsToday; public string WinsDay = "", TipDay = "";
         public bool Welcomed;
         public string GreetedDay = "", TomorrowDay = "", PomoDay = "";
@@ -146,6 +147,7 @@ namespace QueHacemosHoy
                     if (d.S == null) d.S = new Settings();
                     if (d.Tasks == null) d.Tasks = new List<TaskItem>();
                     if (d.Habits == null) d.Habits = new List<Habit>();
+                    if (d.Projects == null) d.Projects = new List<Project>(); if (d.Snoozes == null) d.Snoozes = new Dictionary<string, long>();
                     if (d.S.Custom == null) d.S.Custom = new Scheme();
                     if (d.S.Modules == null) d.S.Modules = Mods.Ids.ToList(); if (d.S.ModOrder == null) d.S.ModOrder = new List<string>(); if (d.S.City == null) d.S.City = "";
                     if (d.S.Leads == null) d.S.Leads = new List<int>();
