@@ -156,7 +156,7 @@ static partial class Tests {
         Is("ningun boton falla", err, ""); Is("pulso muchos (" + n + ")", n > 60, true);
         d.S.Palette = "Propio"; d.S.Custom = new Scheme(); w.ShowPage("hoy"); w.ShowPage("ajustes"); Press(w, "Bosque"); Pump(.05); Press(w, "Propio"); Pump(.05); Is("propio parte de la paleta", d.S.Custom.Light["Pink"], "#2F7D55");
         Press(w, "Color de Principal"); w.UpdateLayout(); var tb = All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == "Código del color"); tb.Text = "#123456"; Is("color propio", (d.S.Dark ? d.S.Custom.Dark : d.S.Custom.Light)["Pink"], "#123456");
-        System.Windows.Media.Color c = Theme.On(System.Windows.Media.Colors.Black); double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
+        System.Windows.Media.Color c = System.Windows.Media.Colors.Black; double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
         d.S.Modules = Mods.Ids.ToList(); d.S.ModOrder.Clear(); b.AddTask("tarea nueva"); w.ShowPage("hoy"); w.UpdateLayout(); Is("hay clima", Press(w, "Elegir ciudad"), true); Pump(.3);
         w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima"), true); Press(w, "Subir Tareas"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro,actividad"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
         Pump(.6);
@@ -315,7 +315,8 @@ static partial class Tests {
         SkyAndClock();
         Is("tonos viejos", Sound.Pick("Cajita de música") + Sound.Pick("Campanitas") + Sound.Pick("Tambor zen") + Sound.Pick("nada"), "ArpaCampanas de manoMarimbaArpa");
         foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo", "listo2" }) if (Sound.Load(Sound.File_(tn) + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
-        foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
+        foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water", "Hint Water", "OnAct Act", "Ink Sel" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
+        foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var x in new[] { "Act", "Plan", "Now" }) if (Theme.Contrast(c[x], c["Water"]) < 2.55) Is("se distingue " + pn + dk + x, Math.Round(Theme.Contrast(c[x], c["Water"]), 2), "2.6 o mas"); }
         if (part != "motor") { Clicks(); ActivityRules(); ActivityClicks(); }
         now = new DateTime(2026, 12, 30, 10, 0, 0); File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
         // --- guardado ---

@@ -17,7 +17,7 @@ namespace QueHacemosHoy
     static class Theme
     {
         public static readonly string[] Roles = { "Water", "Card", "Ink", "Pink", "Yellow", "Teal" };
-        public static string[] RoleNames { get { return new[] { Lang.T("Fondo", "Background"), Lang.T("Tarjetas", "Cards"), Lang.T("Texto", "Text"), Lang.T("Principal", "Primary"), Lang.T("Destacado", "Highlight"), Lang.T("Agenda", "Calendar") }; } }
+        public static string[] RoleNames { get { return new[] { Lang.T("Fondo", "Background"), Lang.T("Campos", "Fields"), Lang.T("Texto", "Text"), Lang.T("Principal", "Primary"), Lang.T("Destacado", "Highlight"), Lang.T("Agenda", "Calendar") }; } }
         public static readonly string[] Palettes = { "Trajinera", "Sakura", "Bosque", "Lavanda", "Papel", "Propio" };
         static readonly Dictionary<string, string> P = new Dictionary<string, string> {
             { "Trajinera", "C9EEF2 FFFFFF 14284B E32662 FFCB2E 2CCBB4|13233F 223A61 F2F8FF E32B66 FFC933 27BFA9" },
@@ -43,20 +43,22 @@ namespace QueHacemosHoy
         public static Color Blend(Color a, Color b, double t) { return Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t)); }
         static double Lum(Color c) { Func<byte, double> f = x => { double v = x / 255.0; return v <= .03928 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c.R) + .7152 * f(c.G) + .0722 * f(c.B); }
         public static double Contrast(Color a, Color b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05); }
-        static readonly Color Night = Color.FromRgb(0x14, 0x28, 0x4B);
-        /// Letra clara u oscura, la que mejor se lea encima.
-        public static Color On(Color bg) { return Contrast(Colors.White, bg) >= 4 || Contrast(Colors.White, bg) > Contrast(Night, bg) ? Colors.White : Night; }
+        /// Letra clara u oscura, la que mejor se lea encima. La oscura es la tinta de la misma paleta.
+        static Color On(Color bg, Color night) { return Contrast(Colors.White, bg) >= 4 || Contrast(Colors.White, bg) > Contrast(night, bg) ? Colors.White : night; }
 
         public static Dictionary<string, Color> All(Settings s, bool dark)
         {
             var r = new Dictionary<string, Color>(); foreach (var kv in Base(s, dark)) { Color c; TryHex(kv.Value, out c); r[kv.Key] = c; }
-            Color ink = r["Ink"], card = r["Card"], water = r["Water"];
+            Color ink = r["Ink"], card = r["Card"], water = r["Water"], night; TryHex(Base(s, false)["Ink"], out night); if (Contrast(night, Colors.White) < 9) night = Blend(night, Colors.Black, .6);
             r["WaterEdge"] = Blend(water, dark ? Colors.Black : ink, dark ? .55 : .27); r["CardEdge"] = Blend(Blend(card, water, .6), dark ? Colors.Black : ink, dark ? .45 : .17);
-            r["Well"] = Blend(card, water, .45); r["Soft"] = Blend(ink, card, .2); r["Hint"] = Blend(ink, card, .3);
-            foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { r[k + "Edge"] = Blend(r[k], Colors.Black, .32); r["On" + k] = On(r[k]); }
-            r["Accent"] = Contrast(r["Pink"], card) >= 2.6 ? r["Pink"] : Contrast(r["Yellow"], card) >= 2.6 ? r["Yellow"] : r["Soft"];      // sobre una tarjeta siempre se distingue
-            r["TealDeep"] = Blend(r["Teal"], Colors.Black, .5); r["OnEdge"] = On(r["TealEdge"]);
-            r["Dark"] = Night; r["White"] = Colors.White; r["Rose"] = Blend(r["Pink"], Colors.White, .82);
+            // Line separa, Sel marca lo elegido y Well es el fondo de una barra: los tres salen de la tinta
+            r["Line"] = Blend(water, ink, .16); r["Well"] = Blend(water, ink, .13); r["Sel"] = Blend(water, ink, .15); r["Soft"] = Blend(ink, water, .19); r["Hint"] = Blend(ink, water, .27);
+            foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { r[k + "Edge"] = Blend(r[k], Colors.Black, .32); r["On" + k] = On(r[k], night); }
+            // Act es la accion principal, Plan lo agendado y Now el momento actual. Siempre se distinguen del fondo
+            var act = Contrast(r["Yellow"], water) >= 2.6 ? r["Yellow"] : Contrast(r["Pink"], water) >= 2.6 ? r["Pink"] : ink; while (Contrast(act, On(act, night)) < 4.5) act = Blend(act, Colors.Black, .04); r["Act"] = r["Accent"] = act; r["ActEdge"] = Blend(act, Colors.Black, .32); r["OnAct"] = On(act, night);
+            r["Plan"] = Contrast(r["Teal"], water) >= 2.6 ? r["Teal"] : Contrast(r["TealEdge"], water) >= 2.6 ? r["TealEdge"] : Blend(r["TealEdge"], ink, .45);
+            Color red; TryHex(dark ? "E8694A" : "C0412A", out red); r["Now"] = s.Palette == "Papel" ? red : Contrast(r["Pink"], water) >= 2.6 ? r["Pink"] : act;
+            r["OnEdge"] = On(r["Plan"], night); r["White"] = Colors.White;
             return r;
         }
         public static void Apply(Settings s)
@@ -109,13 +111,25 @@ namespace QueHacemosHoy
             return g;
         }
 
-        /// Pieza de juguete: cara de color sobre un canto mas oscuro.
+        /// Un bloque de contenido. Solo el fondo del panel ("Water") y el foco en marcha ("Pink") llevan relleno;
+        /// el resto va sobre la misma superficie, con una linea arriba o, si edge es "", solo con aire.
         public static Grid Block(UIElement content, string color, string edge, double radius, Thickness pad, double depth = 5)
         {
+            if (color != "Water" && color != "Pink")
+            {
+                var flat = new Border { Child = content, Padding = edge == "" ? new Thickness(0, pad.Top, 0, pad.Bottom) : new Thickness(0, 12, 0, 10) };
+                if (edge != "") { flat.BorderThickness = new Thickness(0, 1, 0, 0); flat.Tag = "linea"; flat.Res(Border.BorderBrushProperty, "Line"); } return new Grid().With(flat);
+            }
             radius *= Theme.Round; depth *= Theme.Depth;
             var back = new Border { CornerRadius = new CornerRadius(radius) }.Res(Border.BackgroundProperty, edge);
             var face = new Border { CornerRadius = new CornerRadius(radius), Padding = pad, Child = content, Margin = new Thickness(0, 0, 0, depth) }.Res(Border.BackgroundProperty, color);
             return depth > 0 ? new Grid().With(back, face) : new Grid().With(face);
+        }
+        /// La primera pieza de una pagina no necesita linea arriba.
+        public static void Top(UIElement e, bool first)
+        {
+            var g = e as Grid; var b = g == null || g.Children.Count == 0 ? null : g.Children[0] as Border; if (b == null || b.Tag as string != "linea") return;
+            if (first) b.BorderBrush = Brushes.Transparent; else b.Res(Border.BorderBrushProperty, "Line");
         }
 
         // ---------- Botones ----------
@@ -129,29 +143,25 @@ namespace QueHacemosHoy
    <Border.RenderTransform><TranslateTransform x:Name='T'/></Border.RenderTransform>
    <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
   </Border>
-  <Border x:Name='R' BorderThickness='3' BorderBrush='{DynamicResource Ink}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='-4' Visibility='Collapsed'/>
+  <Border BorderBrush='{TemplateBinding Foreground}' BorderThickness='1' Opacity='.3' IsHitTestVisible='False' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='{DynamicResource BtnFace}'/>
+  <Border x:Name='H' Background='{DynamicResource Ink}' Opacity='0' IsHitTestVisible='False' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='{DynamicResource BtnFace}'/>
+  <Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='-4' Visibility='Collapsed'/>
  </Grid>
  <ControlTemplate.Triggers>
   <Trigger Property='IsMouseOver' Value='True'>
-   <Trigger.EnterActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1.03' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1.03' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-   </Storyboard></BeginStoryboard></Trigger.EnterActions>
-   <Trigger.ExitActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-   </Storyboard></BeginStoryboard></Trigger.ExitActions>
+   <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='.1' Duration='0:0:.1'/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+   <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:.16'/></Storyboard></BeginStoryboard></Trigger.ExitActions>
   </Trigger>
   <Trigger Property='IsPressed' Value='True'>
    <Trigger.EnterActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='2' Duration='0:0:.05'></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='.96' Duration='0:0:.05'></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='.96' Duration='0:0:.05'></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='1' Duration='0:0:.05'></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='.98' Duration='0:0:.05'></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='.98' Duration='0:0:.05'></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.EnterActions>
    <Trigger.ExitActions><BeginStoryboard><Storyboard>
      <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='0' Duration='0:0:.16'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.22'><DoubleAnimation.EasingFunction><BackEase Amplitude='.5' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.22'><DoubleAnimation.EasingFunction><BackEase Amplitude='.5' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.ExitActions>
   </Trigger>
   <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger>
@@ -159,24 +169,30 @@ namespace QueHacemosHoy
  </ControlTemplate.Triggers>
 </ControlTemplate>");
         static readonly ControlTemplate BareT = (ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><Border x:Name='H' Background='{DynamicResource Ink}' CornerRadius='8' Opacity='0'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
-<Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='9' Visibility='Collapsed'/></Grid>
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><Border x:Name='H' Background='{DynamicResource Ink}' CornerRadius='5' Opacity='0'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+<Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='5' Visibility='Collapsed'/></Grid>
 <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='.09' Duration='0:0:.1'/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:.16'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
 
         /// Sin adornos: el contenido ocupa todo (tarjetas que se tocan).
         public static readonly ControlTemplate PlainT = (ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><ContentPresenter/><Border x:Name='R' BorderThickness='3' BorderBrush='{DynamicResource Ink}' CornerRadius='20' Visibility='Collapsed'/></Grid>
-<ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
-        public static Button Btn(object content, string color, string edge, Action click, double radius = 14, double h = 40, double w = double.NaN)
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid x:Name='G' Background='Transparent'><ContentPresenter/><Border x:Name='R' BorderThickness='3' BorderBrush='{DynamicResource Ink}' CornerRadius='6' Visibility='Collapsed'/></Grid>
+<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='G' Property='Opacity' Value='.8'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+        public static Button Btn(object content, string color, string edge, Action click, double radius = 14, double h = 40, double w = double.NaN, string line = "Ink")
         {
             var b = new Button { Content = content, Template = ButtonT, Tag = new CornerRadius(radius * Theme.Round), Height = h, Width = w, Cursor = Cursors.Hand,
                 FocusVisualStyle = null, Padding = new Thickness(double.IsNaN(w) ? 14 : 0, 0, double.IsNaN(w) ? 14 : 0, 0), RenderTransformOrigin = new Point(.5, .5) };
-            b.Res(Button.BackgroundProperty, color).Res(Button.BorderBrushProperty, edge);
+            Paint(b, color, edge, line);
             if (click != null) b.Click += (s, e) => click();
             return b;
         }
+        /// Con color, es la accion principal. Sin color ("Card"), solo un contorno fino de la misma tinta que su texto.
+        public static void Paint(Button b, string color, string edge, string line = "Ink")
+        {
+            if (color == "Card") { b.Background = b.BorderBrush = Brushes.Transparent; if (line == "") b.Foreground = Brushes.Transparent; else b.Res(Button.ForegroundProperty, line); return; }
+            b.Foreground = Brushes.Transparent; b.Res(Button.BackgroundProperty, color); if (Theme.Depth > 0) b.Res(Button.BorderBrushProperty, edge); else b.BorderBrush = Brushes.Transparent;
+        }
         public static Button TextBtn(string t, string color, string edge, string ink, Action click, double h = 40, double size = 14)
-        { return Btn(Text(t, size, ink, true), color, edge, click, 14, h); }
+        { return Btn(Text(t, size, ink), color, edge, click, 14, h, double.NaN, ink); }
         public static Button Bare(UIElement content, string name, Action click, double size = 28)
         {
             var b = new Button { Content = content, Template = BareT, Width = size, Height = size, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = name }.Named(name);
@@ -252,15 +268,15 @@ namespace QueHacemosHoy
         // ---------- Controles chicos ----------
         public static UIElement Toggle(string label, string help, bool on, Action<bool> set)
         {
-            var knob = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, on ? "Card" : "Hint");
-            var tt = new TranslateTransform(on ? 24 : 4, 0); knob.RenderTransform = tt;
-            var track = new Border { Width = 48, Height = 28, CornerRadius = new CornerRadius(14), Child = knob }.Res(Border.BackgroundProperty, on ? "Accent" : "Well");
-            var b = new ToggleButton { IsChecked = on, Template = BareT, Content = track, Cursor = Cursors.Hand, FocusVisualStyle = null, Height = 34, Width = 54 }.Named(label);
+            var knob = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7 * Theme.Round), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, on ? "OnAct" : "Soft");
+            var tt = new TranslateTransform(on ? 22 : 4, 0); knob.RenderTransform = tt;
+            var track = new Border { Width = 40, Height = 22, CornerRadius = new CornerRadius(11 * Theme.Round), Child = knob }.Res(Border.BackgroundProperty, on ? "Accent" : "Well");
+            var b = new ToggleButton { IsChecked = on, Template = BareT, Content = track, Cursor = Cursors.Hand, FocusVisualStyle = null, Height = 32, Width = 50 }.Named(label);
             b.Click += (s, e) =>
             {
                 bool v = b.IsChecked == true;
-                track.Res(Border.BackgroundProperty, v ? "Accent" : "Well"); knob.Res(Border.BackgroundProperty, v ? "Card" : "Hint");
-                tt.BeginAnimation(TranslateTransform.XProperty, Anim(tt.X, v ? 24 : 4, Motion ? 170 : 0, Soft));
+                track.Res(Border.BackgroundProperty, v ? "Accent" : "Well"); knob.Res(Border.BackgroundProperty, v ? "OnAct" : "Soft");
+                tt.BeginAnimation(TranslateTransform.XProperty, Anim(tt.X, v ? 22 : 4, Motion ? 170 : 0, Soft));
                 set(v);
             };
             var text = Col(Text(label, 14)); if (help != "") text.Children.Add(Wrap(help, 12)); text.VerticalAlignment = VerticalAlignment.Center;
@@ -268,18 +284,18 @@ namespace QueHacemosHoy
         }
         public static UIElement Stepper(string label, string unit, Func<int> get, Action<int> set, int step, int min, int max)
         {
-            var v = Text(get() + unit, 15, "Ink", true); v.Width = 62; v.TextAlignment = TextAlignment.Center;
+            var v = Text(get() + unit, 14); v.Width = 62; v.TextAlignment = TextAlignment.Center;
             Action<int> go = d => { set(Math.Max(min, Math.Min(max, get() + d))); v.Text = get() + unit; Bump(v); };
             return Cols("* auto").With(Text(label, 14), Row(
-                Btn(Icon("minus", 16, "Ink", 4), "Well", "CardEdge", () => go(-step), 11, 34, 34).Named(Lang.T("Bajar ", "Decrease: ") + label), v,
-                Btn(Icon("plus", 16, "Ink", 4), "Well", "CardEdge", () => go(step), 11, 34, 34).Named(Lang.T("Subir ", "Increase: ") + label)).At(1)).M(0, 3, 0, 3);
+                Bare(Icon("minus", 15, "Ink", 2.4), Lang.T("Bajar ", "Decrease: ") + label, () => go(-step), 32).Named(Lang.T("Bajar ", "Decrease: ") + label), v,
+                Bare(Icon("plus", 15, "Ink", 2.4), Lang.T("Subir ", "Increase: ") + label, () => go(step), 32).Named(Lang.T("Subir ", "Increase: ") + label)).At(1)).M(0, 3, 0, 3);
         }
         public static WrapPanel Chips(IEnumerable<string> names, Func<int, bool> on, Action<int> click)
         {
             var w = new WrapPanel(); var all = names.ToList(); var btns = new List<Button>();
-            Action paint = () => { for (int i = 0; i < btns.Count; i++) { btns[i].Res(Button.BackgroundProperty, on(i) ? "Yellow" : "Well").Res(Button.BorderBrushProperty, on(i) ? "YellowEdge" : "CardEdge");
-                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "OnYellow" : "Ink"); btns[i].Named(all[i] + (on(i) ? Lang.T(", elegido", ", selected") : "")); } };
-            for (int i = 0; i < all.Count; i++) { int k = i; var b = TextBtn(all[i], "Well", "CardEdge", "Ink", () => { click(k); paint(); Bump(btns[k], 1.12); }, 34, 13); b.Padding = new Thickness(11, 0, 11, 0); b.M(0, 0, 6, 6); btns.Add(b); w.Children.Add(b); }
+            Action paint = () => { for (int i = 0; i < btns.Count; i++) { Paint(btns[i], on(i) ? "Sel" : "Card", "Line", ""); if (on(i)) btns[i].Res(Button.ForegroundProperty, "Ink");
+                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "Ink" : "Soft"); btns[i].Named(all[i] + (on(i) ? Lang.T(", elegido", ", selected") : "")); } };
+            for (int i = 0; i < all.Count; i++) { int k = i; var b = TextBtn(all[i], "Card", "CardEdge", "Ink", () => { click(k); paint(); }, 30, 13); b.Padding = new Thickness(10, 0, 10, 0); b.M(0, 0, 2, 4); btns.Add(b); w.Children.Add(b); }
             paint(); return w;
         }
         /// Selector de color: cuadro de tono y luz, barra de matiz y codigo.
@@ -322,9 +338,9 @@ namespace QueHacemosHoy
             tb.Padding = new Thickness(10, 0, 10, 0); tb.FocusVisualStyle = null; tb.Named(hint);
             tb.Res(TextBox.ForegroundProperty, "Ink").Res(TextBox.CaretBrushProperty, "Ink").Res(TextBox.SelectionBrushProperty, "Teal");
             var ph = Text(hint, 14, "Hint").M(13, 0, 8, 0); ph.IsHitTestVisible = false;
-            var box = new Border { CornerRadius = new CornerRadius(14 * Theme.Round), BorderThickness = new Thickness(2.5), Height = h }.Res(Border.BackgroundProperty, "Card").Res(Border.BorderBrushProperty, "CardEdge");
+            var box = new Border { CornerRadius = new CornerRadius(14 * Theme.Round), BorderThickness = new Thickness(1), Height = h }.Res(Border.BackgroundProperty, "Card").Res(Border.BorderBrushProperty, "Hint");
             tb.TextChanged += (s, e) => ph.Visibility = tb.Text == "" ? Visibility.Visible : Visibility.Collapsed;
-            tb.GotKeyboardFocus += (s, e) => box.Res(Border.BorderBrushProperty, "Pink"); tb.LostKeyboardFocus += (s, e) => box.Res(Border.BorderBrushProperty, "CardEdge");
+            tb.GotKeyboardFocus += (s, e) => box.Res(Border.BorderBrushProperty, "Act"); tb.LostKeyboardFocus += (s, e) => box.Res(Border.BorderBrushProperty, "Hint");
             return new Grid().With(box, ph, tb);
         }
         public static ScrollViewer Scroll(UIElement c)
@@ -335,7 +351,7 @@ namespace QueHacemosHoy
         static readonly Style BarStyle = (Style)XamlReader.Parse(@"
 <Style " + X + @" TargetType='ScrollBar'><Setter Property='Width' Value='10'/><Setter Property='MinWidth' Value='10'/><Setter Property='Template'><Setter.Value>
 <ControlTemplate TargetType='ScrollBar'><Track x:Name='PART_Track' IsDirectionReversed='True'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>
-<Border CornerRadius='3' Background='{DynamicResource Hint}' Margin='4,2,0,2' Opacity='.7'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>");
+<Border CornerRadius='3' Background='{DynamicResource Hint}' Margin='6,2,0,2' Opacity='.45'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>");
     }
 
     /// Letras infladas: contorno redondo del mismo color, y cada letra rebota por su cuenta.
@@ -359,7 +375,7 @@ namespace QueHacemosHoy
             var old = text; text = t; this.Named(t);
             bool same = old.Length == t.Length;
             if (!same) Children.Clear();
-            double x = size * .05;
+            double x = U.Puff || t.Length == 0 ? size * .05 : .8 - Draw(t[0], size).G.Bounds.Left;
             for (int i = 0; i < t.Length; i++)
             {
                 var ft = Draw(t[i], size);
@@ -367,7 +383,7 @@ namespace QueHacemosHoy
                 {
                     var p = new Path { Data = ft.G, StrokeThickness = U.Puff ? size * .075 : 0, StrokeLineJoin = PenLineJoin.Round, Height = size * 1.2, Width = Math.Max(1, ft.W) };
                     p.Res(Shape.FillProperty, color).Res(Shape.StrokeProperty, color); Canvas.SetLeft(p, x);
-                    if (same) { Children.RemoveAt(i); Children.Insert(i, p); if (bounce) U.Bump(p, 1.3); } else Children.Add(p);
+                    if (same) { Children.RemoveAt(i); Children.Insert(i, p); if (bounce) U.Bump(p, U.Puff ? 1.3 : 1.12); } else Children.Add(p);
                 }
                 else Canvas.SetLeft(Children[i], x);
                 x += ft.W + (U.Puff ? size * .035 : 0);
@@ -393,7 +409,7 @@ namespace QueHacemosHoy
     {
         class P { public Shape S; public double X, Y, VX, VY, R, VR, Life; }
         readonly List<P> ps = new List<P>(); readonly Random rnd = new Random(); TimeSpan last; bool on;
-        static readonly string[] Cs = { "Pink", "Yellow", "Teal", "White", "TealEdge" };
+        static readonly string[] Cs = { "Now", "Act", "Plan" };
         public Confetti() { IsHitTestVisible = false; }
         public void Burst(Point at, int n, double power = 1)
         {
@@ -420,7 +436,7 @@ namespace QueHacemosHoy
         }
     }
 
-    /// Reloj de porcion: una vuelta es una hora. La muesca turquesa es la proxima reunion.
+    /// Reloj de porcion: una vuelta es una hora y la porcion es lo que queda. La raya marca el proximo evento.
     class PieClock : FrameworkElement
     {
         public double Minutes, EventIn = double.NaN; public bool Rest;
@@ -429,25 +445,21 @@ namespace QueHacemosHoy
         protected override void OnRender(DrawingContext d)
         {
             double R = Math.Min(ActualWidth, ActualHeight) / 2; var c = new Point(ActualWidth / 2, ActualHeight / 2);
-            Func<string, Brush> b = k => (Brush)FindResource(k);
-            d.DrawEllipse(b("White"), null, c, R, R);
-            for (int i = 0; i < 60; i += 5) d.DrawLine(new Pen(b("Dark"), i % 15 == 0 ? 3 : 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, On(c, R - 5, i), On(c, R - (i % 15 == 0 ? 11 : 8), i));
-            double r = R - 15, m = Math.Min(Minutes, 60); var fill = b(Rest ? "Teal" : "Yellow");
-            d.DrawEllipse(b("Rose"), null, c, r, r);
+            Func<string, Brush> b = k => (Brush)FindResource(k); double r = R - 11, m = Math.Min(Minutes, 60);
+            for (int i = 0; i < 60; i += 5) d.DrawLine(new Pen(b("OnPink"), i % 15 == 0 ? 2 : 1), On(c, R, i), On(c, R - (i % 15 == 0 ? 7 : 4), i));
+            d.DrawEllipse(b("PinkEdge"), null, c, r, r); var fill = b(Rest ? "Teal" : "Yellow");
             if (m >= 59.99) d.DrawEllipse(fill, null, c, r, r);
             else if (m > 0.02)
             {
                 var g = new StreamGeometry();
-                using (var x = g.Open()) { x.BeginFigure(c, true, true); x.LineTo(On(c, r, 0), true, true); x.ArcTo(On(c, r, m), new Size(r, r), 0, m > 30, SweepDirection.Clockwise, true, true); }
-                d.DrawGeometry(fill, new Pen(fill, 3) { LineJoin = PenLineJoin.Round }, g);
+                using (var x = g.Open()) { x.BeginFigure(c, true, true); x.LineTo(On(c, r, 0), true, false); x.ArcTo(On(c, r, m), new Size(r, r), 0, m > 30, SweepDirection.Clockwise, true, false); }
+                d.DrawGeometry(fill, null, g);
             }
-            if (EventIn > 0 && EventIn < 60)
-                d.DrawLine(new Pen(b("TealEdge"), 7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, On(c, R - 4, EventIn), On(c, r - 9, EventIn));
-            d.DrawEllipse(b("Dark"), null, c, 6, 6);
+            if (EventIn > 0 && EventIn < 60) d.DrawLine(new Pen(b("OnPink"), 3), On(c, R, EventIn), On(c, r * .72, EventIn));
         }
     }
 
-    /// El dia en una cinta: donde estoy y que hay por delante.
+    /// El dia como una regla: cada raya es una hora, lo agendado va apoyado encima y la aguja es ahora.
     class DayRibbon : FrameworkElement
     {
         public List<Ev> Events = new List<Ev>(); public DateTime Now;
@@ -458,21 +470,21 @@ namespace QueHacemosHoy
             var evs = Events.Where(e => !e.AllDay).ToList();
             double h0 = Math.Max(0, Math.Floor(Math.Min(8, Math.Min(hr(Now), evs.Count > 0 ? evs.Min(e => hr(e.Start)) : 8))));
             double h1 = Math.Min(24, Math.Ceiling(Math.Max(20, Math.Max(hr(Now), evs.Count > 0 ? evs.Max(e => hr(e.End)) : 20))));
-            double w = ActualWidth, y = 8; Func<double, double> X = h => Math.Max(0, Math.Min(1, (h - h0) / (h1 - h0))) * w;
-            d.DrawRoundedRectangle(b("TealEdge"), null, new Rect(0, y, w, 14), 7, 7);
+            double w = ActualWidth - 2, y = 18, n = 0; Func<double, double> X = h => Math.Round(1 + Math.Max(0, Math.Min(1, (h - h0) / (h1 - h0))) * w) - .5; n = X(hr(Now));
             foreach (var e in evs)
             {
-                double a = X(hr(e.Start)), z = Math.Max(a + 8, X(hr(e.End)) - 1.5);
-                d.DrawRoundedRectangle(b(e.End <= Now ? "TealDeep" : "Yellow"), null, new Rect(a, y, Math.Min(w, z) - Math.Min(a, w - 8), 14), 5, 5);
+                double a = X(hr(e.Start)), z = Math.Max(a + 3, X(hr(e.End)) - 1); bool past = e.End <= Now; if (past) d.PushOpacity(.38);
+                d.DrawRectangle(b("Plan"), null, new Rect(a, y - 11, z - a, 10)); if (past) d.Pop();
             }
-            double n = Math.Max(7, Math.Min(w - 7, X(hr(Now))));
-            d.DrawEllipse(b("White"), null, new Point(n, y + 7), 11, 11); d.DrawEllipse(b("Pink"), null, new Point(n, y + 7), 7, 7);
-            int step = h1 - h0 > 16 ? 4 : 3;
-            for (int h = (int)h0; h <= h1; h += step)
+            var pen = new Pen(b("Hint"), 1); d.DrawLine(pen, new Point(.5, y + .5), new Point(w + 1.5, y + .5)); int step = h1 - h0 > 16 ? 4 : 3;
+            for (int h = (int)h0; h <= h1; h++)
             {
-                var ft = new FormattedText(h.ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(U.Body, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 11, b("OnTeal"), 1.0);
-                d.DrawText(ft, new Point(Math.Max(0, Math.Min(w - ft.Width, X(h) - ft.Width / 2)), y + 19));
+                bool big = (h - (int)h0) % step == 0; d.DrawLine(pen, new Point(X(h), y), new Point(X(h), y + (big ? 7 : 4))); if (!big) continue;
+                var ft = new FormattedText(h.ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(U.Body, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11, b("Soft"), 1.0);
+                d.DrawText(ft, new Point(Math.Max(0, Math.Min(ActualWidth - ft.Width, X(h) - ft.Width / 2)), y + 8));
             }
+            d.DrawRectangle(b("Now"), null, new Rect(Math.Min(ActualWidth - 2, n - .5), 2, 2, y + 5));
+            var tip = new StreamGeometry(); using (var x = tip.Open()) { x.BeginFigure(new Point(n - 4, 0), true, true); x.LineTo(new Point(n + 5, 0), false, false); x.LineTo(new Point(n + .5, 6), false, false); } d.DrawGeometry(b("Now"), null, tip);
         }
     }
 }

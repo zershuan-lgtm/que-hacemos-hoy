@@ -4,6 +4,16 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+### Cambiado
+- Diseño nuevo en todas las pantallas. El contenido va sobre una sola superficie, separado por espacio y líneas finas, en lugar de tarjetas.
+- Solo el foco en marcha y los avisos de reunión y temporizador llevan relleno.
+- Próximo evento muestra el día como una regla: cada raya es una hora y la aguja marca el momento actual.
+- En Semana, el tramo grueso de la línea de cada día muestra cuánto está ocupado.
+- La paleta Papel suma un naranja que solo marca el momento actual y la tarea en foco.
+- El clima y la ropa se dibujan con una sola línea, en el color del texto.
+- Los papelitos salen al marcar lo último que quedaba del día y al empezar o terminar un proyecto.
+- Más contraste en los botones con las paletas claras.
+
 ## [3.5.0] - 2026-12-31
 
 ### Nuevo

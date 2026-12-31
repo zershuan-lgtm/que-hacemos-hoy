@@ -47,8 +47,8 @@ namespace QueHacemosHoy
 
         FrameworkElement Card(Notice n)
         {
-            string bg = n.Kind == Kind.Meeting ? "Teal" : n.Kind == Kind.Timer ? "Yellow" : "Card", edge = n.Kind == Kind.Meeting ? "TealEdge" : n.Kind == Kind.Timer ? "YellowEdge" : "Hint";
-            string on = n.Kind == Kind.Meeting ? "OnTeal" : n.Kind == Kind.Timer ? "OnYellow" : "Ink";
+            // Reunion y temporizador piden atencion: van con relleno. El resto usa el fondo del panel.
+            bool loud = n.Kind == Kind.Meeting || n.Kind == Kind.Timer; string bg = loud ? "Pink" : "Water", edge = loud ? "PinkEdge" : "WaterEdge", on = loud ? "OnPink" : "Ink";
             buttons = n.Actions; head = U.Text(n.Title, 20, on, true); head.TextWrapping = TextWrapping.Wrap; head.M(0, 0, 26, 2);
             var txt = U.Text(n.Body, 14, on); txt.TextWrapping = TextWrapping.Wrap; txt.MaxHeight = 76; txt.ToolTip = n.Body;
             var c = U.Col(head, txt);
@@ -58,7 +58,7 @@ namespace QueHacemosHoy
                 for (int i = 0; i < n.Actions.Count; i++)
                 {
                     var a = n.Actions[i];
-                    row.Children.Add(U.TextBtn(a.Label, i == 0 ? "Pink" : "White", i == 0 ? "PinkEdge" : "Hint", i == 0 ? "OnPink" : "Dark", () => brain.Answer(n, a), 38, 13).M(0, 0, 7, 7));
+                    row.Children.Add(U.TextBtn(a.Label, i > 0 ? "Card" : loud ? "Yellow" : "Act", i > 0 ? "CardEdge" : loud ? "YellowEdge" : "ActEdge", i > 0 ? on : loud ? "OnYellow" : "OnAct", () => brain.Answer(n, a), 34, 13).M(0, 0, 7, 7));
                 }
                 c.Children.Add(row);
             }
