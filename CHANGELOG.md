@@ -4,6 +4,27 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.6.1] - 2026-12-31
+
+### Corregido
+- El recuadro de las pestañas y del resto de los botones ya no toca la letra ni queda cortado. Solo aparece al moverse con el teclado, no al hacer clic.
+- Al editar una tarea se puede cambiar o quitar su hora.
+- Una tarea con una hora que ya pasó avisa al día siguiente, no en el momento. "Plano 1:50" ya no se toma como hora.
+- "5 min más" al terminar un foco vuelve a ofrecer el descanso y no suma otro pomodoro.
+- Continuar automáticamente deja en foco la tarea que anuncia y se detiene tras dos horas sin uso de la PC.
+- Las propuestas de tareas y de proyectos respetan el horario de "Tu día".
+- "Todo hecho" ya no aparece si queda una rutina o el proyecto de hoy.
+- Ver una sola tarea muestra las rutinas pendientes y permite cancelar un foco en pausa.
+- Abrir un aviso ya no saca del modo compacto.
+- El clima carga en el modo compacto aunque esté desactivado en Hoy.
+- Volver a planear un proyecto en espera ya no borra el borrador que hubiera.
+- Mientras un límite firme bloquea, no se puede apagar ni borrar el registro. El horario de trabajo no se puede mover si es lo que bloquea.
+- Esc cierra primero el editor o el plan abierto y después vuelve al inicio.
+- Un foco en pausa dice Continuar, no Empezar.
+
+### Cambiado
+- Desconectar un calendario, descartar un borrador y borrar una idea o un proyecto en espera piden un segundo clic.
+
 ## [3.6.0] - 2026-12-31
 
 ### Cambiado

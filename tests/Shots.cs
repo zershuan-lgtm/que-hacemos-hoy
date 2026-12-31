@@ -6,7 +6,7 @@ namespace QueHacemosHoy { static class Shots {
   [STAThread] static void Main(string[] a) {
     var dir = a[0]; Lang.Set(a.Length > 2 ? a[2] : "es"); new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var part = a.Length > 1 ? a[1] : ""; Store.Dir = Path.Combine(dir, "datos-" + (part.EndsWith(".ico") ? "" : part)); Theme.Apply(new Settings());
     if (part.EndsWith(".ico")) { Icon(part); return; } bool all = part == "";    // sin parte, todo menos "temas"; las partes corren a la vez
-    if (part == "act") { Uses(dir); return; } if (part == "tam") { Sizes(dir); return; } if (part == "temas") { Looks(dir); return; } if (part.StartsWith("py-")) { Projects(dir, new[]{ part == "py-oscuro" }); return; }
+    if (part == "act") { Uses(dir); return; } if (part == "tam") { Sizes(dir); return; } if (part == "temas") { Looks(dir); return; } if (part == "foco") { Marks(dir); return; } if (part.StartsWith("py-")) { Projects(dir, new[]{ part == "py-oscuro" }); return; }
     var now = new DateTime(2026,12,29,14,40,20); Clock.Source = () => now;
     foreach (var dark in all ? new[]{false,true} : new[]{ part == "oscuro" }) {
       var d = new Data { Welcomed = true, GreetedDay = Clock.Today, PomosToday = 2, Cycle = 2, PomoDay = Clock.Today }; d.S.Dark = dark; d.S.Glass = false; d.S.Volume = 0; var ag = new Agenda(d); var b = new Brain(d, ag); Theme.Apply(d.S);
@@ -40,6 +40,14 @@ namespace QueHacemosHoy { static class Shots {
     at("hoy",340,620,"base"); at("hoy",250,560,"angosto"); at("hoy",340,360,"bajo"); at("hoy",760,460,"ancho"); at("hoy",760,250,"ancho-bajo"); at("hoy",340,900,"alto"); at("rachas",760,460,"rachas"); at("clima",760,460,"clima"); at("ajustes",900,600,"ajustes"); w.ShowPage("hoy"); w.ShowPage("semana"); Pump(.4); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/tam-semana.png"); WidgetWindow.More = true; for (int i = 0; i < 8; i++) { d.S.WinW = 340; d.S.WinH = 620; w.ShowPage("semana"); w.ShowPage("ajustes"); w.UpdateLayout(); foreach (var q in Scrolls(w).ToList()) q.ScrollToVerticalOffset(i * 480); Pump(.2); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/aj-" + i + ".png"); } WidgetWindow.More = false; at("solo",340,620,"solo");
     Action<string,string,double> mini = (n,mods,W) => { d.S.MiniMods = mods.Split(',').ToList(); d.S.MiniW = W; w.ShowPage("semana"); w.ShowPage("compacto"); Pump(.4); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/mini-" + n + ".png"); };
     mini("base","reloj,clima",268); mini("tareas","tareas",260); mini("hora","reloj",130); mini("pila","reloj,clima,agenda,pomodoro,tareas",260); mini("barra","reloj,clima,agenda,pomodoro",660); b.FocusOn(d.Tasks[1]); now = now.AddMinutes(9); b.Tick(); mini("foco","reloj,clima,pomodoro,tareas",260); w.Close();
+  }
+  /// Todos los recuadros de foco a la vez: se ve cual aprieta la letra o queda cortado.
+  static void Marks(string dir) {
+    var now = new DateTime(2026,12,29,14,40,20); Clock.Source = () => now; var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Glass = false; d.S.Volume = 0; d.S.City = "París"; Theme.Apply(d.S); var b = new Brain(d, new Agenda(d)); b.Sky.Read(Fake.Sky(now, 2, i => 14, i => 0, i => 2));
+    foreach (var x in new[]{"Mandar presupuesto","Corregir la planta baja","Comprar café"}) b.AddTask(x); b.SaveHabit(new Habit { Title = "Dibujar", Minutes = 30 }); d.Track = true; var u = new UseDay(); u.Secs["web:instagram.com"] = 3000; u.Secs["app:revit.exe"] = 5000; b.Act.Log.Days[Clock.Today] = u; b.Act.AddLimit("web:instagram.com");
+    var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show();
+    foreach (var W in new[]{250.0,340}) foreach (var pg in new[]{"hoy","rachas","actividad","ajustes"}) { d.S.WinW = W; w.ShowPage("semana"); w.ShowPage(pg); Pump(.5); if (W > 300) Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/sin-" + pg + ".png"); foreach (var x in Find(w)) { var r = x.Template.FindName("R", x) as UIElement; if (r != null) r.Opacity = 1; } Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/foco-" + pg + W + ".png"); }
+    w.Close();
   }
   /// El mismo dia con otras paletas, letras y formas.
   static void Looks(string dir) {

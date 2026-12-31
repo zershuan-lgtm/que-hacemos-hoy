@@ -12,7 +12,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("¿Qué hacemos hoy?")]
 [assembly: AssemblyProduct("¿Qué hacemos hoy?")]
-[assembly: AssemblyVersion("3.6.0.0")]
+[assembly: AssemblyVersion("3.6.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace QueHacemosHoy
@@ -71,7 +71,7 @@ namespace QueHacemosHoy
             agenda = new Agenda(data); brain = new Brain(data, agenda);
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
-            brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject(); brain.OpenActivity = (v, d) => widget.OpenActivity(v, d);
+            brain.OpenWidget = () => widget.OpenToday(); brain.AddNow = Quick; brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject(); brain.OpenActivity = (v, d) => widget.OpenActivity(v, d);
             hot = new HotKey(Quick); hotOk = hot.Set(data.S.Shortcut); BuildMenu(); NewWidget(); NewToast();
             watch = new Watch(s => { brain.Act.Now = s; }) { Cover = () => cover == null ? IntPtr.Zero : cover.Handle }; SystemEvents.SessionEnding += (s, x) => Dispatcher.Invoke(new Action(() => { brain.Act.Save(); Store.Save(data); Store.Flush(); }));
 

@@ -58,6 +58,7 @@ namespace QueHacemosHoy
         void FillSolo()
         {
             solo.Children.Clear(); var h = brain.FocusHabit; var fp = brain.FocusPart; if (fp == null && h == null && brain.FocusTask == null && brain.TopTask == null && ProjectToday && !brain.Active.Over) fp = brain.NextPart;
+            if (fp == null && h == null && brain.FocusTask == null && brain.TopTask == null) h = brain.DueToday.FirstOrDefault(x => !x.Full(Clock.Now));      // sin tareas, siguen las rutinas
             var t = h != null || fp != null ? null : brain.FocusTask ?? brain.TopTask;
             soloNext = U.Text("", 14, "Ink"); soloNextBox = new Border { CornerRadius = new CornerRadius(12 * Theme.Round), Padding = new Thickness(12, 6, 12, 7), Margin = new Thickness(0, 0, 0, 9), Child = soloNext }.Res(Border.BackgroundProperty, "Sel");
             var col = new StackPanel(); col.Children.Add(soloNextBox);
@@ -65,7 +66,7 @@ namespace QueHacemosHoy
             if (h == null && t == null && fp == null)
             {
                 var tb = new TextBox { MaxLength = 160 }; tb.KeyDown += (s, e) => { if (e.Key == Key.Enter) brain.AddTask(tb.Text); };
-                col.Children.Add(U.Wrap(D.Tasks.Count > 0 ? Lang.T("Todo hecho", "All done") : Lang.T("Sin tareas para hoy", "No tasks for today"), 19, "Ink").M(2, 8, 2, 12)); col.Children.Add(U.Input(tb, Lang.T("Nueva tarea", "New task")));
+                col.Children.Add(U.Wrap(D.Tasks.Count + brain.DueToday.Count > 0 ? Lang.T("Todo hecho", "All done") : Lang.T("Sin tareas para hoy", "No tasks for today"), 19, "Ink").M(2, 8, 2, 12)); col.Children.Add(U.Input(tb, Lang.T("Nueva tarea", "New task")));
             }
             else
             {
@@ -79,9 +80,9 @@ namespace QueHacemosHoy
                 }
                 soloPie = new PieClock { Width = 178, Height = 178, HorizontalAlignment = HorizontalAlignment.Center }; soloDigits = new BubbleText("00:00", 50, "OnPink") { HorizontalAlignment = HorizontalAlignment.Center };
                 var row = U.Row(); row.HorizontalAlignment = HorizontalAlignment.Center;
-                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 2.6), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (fp != null) brain.StartPart(fp); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 38, 60).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")));
-                if (D.Phase == Phase.Idle) { var five = U.TextBtn(Lang.T("Solo 5", "Just 5"), "Card", "CardEdge", "OnPink", () => { if (fp != null) brain.StartPart(fp, 5); else if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 38).Named(Lang.T("Solo 5 minutos", "Just 5 minutes")); row.Children.Add(five.M(8, 0, 0, 0)); }
-                else { row.Children.Add(Small("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), () => brain.AddMinutes(5)).M(8, 0, 0, 0)); if (brain.Resting) row.Children.Add(U.Btn(U.Icon("stop", 18, "OnPink"), "Card", "CardEdge", () => brain.Stop(), 14, 34, 40, "OnPink").Named(Lang.T("Terminar descanso", "End break")).M(8, 0, 0, 0)); }
+                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 2.6), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (fp != null) brain.StartPart(fp); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 38, 60).Named(D.Running ? Lang.T("Pausar", "Pause") : D.Phase == Phase.Idle ? Lang.T("Empezar", "Start") : Lang.T("Continuar", "Resume")));
+                if (D.Phase == Phase.Idle && (h == null || h.Minutes > 0)) { var five = U.TextBtn(Lang.T("Solo 5", "Just 5"), "Card", "CardEdge", "OnPink", () => { if (fp != null) brain.StartPart(fp, 5); else if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 38).Named(Lang.T("Solo 5 minutos", "Just 5 minutes")); row.Children.Add(five.M(8, 0, 0, 0)); }
+                else if (D.Phase != Phase.Idle) { row.Children.Add(Small("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), () => brain.AddMinutes(5)).M(8, 0, 0, 0)); if (D.Phase != Phase.Focus || !D.Running) row.Children.Add(U.Btn(U.Icon("stop", 18, "OnPink"), "Card", "CardEdge", () => brain.Stop(), 14, 34, 40, "OnPink").Named(D.Phase == Phase.Focus ? Lang.T("Cancelar", "Cancel") : Lang.T("Terminar descanso", "End break")).M(8, 0, 0, 0)); }
                 bool busy = false; Button ok = null;
                 ok = U.TextBtn(Lang.T("Hecho", "Done"), "Card", "CardEdge", "OnPink", () =>
                 {

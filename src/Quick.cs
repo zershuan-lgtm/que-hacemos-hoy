@@ -48,7 +48,7 @@ namespace QueHacemosHoy
             {
                 if (e.Key != Key.Enter || closing) return;
                 var t = brain.AddTask(Entry.Text); if (t == null) { Leave(); return; }
-                closing = true; Entry.IsEnabled = false; help.Text = t.At == "" ? Lang.T("Guardada.", "Saved.") : Lang.T("Guardada. Aviso a las ", "Saved. Alert at ") + t.At + "."; help.Res(TextBlock.ForegroundProperty, "Ink");
+                closing = true; Entry.IsEnabled = false; help.Text = t.At == "" ? Lang.T("Guardada.", "Saved.") : (t.Reminded == "" ? Lang.T("Guardada. Aviso a las ", "Saved. Alert at ") : Lang.T("Guardada. Aviso mañana a las ", "Saved. Alert tomorrow at ")) + t.At + "."; help.Res(TextBlock.ForegroundProperty, "Ink");
                 var w = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) }; w.Tick += (a, b) => { w.Stop(); closing = false; Leave(); }; w.Start();
             };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; closing = false; Leave(); } };

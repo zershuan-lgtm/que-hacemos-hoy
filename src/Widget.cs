@@ -48,8 +48,8 @@ namespace QueHacemosHoy
 
             // Pestanas
             tabBlob = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() }.Res(Border.BackgroundProperty, "Ink");
-            tabToday = U.Bare(U.Text(Lang.T("Hoy", "Today"), 13, "Ink"), Lang.T("Hoy", "Today"), () => Go(today)); tabWeek = U.Bare(U.Text(Lang.T("Semana", "Week"), 13, "Soft"), Lang.T("Semana", "Week"), () => Go(week)); tabStreaks = U.Bare(U.Text(Lang.T("Rachas", "Streaks"), 13, "Soft"), Lang.T("Rachas", "Streaks"), () => Go(streaks)); tabProjects = U.Bare(U.Text(Lang.T("Proyectos", "Projects"), 13, "Soft"), Lang.T("Proyectos", "Projects"), () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); }); tabActivity = U.Bare(U.Text(Lang.T("Actividad", "Activity"), 13, "Soft"), Lang.T("Actividad", "Activity"), () => Go(activity));
-            foreach (var t in TabBtns) { t.Width = double.NaN; t.Height = 32; t.HorizontalContentAlignment = HorizontalAlignment.Left; t.ToolTip = null; }
+            tabToday = U.Bare(U.Text(Lang.T("Hoy", "Today"), 13, "Ink"), Lang.T("Hoy", "Today"), () => Go(today)); tabWeek = U.Bare(U.Text(Lang.T("Semana", "Week"), 13, "Soft"), Lang.T("Semana", "Week"), () => Go(week)); tabStreaks = U.Bare(U.Text(Lang.T("Rachas", "Streaks"), 13, "Soft"), Lang.T("Rachas", "Streaks"), () => { if (page == streaks && editing != null) { editing = null; FillStreaks(); } else Go(streaks); }); tabProjects = U.Bare(U.Text(Lang.T("Proyectos", "Projects"), 13, "Soft"), Lang.T("Proyectos", "Projects"), () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); }); tabActivity = U.Bare(U.Text(Lang.T("Actividad", "Activity"), 13, "Soft"), Lang.T("Actividad", "Activity"), () => Go(activity));
+            foreach (var t in TabBtns) { t.Template = U.TabT; t.Width = double.NaN; t.Height = 29; t.VerticalAlignment = VerticalAlignment.Top; t.ToolTip = null; var me = t; t.MouseEnter += (s, e) => ((TextBlock)me.Content).Res(TextBlock.ForegroundProperty, "Ink"); t.MouseLeave += (s, e) => PaintTabs(); }
             tabGrid = U.Cols("auto auto auto auto auto").With(tabBlob, tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3), tabActivity.At(4)); Grid.SetColumnSpan(tabBlob, 5); tabGrid.SizeChanged += (s, e) => { if (page != null) MoveBlob(false); };
             tabs = new Grid { Height = 34 }.With(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom }.Res(Border.BackgroundProperty, "Line"), tabGrid);
 
@@ -71,7 +71,7 @@ namespace QueHacemosHoy
             Closed += (s, e) => { brain.Changed -= OnChanged; brain.Ticked -= OnTick; brain.Gained -= FlyPoints; brain.Sky.Changed -= OnSky; brain.Agenda.Changed -= OnAgenda; Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreens; if (blur != null) blur.Dispose(); };
             Loaded += (s, e) => { Place(); LayHead(); WatchGlass(); };
             PreviewMouseDown += (s, e) => brain.Touch();
-            PreviewKeyDown += (s, e) => { brain.Touch(); if (e.Key == Key.Escape && page != Home && openTask == "") Go(Home); };
+            PreviewKeyDown += (s, e) => { brain.Touch(); if (e.Key == Key.Escape && !renaming && Back()) e.Handled = true; };
             Deactivated += (s, e) => { if (Desktop && !D.S.OnTop) Native.ToBottom(this); };
             OnChanged();
         }
@@ -97,14 +97,32 @@ namespace QueHacemosHoy
         }
         public void Reveal() { Show(); Topmost = true; Topmost = D.S.OnTop; Activate(); Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle); }
         public void OpenSettings() { Reveal(); Go(settings); }
-        public void OpenToday() { Reveal(); Go(today); entry.Focus(); }
+        /// Abrir no cambia la vista elegida: en compacto o con una sola tarea, se queda ahi.
+        public void OpenToday() { Reveal(); Go(Home); if (page == today) entry.Focus(); }
+        /// Esc retrocede un paso: primero cierra lo abierto dentro de la pagina y despues vuelve al inicio.
+        bool Back()
+        {
+            if (page == streaks && editing != null) { editing = null; FillStreaks(); return true; }
+            if (page == projects && projView != "") { ShowProj(""); return true; }
+            if (page == Home || page == today && openTask != "") return false; Go(Home); return true;
+        }
+        /// Lo que no se puede deshacer pide un segundo clic en el mismo lugar.
+        Button Twice(double icon, string name, Action act, double size = 30)
+        {
+            Button b = null; int at = 0; bool sure = false; b = U.Bare(U.Icon("x", icon, "Ink"), name, () =>
+            {
+                if (sure) { if (unchecked(Environment.TickCount - at) > 350) act(); return; }      // un doble clic no confirma
+                sure = true; at = Environment.TickCount; var ask = Lang.T("Confirmar: ", "Confirm: ") + name; b.Width = double.NaN; b.Content = U.Text(name.Split(' ')[0], 12.5, "Ink").M(8, 0, 8, 0); b.Named(ask).ToolTip = ask;
+                After(4000, () => { sure = false; b.Width = size; b.Content = U.Icon("x", icon, "Ink"); b.Named(name).ToolTip = name; });
+            }, size); return b;
+        }
         public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "proyectos" ? projects : p == "actividad" ? activity : p == "clima" ? forecast : p == "ajustes" ? settings : p == "solo" ? solo : p == "compacto" ? mini : today, false); }
         public Grid Root { get { return root; } }
 
         void Go(Grid p, bool anim = true)
         {
             if (p == page) return;
-            var was = page; bool side = Index(p) >= 0 && was != null && Index(was) >= 0; int dir = side ? Index(p) < Index(was) ? -1 : 1 : 0;
+            var was = page; if (was == streaks) editing = null; bool side = Index(p) >= 0 && was != null && Index(was) >= 0; int dir = side ? Index(p) < Index(was) ? -1 : 1 : 0;
             if (p == today || p == solo || p == mini) { bool one = p == solo, small = p == mini; if (D.S.Solo != one || D.S.Compact != small) { D.S.Solo = one; D.S.Compact = small; if (one) openTask = ""; Store.Save(D); } }
             bool jump = was != null && (p == mini) != (was == mini); if (jump) KeepPlace();
             page = p; pageHost.Children.Clear(); bool c = p == mini; head.Visibility = c ? Visibility.Collapsed : Visibility.Visible; tabs.Visibility = p == solo ? Visibility.Collapsed : Visibility.Visible;
@@ -115,10 +133,11 @@ namespace QueHacemosHoy
             if (jump && Desktop && IsLoaded) { UpdateLayout(); var x = c ? D.S.MiniX : D.S.X; var y = c ? D.S.MiniY : D.S.Y; if (x.HasValue && y.HasValue && !double.IsNaN(x.Value) && !double.IsNaN(y.Value)) Inside(x.Value, y.Value, new Size(ActualWidth, ActualHeight)); }
             if (anim) U.SlideIn(p, dir * 26, dir == 0 ? 12 : 0);
             bool on = Index(p) >= 0; bool blobWas = tabBlob.Visibility == Visibility.Visible; tabBlob.Visibility = on ? Visibility.Visible : Visibility.Hidden; if (on) MoveBlob(anim && blobWas && side);
-            int k = 0; foreach (var b in TabBtns) ((TextBlock)b.Content).Res(TextBlock.ForegroundProperty, on && Index(p) == k++ ? "Ink" : "Soft");
+            PaintTabs();
             tuneBtn.Content = U.Icon(p == settings ? "x" : "tune", 18, "Ink", 2.6);
         }
 
+        void PaintTabs() { int i = Index(page), k = 0; foreach (var b in TabBtns) ((TextBlock)b.Content).Res(TextBlock.ForegroundProperty, i == k++ || b.IsMouseOver ? "Ink" : "Soft"); }
         int Index(Grid p) { return p == today ? 0 : p == week ? 1 : p == streaks ? 2 : p == projects ? 3 : p == activity ? 4 : -1; }
 
         void FlipTheme()
@@ -287,7 +306,7 @@ namespace QueHacemosHoy
             if (!idle && ck != controlsKey)
             {
                 controlsKey = ck; var row = U.Row();
-                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 17, "OnYellow", 2.6), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 34, 46).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")));
+                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 17, "OnYellow", 2.6), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 34, 46).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Continuar", "Resume")));
                 row.Children.Add(Small("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), () => brain.AddMinutes(5)));
                 bool focus = D.Phase == Phase.Focus, stop = !focus || !D.Running;
                 row.Children.Add(U.Btn(U.Icon(stop ? "stop" : "skip", 16, "OnPink", 2), "Card", "CardEdge", () => { if (stop) brain.Stop(); else brain.Skip(); }, 12, 34, 38, "OnPink").Named(!focus ? Lang.T("Terminar descanso", "End break") : stop ? Lang.T("Cancelar", "Cancel") : Lang.T("Ir al descanso", "Skip to break")).M(7, 0, 0, 0));
@@ -303,7 +322,7 @@ namespace QueHacemosHoy
             var was = new Dictionary<object, double>(); if (U.Motion && IsLoaded && page == today && list.IsVisible) foreach (FrameworkElement r in list.Children) if (r.Tag != null) was[r.Tag] = r.TranslatePoint(new Point(), list).Y;
             var all = brain.Visible(); list.Children.Clear(); foreach (var t in rowsKept.Keys.Where(t => !all.Contains(t)).ToList()) rowsKept.Remove(t); if (all.All(t => t.Id != openTask)) openTask = "";
             int done = all.Count(t => t.Done);
-            count.Text = all.Count == 0 ? "" : done == all.Count ? Lang.T("Todo hecho", "All done") : done + Lang.T(" de ", " of ") + all.Count;
+            count.Text = all.Count == 0 ? "" : done == all.Count && !Pending ? Lang.T("Todo hecho", "All done") : done + Lang.T(" de ", " of ") + all.Count;
             if (all.Count == 0 && D.Habits.Count == 0 && !ProjectToday) list.Children.Add(U.Wrap(Lang.T("Sin tareas para hoy.", "No tasks for today."), 14).M(4, 4, 4, 0));
             diceBtn.Visibility = all.Count(t => !t.Done) > 1 ? Visibility.Visible : Visibility.Collapsed;
             var habits = brain.DueToday;
@@ -321,6 +340,8 @@ namespace QueHacemosHoy
             if (typing) FocusStep(Math.Min(caret, stepDraft.Length));       // llego un cambio mientras escribias
         }
 
+        /// Queda alguna rutina o el proyecto de hoy, aunque las tareas esten hechas.
+        bool Pending { get { var p = brain.Active; return brain.DueToday.Any(h => !h.Full(Clock.Now)) || ProjectToday && (p.Over || p.Next == null || p.Done(Clock.Now) < p.Mins); } }
         /// El renglon que no cambio se vuelve a usar: rehacerlo es lo caro de la lista.
         readonly Dictionary<TaskItem, KeyValuePair<string, FrameworkElement>> rowsKept = new Dictionary<TaskItem, KeyValuePair<string, FrameworkElement>>();
         FrameworkElement SameRow(TaskItem t)
@@ -359,7 +380,7 @@ namespace QueHacemosHoy
             name.MouseLeftButtonDown += (s, e) =>
             {
                 if (e.ClickCount != 2) return;
-                var tb = new TextBox { Text = t.Title, FontSize = 14, FontFamily = U.Body, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center }.Res(TextBox.ForegroundProperty, ink).Res(TextBox.CaretBrushProperty, ink).Named(Lang.T("Editar tarea", "Edit task"));
+                var tb = new TextBox { Text = Brain.WithAt(t), FontSize = 14, FontFamily = U.Body, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center }.Res(TextBox.ForegroundProperty, ink).Res(TextBox.CaretBrushProperty, ink).Named(Lang.T("Editar tarea", "Edit task"));
                 bool closed = false; Action<bool> end = ok => { if (closed) return; closed = true; renaming = false; rowsKept.Remove(t); if (ok) brain.Rename(t, tb.Text); else FillTasks(); };
                 tb.KeyDown += (a, k) => { if (k.Key == Key.Enter) end(true); if (k.Key == Key.Escape) { k.Handled = true; end(false); } };
                 tb.LostKeyboardFocus += (a, k) => end(true);
@@ -547,7 +568,7 @@ namespace QueHacemosHoy
             {
                 var cc = c;
                 cals.Children.Add(new Border { Margin = new Thickness(0, 0, 0, 4),
-                    Child = U.Cols("* auto").With(U.Text(c.Name, 14), U.Bare(U.Icon("x", 16, "Ink"), Lang.T("Desconectar ", "Disconnect ") + c.Name, () => brain.Agenda.Remove(cc)).At(1)) });
+                    Child = U.Cols("* auto").With(U.Text(c.Name, 14), Twice(16, Lang.T("Desconectar ", "Disconnect ") + c.Name, () => brain.Agenda.Remove(cc), 28).At(1)) });
             }
             if (ag.Connected)
                 cals.Children.Add(U.Cols("* auto").M(0, 0, 0, 8).With(U.Wrap(ag.Error != "" ? ag.Error : ag.LastSync == null ? Lang.T("Cargando...", "Loading...") : Lang.T("Actualizado a las ", "Updated at ") + ag.LastSync.Value.ToString("HH:mm"), 12),

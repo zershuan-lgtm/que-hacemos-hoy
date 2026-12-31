@@ -125,7 +125,7 @@ namespace QueHacemosHoy
                 var dc = U.Col(dot, U.Text(Lang.Letter(d.DayOfWeek), 11, "Soft").M(0, 1, 0, 0)); ((TextBlock)dc.Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
                 dc.ToolTip = Cap(d.ToString("dddd", Es)) + ": " + (k ? h.Full(d) ? Lang.T("hecha", "done") : Lang.T("hecha en parte, cuenta", "partly done, counts") : sh ? Lang.T("cubierta por un escudo", "covered by a shield") : h.Due(d) ? i == 0 ? Lang.T("pendiente", "pending") : Lang.T("sin hacer", "not done") : Lang.T("no tocaba", "not scheduled")); dots.Children.Add(dc.M(0, 0, 5, 0));
             }
-            FrameworkElement act = h.Minutes > 0 && !h.Full(now) && !on ? U.TextBtn(Lang.T("Empezar", "Start"), "Card", "CardEdge", "Ink", () => { brain.StartHabit(h); Go(today); }, 30, 13) : (FrameworkElement)U.Text(on ? Lang.T("En curso", "In progress") : "", 13, "Soft");
+            FrameworkElement act = h.Minutes > 0 && !h.Full(now) && !on ? U.TextBtn(Lang.T("Empezar", "Start"), "Card", "CardEdge", "Ink", () => { brain.StartHabit(h); Go(Home); }, 30, 13) : (FrameworkElement)U.Text(on ? Lang.T("En curso", "In progress") : "", 13, "Soft");
             var extra = string.Join(", ", new[] { due ? "" : Lang.T("hoy no toca", "not scheduled today"), Goal(h), h.At, h.Shields == 0 ? "" : Lang.N(h.Shields, "escudo", "escudos", "shield", "shields") }.Where(x => x != ""));
             var c = U.Col(top, U.Cols("* auto").M(0, 7, 0, 0).With(dots, act.At(1))); if (extra != "") c.Children.Add(U.Text(extra, 12, "Soft").M(0, 6, 0, 0));
             return U.Block(c, "Card", "CardEdge", 18, new Thickness(8, 7, 9, 8), 5).M(0, 0, 2, 0);

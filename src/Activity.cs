@@ -127,6 +127,9 @@ namespace QueHacemosHoy
         }
         /// Uno firme no se afloja en el momento de la tentacion: se suelta para manana.
         public bool Locked(Limit l) { return l.Mode == "firme" && Closed(l) != ""; }
+        /// Mientras uno firme esta bloqueando tampoco vale rodearlo: apagar el registro, borrarlo o mover el horario.
+        public bool Firm { get { return D.Track && D.Limits.Any(Locked); } }
+        public bool FirmWork { get { return D.Track && AtWork && D.Limits.Any(l => l.Mode == "firme" && l.InWork && Locked(l)); } }
         public void Release(Limit l) { l.FreeDay = Clock.Today; brain.Save(); }
         /// Cada pedido de minutos extra en el dia hace esperar un poco mas.
         public int WaitSecs(Limit l) { return Math.Min(60, 10 + 10 * (l.PassDay == Clock.Today ? l.Passes : 0)); }
@@ -208,6 +211,6 @@ namespace QueHacemosHoy
             foreach (var d in Log.Days.Values) foreach (var k in d.Secs.Where(x => x.Value < 20).Select(x => x.Key).ToList()) d.Secs.Remove(k);
             var used = new HashSet<string>(Log.Days.Values.SelectMany(d => d.Secs.Keys.Concat(d.Browsers.Keys.Select(b => "app:" + b)))); foreach (var k in Log.Names.Keys.Where(k => !used.Contains(k)).ToList()) Log.Names.Remove(k);
         }
-        public void Erase() { Log = new UseLog(); hidden.Clear(); Dirty = true; Save(); brain.Save(); }
+        public void Erase() { if (Firm) return; Log = new UseLog(); hidden.Clear(); Dirty = true; Save(); brain.Save(); }
     }
 }

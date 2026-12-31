@@ -156,13 +156,15 @@ namespace QueHacemosHoy
         }
         FrameworkElement WorkCard()
         {
-            var ds = Lang.Week; Action save = () => { Store.Save(D); OnTick(); };
+            var ds = Lang.Week; Action save = () => { Store.Save(D); OnTick(); }; if (Act.FirmWork) return Section(Lang.T("Horario de trabajo", "Work hours"), U.Text(D.WorkFrom + ":00" + Lang.T(" a ", " to ") + D.WorkTo + ":00", 14), U.Wrap(FirmSays, 12.5).M(0, 3, 0, 0));
             return Section(Lang.T("Horario de trabajo", "Work hours"), U.Chips(ds, i => D.WorkDays.Contains(WeekOrder[i]), i => { if (!D.WorkDays.Remove(WeekOrder[i])) D.WorkDays.Add(WeekOrder[i]); save(); }),
                 U.Stepper(Lang.T("Desde", "From"), ":00", () => D.WorkFrom, v => { D.WorkFrom = Math.Min(v, D.WorkTo - 1); save(); }, 1, 0, 23), U.Stepper(Lang.T("Hasta", "To"), ":00", () => D.WorkTo, v => { D.WorkTo = Math.Max(v, D.WorkFrom + 1); save(); }, 1, 1, 24));
         }
+        static string FirmSays { get { return Lang.T("No se puede cambiar mientras un límite firme está bloqueando. Abre ese límite para pasarlo a Pausa desde mañana.", "It can't be changed while a strict limit is blocking. Open that limit to switch it to Pause starting tomorrow."); } }
         FrameworkElement KeepCard()
         {
-            var c = U.Col(U.Toggle(Lang.T("Registrar actividad", "Track activity"), Lang.T("Sin registro, los límites no se aplican", "Limits don't apply while this is off"), D.Track, v => { if (v) TrackOn(); else { D.Track = false; Act.Now = null; Act.Save(); brain.Save(); } }), U.Wrap(Lang.T("Guarda los últimos 90 días, solo en esta PC. Reconoce páginas en Chrome, Edge, Firefox, Brave y Opera.", "Keeps the last 90 days, only on this PC. Recognizes websites in Chrome, Edge, Firefox, Brave and Opera."), 12.5).M(0, 5, 0, 7));
+            if (Act.Firm) return Section(Lang.T("Registro", "Tracking"), U.Text(Lang.T("Activado", "On"), 14), U.Wrap(FirmSays, 12.5).M(0, 3, 0, 0));
+            var c = U.Col(U.Toggle(Lang.T("Registrar actividad", "Track activity"), Lang.T("Sin registro, los límites no se aplican", "Limits don't apply while this is off"), D.Track, v => { if (v) TrackOn(); else if (Act.Firm) FillActivity(); else { D.Track = false; Act.Now = null; Act.Save(); brain.Save(); } }), U.Wrap(Lang.T("Guarda los últimos 90 días, solo en esta PC. Reconoce páginas en Chrome, Edge, Firefox, Brave y Opera.", "Keeps the last 90 days, only on this PC. Recognizes websites in Chrome, Edge, Firefox, Brave and Opera."), 12.5).M(0, 5, 0, 7));
             if (Act.Log.Days.Count > 0) c.Children.Add(Left_(Plain(eraseAsk ? Lang.T("Sí, borrar todo", "Yes, delete everything") : Lang.T("Borrar registro", "Delete log"), () => { if (!eraseAsk) { eraseAsk = true; FillActivity(); After(6000, () => { if (!eraseAsk) return; eraseAsk = false; if (page == activity) FillActivity(); }); return; } eraseAsk = false; Act.Erase(); }, eraseAsk ? "Act" : "Card", eraseAsk ? "OnAct" : "Ink", 32)));
             return Section(Lang.T("Registro", "Tracking"), c);
         }
