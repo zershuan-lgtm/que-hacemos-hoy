@@ -40,15 +40,15 @@ namespace QueHacemosHoy
         bool closing;
         public QuickWindow(Brain brain)
         {
-            Title = "Anotar"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; FontFamily = U.Body; Topmost = true; ShowInTaskbar = false; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight;
-            var help = U.Text("Enter guarda, Esc cierra. Si pones una hora (18:30), te aviso.", 12, "Soft");
-            Root = new Grid { Width = 460, Margin = new Thickness(10) }.With(U.Block(U.Col(U.Text("¿Qué te acordaste?", 18, "Ink", true).M(2, 0, 0, 7), U.Input(Entry, "Anótalo y sigue con lo tuyo", 46), help.M(3, 7, 0, 0)), "Water", "WaterEdge", 22, new Thickness(16, 12, 16, 13), 6));
+            Title = Lang.T("Agregar tarea", "Add task"); WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; FontFamily = U.Body; Topmost = true; ShowInTaskbar = false; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight;
+            var help = U.Text(Lang.T("Enter guarda, Esc cierra. Con una hora (18:30) recibes un aviso.", "Enter saves, Esc closes. Include a time (18:30) to get an alert."), 12, "Soft");
+            Root = new Grid { Width = 460, Margin = new Thickness(10) }.With(U.Block(U.Col(U.Text(Lang.T("Agregar tarea", "Add task"), 18, "Ink", true).M(2, 0, 0, 7), U.Input(Entry, Lang.T("Ej: llamar a Ana 18:30", "E.g. call Ana 18:30"), 46), help.M(3, 7, 0, 0)), "Water", "WaterEdge", 22, new Thickness(16, 12, 16, 13), 6));
             Content = Root;
             Entry.KeyDown += (s, e) =>
             {
                 if (e.Key != Key.Enter || closing) return;
                 var t = brain.AddTask(Entry.Text); if (t == null) { Leave(); return; }
-                closing = true; Entry.IsEnabled = false; help.Text = t.At == "" ? "¡Anotado!" : "¡Anotado! Te aviso a las " + t.At + "."; help.Res(TextBlock.ForegroundProperty, "Ink");
+                closing = true; Entry.IsEnabled = false; help.Text = t.At == "" ? Lang.T("Guardada.", "Saved.") : Lang.T("Guardada. Aviso a las ", "Saved. Alert at ") + t.At + "."; help.Res(TextBlock.ForegroundProperty, "Ink");
                 var w = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) }; w.Tick += (a, b) => { w.Stop(); closing = false; Leave(); }; w.Start();
             };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; closing = false; Leave(); } };

@@ -17,7 +17,7 @@ namespace QueHacemosHoy
 
         public CoverWindow(Brain b)
         {
-            brain = b; Title = "Pausa"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Left = Top = -4000; Width = Height = 200;
+            brain = b; Title = Lang.T("Pausa", "Pause"); WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Left = Top = -4000; Width = Height = 200;
             FontFamily = U.Body; UseLayoutRounding = true; Content = host; host.Res(Panel.BackgroundProperty, "Water"); this.Res(BackgroundProperty, "Water");
             SourceInitialized += (s, e) => Native.ToolWindow(this, false); follow.Tick += (s, e) => Sync(); Closed += (s, e) => follow.Stop();
         }
@@ -48,19 +48,19 @@ namespace QueHacemosHoy
         void Count()
         {
             if (more == null) return; int left = brain.Act.WaitSecs(limit) - (int)(Clock.Now - since).TotalSeconds; bool ok = left <= 0; if (more.IsEnabled != ok) more.IsEnabled = ok;
-            var t = ok ? "5 min más" : "5 min más, en " + left + " s"; var x = (TextBlock)more.Content; if (x.Text != t) { x.Text = t; more.Named(t); }
+            var t = ok ? Lang.T("5 min más", "5 more min") : Lang.T("5 min más, en ", "5 more min, in ") + left + " s"; var x = (TextBlock)more.Content; if (x.Text != t) { x.Text = t; more.Named(t); }
         }
         void Fill(string why)
         {
             host.Children.Clear(); more = null; bool web = target.Host != ""; next = brain.TopTask; var h = target.H; var t = next; var l = limit;
-            var head = U.Wrap(l.Name + " puede esperar", 28, "Ink"); head.FontFamily = U.Fat; head.FontWeight = U.FatW;
+            var head = U.Wrap(l.Name + Lang.T(" está en pausa", " is paused"), 28, "Ink"); head.FontFamily = U.Fat; head.FontWeight = U.FatW;
             var c = U.Col(head, U.Wrap(why, 15, "Ink").M(0, 8, 0, 0)); c.MaxWidth = 430; c.Margin = new Thickness(24); c.VerticalAlignment = VerticalAlignment.Center;
-            if (t != null && !brain.Focusing) c.Children.Add(U.Wrap("Lo próximo de hoy: " + (t.Next == null ? t.Title : t.Next.Title), 15, "Soft").M(0, 4, 0, 0));
+            if (t != null && !brain.Focusing) c.Children.Add(U.Wrap(Lang.T("Siguiente tarea: ", "Next task: ") + (t.Next == null ? t.Title : t.Next.Title), 15, "Soft").M(0, 4, 0, 0));
             var row = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) }; Action<Button> add = b => row.Children.Add(b.M(0, 0, 8, 8)); Action away = () => { Leave(h); brain.Act.Now = null; brain.Touch(); };
-            if (t != null && !brain.Focusing) { add(U.TextBtn("Hacerlo 5 min", "Yellow", "YellowEdge", "OnYellow", () => { away(); brain.FocusOn(t, 5); }, 42)); add(U.TextBtn("Salir de aquí", "Card", "CardEdge", "Ink", away, 42)); }
-            else add(U.TextBtn(brain.Focusing ? "Volver a lo mío" : "Salir de aquí", "Yellow", "YellowEdge", "OnYellow", away, 42));
-            if (l.Mode != "firme") { more = U.TextBtn("5 min más", "Card", "CardEdge", "Ink", () => brain.Act.Pass(l), 42); more.MinWidth = 160; more.IsEnabled = false; add(more); }
-            c.Children.Add(row); c.Children.Add(U.Wrap(web ? "Salir minimiza el navegador. También puedes cambiar de pestaña." : "Salir minimiza la ventana. No se cierra ni se pierde nada.", 13).M(0, 4, 0, 0));
+            if (t != null && !brain.Focusing) { add(U.TextBtn(Lang.T("Empezar 5 min", "Start 5 min"), "Yellow", "YellowEdge", "OnYellow", () => { away(); brain.FocusOn(t, 5); }, 42)); add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Card", "CardEdge", "Ink", away, 42)); }
+            else add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Yellow", "YellowEdge", "OnYellow", away, 42));
+            if (l.Mode != "firme") { more = U.TextBtn(Lang.T("5 min más", "5 more min"), "Card", "CardEdge", "Ink", () => brain.Act.Pass(l), 42); more.MinWidth = 160; more.IsEnabled = false; add(more); }
+            c.Children.Add(row); c.Children.Add(U.Wrap(web ? Lang.T("Minimiza todo el navegador. También puedes cambiar de pestaña.", "This minimizes the whole browser. You can also switch tabs.") : Lang.T("Minimizar no cierra el programa.", "Minimizing doesn't close the app."), 13).M(0, 4, 0, 0));
             var sc = U.Scroll(c); sc.VerticalAlignment = VerticalAlignment.Center; sc.HorizontalAlignment = HorizontalAlignment.Center; host.Children.Add(sc); Count(); if (IsVisible) U.PopIn(c, 0, .95);
         }
     }

@@ -104,7 +104,7 @@ namespace QueHacemosHoy
                 if (!isOverride && (ex.Contains(s.Ticks) || overridden.Contains(uid + "|" + s.Ticks))) continue;
                 var f = s + len;
                 if (s >= to || (f <= from && !(len == TimeSpan.Zero && s >= from))) continue;
-                result.Add(new Ev { Uid = uid, Title = Or(Text(e.Val("SUMMARY")), "(Sin título)"), Place = Text(e.Val("LOCATION")),
+                result.Add(new Ev { Uid = uid, Title = Or(Text(e.Val("SUMMARY")), Lang.T("(Sin título)", "(No title)")), Place = Text(e.Val("LOCATION")),
                     Link = FindLink(e), Start = s, End = f, AllDay = start.Date, Cal = cal });
             }
         }

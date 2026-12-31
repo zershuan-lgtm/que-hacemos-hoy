@@ -163,8 +163,8 @@ namespace QueHacemosHoy
             foreach (var b in TabBtns) ((TextBlock)b.Content).FontSize = w < 290 ? 10 : w < 380 ? 12 : 13; PaintDate();
         }
         IEnumerable<Button> TabBtns { get { return new[] { tabToday, tabWeek, tabStreaks, tabProjects, tabActivity }; } }
-        void PaintDate() { double w = root.ActualWidth; var t = w < 350 || w >= WideAt + 90 && w < 860 ? Short(Clock.Now) : Cap(Clock.Now.ToString("dddd d 'de' MMMM", Es)); date.Text = t; }
-        static string Short(DateTime d) { return Cap(d.ToString("dddd", Es).Substring(0, 3)) + " " + d.ToString("d MMM", Es).Replace(".", ""); }
+        void PaintDate() { double w = root.ActualWidth; var t = w < 350 || w >= WideAt + 90 && w < 860 ? Short(Clock.Now) : Cap(Lang.LongDay(Clock.Now)); date.Text = t; }
+        static string Short(DateTime d) { return Cap(d.ToString("dddd", Es).Substring(0, 3)) + " " + Lang.Short(d); }
         void MoveBlob(bool anim)
         {
             int i = Index(page); if (i < 0) return; var cols = tabGrid.ColumnDefinitions; double to = cols.Take(i).Sum(c => c.ActualWidth); var t = (TranslateTransform)tabBlob.RenderTransform; tabBlob.Width = cols[i].ActualWidth;
@@ -206,7 +206,7 @@ namespace QueHacemosHoy
                 else add(col, parts[r[0]].At(0).M(0, gap, 0, 0), false);
                 first = false;
             }
-            if (on.Count == 0) add(col, U.Wrap("Apagaste todas las partes. Puedes prenderlas desde Ajustes.", 14, "Ink").M(4, 8, 4, 0), false);
+            if (on.Count == 0) add(col, U.Wrap(Lang.T("No hay secciones activas. Actívalas en Ajustes.", "No sections are on. Turn them on in Settings."), 14, "Ink").M(4, 8, 4, 0), false);
             if (!todo || wide) add(col, new Border(), true);
             UIElement main = flow ? (UIElement)U.Scroll(col) : col;
             if (!wide) { today.Children.Add(main); TickClock(Clock.Now); TickSky(); return; }
@@ -239,9 +239,9 @@ namespace QueHacemosHoy
                 else { mTasks = new ContentControl { Focusable = false }; c = mTasks; c.MinWidth = 200; }
                 c.VerticalAlignment = VerticalAlignment.Center; miniRow.Children.Add(c);
             }
-            if (on.Count == 0) miniRow.Children.Add(U.Wrap("Elige qué mostrar en Ajustes.", 13, "Ink"));
+            if (on.Count == 0) miniRow.Children.Add(U.Wrap(Lang.T("Elige qué mostrar en Ajustes.", "Choose what to show in Settings."), 13, "Ink"));
             Func<string, string, Action, Button> tool = (ic, n, a) => U.Bare(U.Icon(ic, 16, "Ink", 2.6), n, a, 26);
-            var t = U.Row(tool("plus", "Anotar algo", () => { if (QuickAdd != null) QuickAdd(); else SetCompact(false); }), tool("tune", "Elegir qué se ve", () => { Go(settings); ShowMiniSection(); }), tool("grow", "Agrandar el panel", () => SetCompact(false)));
+            var t = U.Row(tool("plus", Lang.T("Agregar tarea", "Add task"), () => { if (QuickAdd != null) QuickAdd(); else SetCompact(false); }), tool("tune", Lang.T("Elegir qué mostrar", "Choose what to show"), () => { Go(settings); ShowMiniSection(); }), tool("grow", Lang.T("Panel completo", "Full panel"), () => SetCompact(false)));
             miniTools = new Border { Child = t, CornerRadius = new CornerRadius(10 * Theme.Round), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -8, 0), Opacity = 0 }.Res(Border.BackgroundProperty, "Card");
             miniTools.GotKeyboardFocus += (s, e) => ShowTools(true); miniTools.LostKeyboardFocus += (s, e) => ShowTools(IsMouseOver);
             mini.Children.Add(miniRow); mini.Children.Add(miniTools); FillMiniTasks(); TickMini(Clock.Now); ShowTools(IsMouseOver);
@@ -254,7 +254,7 @@ namespace QueHacemosHoy
             // La que esta en foco va primero; despues tareas y rutinas.
             foreach (var t in tasks) { if (n == max) break; n++; bool f = t.Id == D.FocusTask; var x = U.Text(t.Next != null ? t.Next.Title : t.Title, 14, "Ink", f); x.ToolTip = t.Title; c.Children.Add(U.Cols("auto * auto").With(TaskCheck(t, x, false), x.At(1).M(4, 0, 4, 0), U.Text(t.At, 12, "Soft").At(2))); }
             foreach (var h in habits) { if (n == max) break; n++; var x = U.Text(h.Title, 14, "Ink"); x.ToolTip = h.Title; c.Children.Add(U.Cols("auto * auto").With(HabitCheck(h), x.At(1).M(4, 0, 4, 0), U.Text(Goal(h), 12, "Soft").At(2))); }
-            int left = tasks.Count + habits.Count - n; if (n == 0) c.Children.Add(U.Text(D.Tasks.Count == 0 && D.Habits.Count == 0 ? "Nada anotado para hoy" : "¡Todo listo por hoy!", 14, "Ink")); if (left > 0) c.Children.Add(U.Text("y " + left + " más", 12, "Soft").M(38, 1, 0, 0));
+            int left = tasks.Count + habits.Count - n; if (n == 0) c.Children.Add(U.Text(D.Tasks.Count == 0 && D.Habits.Count == 0 ? Lang.T("Sin tareas para hoy", "No tasks for today") : Lang.T("Todo hecho", "All done"), 14, "Ink")); if (left > 0) c.Children.Add(U.Text((Lang.En ? left + " more" : "y " + left + " más"), 12, "Soft").M(38, 1, 0, 0));
             mTasks.Content = c;
         }
 
@@ -262,7 +262,7 @@ namespace QueHacemosHoy
         {
             if (page != mini || miniRow == null) return;
             var k = now.ToString("dHHmm"); if (mTime != null && k != miniKey) { miniKey = k; mTime.Set(now.ToString("HH:mm")); mDay.Text = Short(now); string p, a; double d; mDay.ToolTip = DayContext(now, D.S.DayFrom, D.S.DayTo, out p, out a, out d); }
-            if (mUse != null) { var ut = D.Track ? Total(Act.Day(now).Total) : "Apagado"; if (ut != mUse.Text || mUseSay.Text == "") { mUse.Set(ut, false); mUseSay.Text = UseSays(now); mUseSay.ToolTip = mUseSay.Text; } }
+            if (mUse != null) { var ut = D.Track ? Total(Act.Day(now).Total) : Lang.T("Apagado", "Off"); if (ut != mUse.Text || mUseSay.Text == "") { mUse.Set(ut, false); mUseSay.Text = UseSays(now); mUseSay.ToolTip = mUseSay.Text; } }
             if (mSky != null)
             {
                 var s = Sky; var sk = D.S.City + s.Error + (s.Ready ? s.LastSync.Value.Ticks : 0);
@@ -270,15 +270,15 @@ namespace QueHacemosHoy
                 {
                     miniSkyKey = sk; UIElement c; string tip = null;
                     if (s.Ready) { var ad = s.Advice(); var r = U.Row(Art.Draw(Weather.Icon(s.Now.Code, s.Now.Sun), 36), new BubbleText(Weather.Deg(s.Now.Temp), 26, "Ink").M(4, 4, 0, 0)); foreach (var i in ad.Items.Take(1)) r.Children.Add(Art.Draw(i, 25).M(3, 6, 0, 0)); c = U.Col(r, U.Text(ad.Title, 12.5, "Soft").M(1, 3, 0, 0)); tip = D.S.City + ". " + Weather.Say(s.Now.Code) + "."; }
-                    else c = U.Cols("auto *").With(Art.Draw("parcial", 36), U.Wrap(D.S.City == "" ? "Elige tu ciudad" : s.Error != "" ? "Sin datos por ahora" : "Leyendo el clima...", 12.5).At(1).M(7, 0, 0, 0));
-                    var b = new Button { Content = c, Template = U.PlainT, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = tip }.Named(D.S.City == "" ? "Elegir ciudad" : "Ver el clima"); b.Click += (o, e) => Go(forecast); mSky.Content = b;
+                    else c = U.Cols("auto *").With(Art.Draw("parcial", 36), U.Wrap(D.S.City == "" ? Lang.T("Elige tu ciudad", "Choose your city") : s.Error != "" ? Lang.T("Sin datos", "No data") : Lang.T("Cargando...", "Loading..."), 12.5).At(1).M(7, 0, 0, 0));
+                    var b = new Button { Content = c, Template = U.PlainT, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = tip }.Named(D.S.City == "" ? Lang.T("Elegir ciudad", "Choose city") : Lang.T("Ver clima", "View weather")); b.Click += (o, e) => Go(forecast); mSky.Content = b;
                 }
             }
             if (mEv != null)
             {
                 var ag = brain.Agenda; var cur = ag.Current(now); var nx = ag.Next(now); var ev = nx != null && (cur == null || (nx.Start - now).TotalMinutes <= 15) ? nx : cur ?? nx; mShown = ev;
                 var ek = (ev == null ? "-" + ag.Connected : ev.Key) + now.ToString("dHHmm");
-                if (ek != miniEvKey) { miniEvKey = ek; mEv.Text = ev == null ? ag.Connected || ag.Events.Count > 0 ? "Día libre" : "Sin calendario" : ev.Start <= now ? "Ahora" : When(ev, now); mEvWhat.Text = ev == null ? ag.Connected ? "Nada con hora por delante" : "Conéctalo en Ajustes" : ev.Start.ToString("HH:mm") + "  " + ev.Title; mEvWhat.ToolTip = ev == null ? null : ev.Title; }
+                if (ek != miniEvKey) { miniEvKey = ek; mEv.Text = ev == null ? ag.Connected || ag.Events.Count > 0 ? Lang.T("Sin eventos", "No events") : Lang.T("Sin calendario", "No calendar") : ev.Start <= now ? Lang.T("Ahora", "Now") : When(ev, now); mEvWhat.Text = ev == null ? ag.Connected ? Lang.T("No hay próximos eventos con hora", "No upcoming timed events") : Lang.T("Conéctalo en Ajustes", "Connect it in Settings") : ev.Start.ToString("HH:mm") + "  " + ev.Title; mEvWhat.ToolTip = ev == null ? null : ev.Title; }
             }
             if (mDigits != null)
             {
@@ -286,15 +286,15 @@ namespace QueHacemosHoy
                 var tk = D.Phase + "" + D.Running + D.FocusTask + D.FocusHabit + D.FocusPart + (idle ? 0 : s / 15);
                 if (tk != miniTimeKey)
                 {
-                    miniTimeKey = tk; mPlay.Content = U.Icon(D.Running ? "pause" : "play", 17, "OnYellow", 4); mPlay.Named(D.Running ? "Pausar" : "Empezar"); mPlay.ToolTip = D.Running ? "Pausar" : "Empezar pomodoro";
-                    mOn.Text = idle ? "" : D.Phase != Phase.Focus ? "Descanso" : brain.FocusPart != null ? brain.FocusPart.Title : brain.FocusHabit != null ? brain.FocusHabit.Title : brain.FocusTask != null ? brain.FocusTask.Title : D.Running ? "A foco" : "En pausa"; mOn.ToolTip = mOn.Text == "" ? null : mOn.Text;
+                    miniTimeKey = tk; mPlay.Content = U.Icon(D.Running ? "pause" : "play", 17, "OnYellow", 4); mPlay.Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")); mPlay.ToolTip = D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar foco", "Start focus");
+                    mOn.Text = idle ? "" : D.Phase != Phase.Focus ? Lang.T("Descanso", "Break") : brain.FocusPart != null ? brain.FocusPart.Title : brain.FocusHabit != null ? brain.FocusHabit.Title : brain.FocusTask != null ? brain.FocusTask.Title : D.Running ? Lang.T("Foco", "Focus") : Lang.T("En pausa", "Paused"); mOn.ToolTip = mOn.Text == "" ? null : mOn.Text;
                     mBar.Content = idle || D.TotalSec <= 0 ? null : Meter(1 - s / D.TotalSec, "Well", "Yellow", 4).M(1, 3, 0, 0);
                 }
             }
         }
         static string When(Ev ev, DateTime now)
         {
-            var mins = (ev.Start - now).TotalMinutes; var d = (ev.Start.Date - now.Date).Days; return d == 0 || mins < 180 ? "En " + Brain.Ago(mins) : d == 1 ? "Mañana" : Cap(ev.Start.ToString("dddd", Es));
+            var mins = (ev.Start - now).TotalMinutes; var d = (ev.Start.Date - now.Date).Days; return d == 0 || mins < 180 ? Lang.T("En ", "In ") + Brain.Ago(mins) : d == 1 ? Lang.T("Mañana", "Tomorrow") : Cap(ev.Start.ToString("dddd", Es));
         }
 
         // ---------- Ajustes de tamano y de modo compacto ----------
@@ -303,24 +303,24 @@ namespace QueHacemosHoy
         FrameworkElement MiniSection()
         {
             var host = new ContentControl { Focusable = false }; FillPick(host, true);
-            return miniSection = Section("Modo compacto", U.Wrap("Un panel chico solo con lo que elijas. Ensánchalo y queda en una fila; angóstalo y se apila.", 13).M(0, 0, 0, 4), host,
-                U.Stepper("Tareas a la vista", "", () => D.S.MiniTasks, v => { D.S.MiniTasks = v; Store.Save(D); }, 1, 1, 10),
-                Left_(U.TextBtn("Usar modo compacto", "Yellow", "YellowEdge", "OnYellow", () => SetCompact(true), 36, 13).M(0, 7, 0, 0)));
+            return miniSection = Section(Lang.T("Modo compacto", "Compact mode"), U.Wrap(Lang.T("Muestra solo lo que elijas: en una fila si el panel es ancho, en una columna si es angosto.", "Shows only what you choose: in a row when the panel is wide, in a column when it's narrow."), 13).M(0, 0, 0, 4), host,
+                U.Stepper(Lang.T("Tareas visibles", "Visible tasks"), "", () => D.S.MiniTasks, v => { D.S.MiniTasks = v; Store.Save(D); }, 1, 1, 10),
+                Left_(U.TextBtn(Lang.T("Usar modo compacto", "Use compact mode"), "Yellow", "YellowEdge", "OnYellow", () => SetCompact(true), 36, 13).M(0, 7, 0, 0)));
         }
         FrameworkElement SizeSection()
         {
-            return Section("Tamaño", U.Wrap("Arrastra cualquier borde para cambiar el ancho o el alto. Ctrl y la rueda del ratón agrandan todo.", 13).M(0, 0, 0, 4),
-                U.Stepper("Escala", " %", () => D.S.Scale, v => { if (page == settings) SetScale(v); }, 10, 60, 180),
-                Left_(U.TextBtn("Volver al tamaño original", "Well", "CardEdge", "Ink", () => { ResetSize(); FillSettings(); }, 34, 13).M(0, 6, 0, 0)));
+            return Section(Lang.T("Tamaño", "Size"), U.Wrap(Lang.T("Arrastra un borde para cambiar el ancho o el alto. Ctrl + rueda del ratón cambia la escala.", "Drag an edge to change the width or height. Ctrl + mouse wheel changes the scale."), 13).M(0, 0, 0, 4),
+                U.Stepper(Lang.T("Escala", "Scale"), Lang.Pct(0).Substring(1), () => D.S.Scale, v => { if (page == settings) SetScale(v); }, 10, 60, 180),
+                Left_(U.TextBtn(Lang.T("Volver al tamaño original", "Reset size"), "Well", "CardEdge", "Ink", () => { ResetSize(); FillSettings(); }, 34, 13).M(0, 6, 0, 0)));
         }
         /// Lista de partes con flechas e interruptor: sirve para Hoy y para el modo compacto.
         void FillPick(ContentControl host, bool small, string moved = null)
         {
-            var c = new StackPanel(); var o = small ? Mods.MiniOrder(D.S) : Mods.Order(D.S); var on = small ? D.S.MiniMods : D.S.Modules; var tail = small ? " en compacto" : "";
+            var c = new StackPanel(); var o = small ? Mods.MiniOrder(D.S) : Mods.Order(D.S); var on = small ? D.S.MiniMods : D.S.Modules; var tail = small ? Lang.T(" en compacto", " in compact mode") : "";
             foreach (var x in o)
             {
                 var id = x; int i = o.IndexOf(id); Action<int> go = by => { Mods.Move(D.S, id, by, small); brain.Save(); FillPick(host, small, id); };
-                var up = U.Bare(U.Icon("up", 14, "Ink", 3), "Subir " + Mods.Name(id) + tail, () => go(-1), 28); var dn = U.Bare(U.Icon("down", 14, "Ink", 3), "Bajar " + Mods.Name(id) + tail, () => go(1), 28); up.IsEnabled = i > 0; dn.IsEnabled = i < o.Count - 1; up.Opacity = i > 0 ? 1 : .3; dn.Opacity = i < o.Count - 1 ? 1 : .3;
+                var up = U.Bare(U.Icon("up", 14, "Ink", 3), Lang.T("Subir ", "Move up: ") + Mods.Name(id) + tail, () => go(-1), 28); var dn = U.Bare(U.Icon("down", 14, "Ink", 3), Lang.T("Bajar ", "Move down: ") + Mods.Name(id) + tail, () => go(1), 28); up.IsEnabled = i > 0; dn.IsEnabled = i < o.Count - 1; up.Opacity = i > 0 ? 1 : .3; dn.Opacity = i < o.Count - 1 ? 1 : .3;
                 var tg = (Grid)U.Toggle(Mods.Name(id), "", on.Contains(id), v => { on.Remove(id); if (v) on.Add(id); brain.Save(); }); tg.Children[1].Named_(Mods.Name(id) + tail);
                 var r = U.Cols("auto auto *").With(up, dn.At(1).M(0, 0, 8, 0), tg.At(2)); c.Children.Add(r); if (id == moved) U.PopIn(r, 0, .95);
             }

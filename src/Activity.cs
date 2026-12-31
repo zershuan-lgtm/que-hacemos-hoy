@@ -93,7 +93,7 @@ namespace QueHacemosHoy
         }
         /// Promedio de los dias con registro, sin contar el que se mira. 0 si todavia no hay con que comparar.
         public int Average(DateTime day) { var l = Enumerable.Range(1, 14).Select(i => Day(day.AddDays(-i)).Total).Where(t => t >= 600).ToList(); return l.Count < 3 ? 0 : (int)l.Average(); }
-        public static string Dur(double secs) { int m = (int)(secs / 60); return m < 1 ? "menos de 1 min" : m < 60 ? m + " min" : m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min"); }
+        public static string Dur(double secs) { int m = (int)(secs / 60); return m < 1 ? Lang.T("menos de 1 min", "under 1 min") : m < 60 ? m + " min" : m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min"); }
 
         // ---------- Limites ----------
         public int Used(Limit l)
@@ -110,10 +110,10 @@ namespace QueHacemosHoy
         public string Closed(Limit l)
         {
             if (l.Mode == "aviso" || l.PassUntil > Clock.Now.Ticks) return "";
-            if (l.InFocus && brain.Focusing) return "Estás en foco hasta las " + new DateTime(D.EndTicks).ToString("HH:mm") + ".";
-            if (l.InWork && AtWork) return "Es tu horario de trabajo, hasta las " + D.WorkTo % 24 + " h.";
-            if (l.Min == 0) return "Lo dejaste cerrado.";
-            return l.Min > 0 && Used(l) >= l.Min * 60 ? "Ya usaste tus " + Dur(l.Min * 60) + " de hoy." : "";
+            if (l.InFocus && brain.Focusing) return Lang.T("En foco hasta las ", "In focus until ") + new DateTime(D.EndTicks).ToString("HH:mm") + ".";
+            if (l.InWork && AtWork) return Lang.T("Horario de trabajo hasta las ", "Work hours until ") + D.WorkTo % 24 + ":00.";
+            if (l.Min == 0) return Lang.T("Bloqueado todo el día.", "Blocked all day.");
+            return l.Min > 0 && Used(l) >= l.Min * 60 ? Lang.T("Llegaste al límite de hoy: ", "You reached today's limit: ") + Dur(l.Min * 60) + "." : "";
         }
         public Limit Find(Seen s, out string why)
         {
@@ -162,25 +162,25 @@ namespace QueHacemosHoy
             {
                 int left = l.Min * 60 - Used(l); string step = left <= 0 ? l.Mode == "aviso" ? "0-" + -left / 600 : "" : left <= 60 ? "1" : left <= 300 && l.Min >= 15 ? "5" : ""; var mark = Clock.Today + "|" + step; if (step == "" || l.Warned == mark) continue;
                 l.Warned = mark; Store.Save(D); var n = new Notice { Key = "limite", Kind = Kind.Timer, MaxLevel = 0, AutoCloseSec = left <= 0 ? 60 : 20 };
-                n.Title = left <= 0 ? "Se cumplió tu tiempo" : step == "1" ? "Queda 1 minuto" : "Quedan 5 minutos"; n.Body = left <= 0 ? l.Name + ": llevas " + Dur(Used(l)) + ", y querías " + Dur(l.Min * 60) + "." : "De " + l.Name + ". Buen momento para ir cerrando."; brain.Show(n.Add("Entendido", () => { }));
+                n.Title = left <= 0 ? Lang.T("Límite alcanzado", "Limit reached") : step == "1" ? Lang.T("Queda 1 minuto", "1 minute left") : Lang.T("Quedan 5 minutos", "5 minutes left"); n.Body = left <= 0 || l.Mode == "aviso" ? l.Name + ": " + Dur(Used(l)) + Lang.T(" de ", " of ") + Dur(l.Min * 60) + "." : l.Name + Lang.T(". Al llegar al límite se tapa la ventana.", ". The window is covered when the limit is reached."); brain.Show(n.Add(Lang.T("Entendido", "OK"), () => { }));
             }
         }
 
         // ---------- Resumen del dia y de la semana ----------
-        string Tops(List<KeyValuePair<string, int>> l) { var t = l.Take(2).Where(x => x.Value >= 60).Select(x => NameOf(x.Key) + " (" + Dur(x.Value) + ")").ToList(); return t.Count == 0 ? "" : " Lo que más: " + string.Join(" y ", t) + "."; }
-        public string DaySays(DateTime d) { return Dur(Day(d).Total) + " en pantalla." + Tops(Sum(d, 1)); }
-        public string WeekSays(DateTime monday) { var l = Sum(monday, 7); int days = Enumerable.Range(0, 7).Count(i => Day(monday.AddDays(i)).Total >= 60); return Dur(l.Sum(x => x.Value)) + " en " + days + (days == 1 ? " día." : " días.") + Tops(l); }
+        string Tops(List<KeyValuePair<string, int>> l) { var t = l.Take(2).Where(x => x.Value >= 60).Select(x => NameOf(x.Key) + " (" + Dur(x.Value) + ")").ToList(); return t.Count == 0 ? "" : Lang.T(" Más usado: ", " Most used: ") + string.Join(Lang.T(" y ", " and "), t) + "."; }
+        public string DaySays(DateTime d) { return Dur(Day(d).Total) + "." + Tops(Sum(d, 1)); }
+        public string WeekSays(DateTime monday) { var l = Sum(monday, 7); int days = Enumerable.Range(0, 7).Count(i => Day(monday.AddDays(i)).Total >= 60); return Dur(l.Sum(x => x.Value)) + Lang.T(" en ", " in ") + Lang.N(days, "día", "días", "day", "days") + "." + Tops(l); }
         public void Summaries()
         {
             if (!D.Track || brain.UserAway || brain.Current != null || brain.Calm || D.Running) return; var now = Clock.Now; var mon = Monday(now);
             if (D.WeekSaid != Clock.DayKey(mon) && now.Hour >= 8)
             {
                 D.WeekSaid = Clock.DayKey(mon); Store.Save(D); var was = mon.AddDays(-7);
-                if (Sum(was, 7).Sum(x => x.Value) >= 3600) { brain.Show(new Notice { Key = "resumen", Title = "Tu semana pasada", Body = WeekSays(was), MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver la semana", () => brain.OpenActivity("semana", was)).Add("Después", () => { })); return; }
+                if (Sum(was, 7).Sum(x => x.Value) >= 3600) { brain.Show(new Notice { Key = "resumen", Title = Lang.T("Semana pasada en pantalla", "Last week on screen"), Body = WeekSays(was), MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Ver semana", "View week"), () => brain.OpenActivity("semana", was)).Add(Lang.T("Cerrar", "Close"), () => { })); return; }
             }
             if (D.DaySaid != Clock.Today && now.Hour >= D.S.DayTo - 2 && now.Hour < D.S.DayTo && Day(now).Total >= 1200)
             {
-                D.DaySaid = Clock.Today; Store.Save(D); brain.Show(new Notice { Key = "resumen", Title = "Tu día en pantalla", Body = DaySays(now), MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver el día", () => brain.OpenActivity("dia", now.Date)).Add("Después", () => { }));
+                D.DaySaid = Clock.Today; Store.Save(D); brain.Show(new Notice { Key = "resumen", Title = Lang.T("Hoy en pantalla", "Today on screen"), Body = DaySays(now), MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Ver día", "View day"), () => brain.OpenActivity("dia", now.Date)).Add(Lang.T("Cerrar", "Close"), () => { }));
             }
         }
 

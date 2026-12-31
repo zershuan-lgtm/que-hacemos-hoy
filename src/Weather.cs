@@ -64,7 +64,7 @@ namespace QueHacemosHoy
                 if (mine != turn) return;            // cambiaron de ciudad mientras bajaba
                 Read(js); Error = "";
             }
-            catch (Exception) { if (mine == turn) { Error = "No pude leer el clima. Pruebo de nuevo en unos minutos."; nextTry = Clock.Now.AddMinutes(5); } }
+            catch (Exception) { if (mine == turn) { Error = Lang.T("Clima no disponible. Se reintenta en unos minutos.", "Weather unavailable. Retrying in a few minutes."); nextTry = Clock.Now.AddMinutes(5); } }
             finally { busy = false; }
             Fire();
         }
@@ -84,7 +84,7 @@ namespace QueHacemosHoy
 
         public static async Task<List<Place>> Find(string q)
         {
-            var o = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(await Net.Text("https://geocoding-api.open-meteo.com/v1/search?count=5&language=es&name=" + Uri.EscapeDataString(q.Trim())));
+            var o = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(await Net.Text("https://geocoding-api.open-meteo.com/v1/search?count=5&language=" + Lang.Now + "&name=" + Uri.EscapeDataString(q.Trim())));
             var l = new List<Place>(); object r; if (!o.TryGetValue("results", out r)) return l;
             foreach (Dictionary<string, object> x in (object[])r)
             {
@@ -103,12 +103,12 @@ namespace QueHacemosHoy
         }
         public static string Say(int code)
         {
-            switch (Icon(code, true)) { case "sol": return "Despejado"; case "parcial": return "Algo nublado"; case "nube": return "Nublado"; case "niebla": return "Niebla"; case "tormenta": return "Tormenta"; case "nieve": return "Nieve"; default: return code < 60 ? "Llovizna" : "Lluvia"; }
+            switch (Icon(code, true)) { case "sol": return Lang.T("Despejado", "Clear"); case "parcial": return Lang.T("Algo nublado", "Partly cloudy"); case "nube": return Lang.T("Nublado", "Cloudy"); case "niebla": return Lang.T("Niebla", "Fog"); case "tormenta": return Lang.T("Tormenta", "Storm"); case "nieve": return Lang.T("Nieve", "Snow"); default: return code < 60 ? Lang.T("Llovizna", "Drizzle") : Lang.T("Lluvia", "Rain"); }
         }
         public static int Level(double feels) { return feels >= 26 ? 0 : feels >= 20 ? 1 : feels >= 15 ? 2 : feels >= 9 ? 3 : feels >= 3 ? 4 : 5; }
-        static readonly string[] Titles = { "Ropa fresca", "Con camiseta alcanza", "Un suéter liviano", "Chaqueta", "Abrigo y bufanda", "Todo el abrigo" };
+        static string[] Titles { get { return new[] { Lang.T("Ropa fresca", "Light clothes"), Lang.T("Camiseta", "T-shirt"), Lang.T("Suéter liviano", "Light sweater"), Lang.T("Chaqueta", "Jacket"), Lang.T("Abrigo y bufanda", "Coat and scarf"), Lang.T("Abrigo y guantes", "Coat and gloves") }; } }
         static readonly string[][] Wear = { new[] { "camiseta", "shorts" }, new[] { "camiseta" }, new[] { "sueter" }, new[] { "chaqueta", "sueter" }, new[] { "abrigo", "bufanda", "sueter" }, new[] { "abrigo", "gorro", "bufanda", "guantes" } };
-        static readonly string[] Extra = { "", "una camiseta", "un suéter", "una chaqueta", "un abrigo", "abrigo, gorro y guantes" };
+        static string[] Extra { get { return new[] { "", Lang.T("una camiseta", "a T-shirt"), Lang.T("un suéter", "a sweater"), Lang.T("una chaqueta", "a jacket"), Lang.T("un abrigo", "a coat"), Lang.T("abrigo, gorro y guantes", "a coat, hat and gloves") }; } }
         static string R(double t) { return Math.Round(t, MidpointRounding.AwayFromZero).ToString("0").Replace("-0", "0") + "°"; }
         public static string Deg(double t) { return R(t); }
 
@@ -119,17 +119,17 @@ namespace QueHacemosHoy
             var next = Hours.Where(h => h.T > Now.T && h.T <= Now.T.AddHours(10)).ToList();
             o.Level = Level(Now.Feels); o.Title = Titles[o.Level]; o.Items.AddRange(Wear[o.Level]);
             var cold = next.OrderBy(h => h.Feels).FirstOrDefault(); var warm = next.OrderByDescending(h => h.Feels).FirstOrDefault();
-            if (cold != null && Level(cold.Feels) > o.Level) o.Later.Add("A las " + cold.T.Hour + " se sentirán " + R(cold.Feels) + ": lleva " + Extra[Level(cold.Feels)] + ".");
-            else if (warm != null && o.Level - Level(warm.Feels) >= 2) o.Later.Add("A las " + warm.T.Hour + " se sentirán " + R(warm.Feels) + ": mejor en capas.");
+            if (cold != null && Level(cold.Feels) > o.Level) o.Later.Add(Lang.T("Sensación a las ", "Feels like at ") + cold.T.Hour + ":00: " + R(cold.Feels) + Lang.T(". Lleva ", ". Bring ") + Extra[Level(cold.Feels)] + ".");
+            else if (warm != null && o.Level - Level(warm.Feels) >= 2) o.Later.Add(Lang.T("Sensación a las ", "Feels like at ") + warm.T.Hour + ":00: " + R(warm.Feels) + Lang.T(". Mejor en capas.", ". Dress in layers."));
             var ic = Icon(Now.Code, true); bool wet = ic == "lluvia" || ic == "tormenta", snow = ic == "nieve" || next.Any(h => Icon(h.Code, true) == "nieve" && h.Rain >= 40);
             var rain = next.FirstOrDefault(h => h.Rain >= 40);
             if (snow) o.Items.Insert(1, "botas"); else if (wet || rain != null) o.Items.Insert(1, "paraguas");
-            if (snow && ic != "nieve") o.Later.Add("Puede nevar."); else if (!wet && rain != null && !snow) o.Later.Add("Puede llover desde las " + rain.T.Hour + " (" + Math.Round(rain.Rain) + " %).");
-            if (next.Take(5).Any(h => h.Uv >= 5)) { o.Items.Add("lentes"); o.Later.Add("Sol fuerte: usa protector."); }
-            if (Now.Gust >= 45 || next.Take(5).Any(h => h.Gust >= 45)) o.Later.Add("Mucho viento" + (o.Items.Contains("paraguas") ? ": mejor capucha que paraguas." : "."));
+            if (snow && ic != "nieve") o.Later.Add(Lang.T("Puede nevar.", "Snow possible.")); else if (!wet && rain != null && !snow) o.Later.Add(Lang.T("Puede llover desde las ", "Rain possible from ") + rain.T.Hour + ":00 (" + Lang.Pct(rain.Rain) + ").");
+            if (next.Take(5).Any(h => h.Uv >= 5)) { o.Items.Add("lentes"); o.Later.Add(Lang.T("Sol fuerte: usa protector.", "Strong sun: wear sunscreen.")); }
+            if (Now.Gust >= 45 || next.Take(5).Any(h => h.Gust >= 45)) o.Later.Add(Lang.T("Mucho viento", "Strong wind") + (o.Items.Contains("paraguas") ? Lang.T(": mejor capucha que paraguas.", ": a hood works better than an umbrella.") : "."));
             return o;
         }
         /// Una linea para el saludo de la manana.
-        public string Line { get { if (!Ready) return ""; var a = Advice(); return R(Now.Temp) + ". " + a.Title + (a.Items.Contains("paraguas") ? " y paraguas." : "."); } }
+        public string Line { get { if (!Ready) return ""; var a = Advice(); return R(Now.Temp) + ". " + a.Title + (a.Items.Contains("paraguas") ? Lang.T(", con paraguas.", ", with an umbrella.") : "."); } }
     }
 }

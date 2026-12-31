@@ -80,6 +80,7 @@ namespace QueHacemosHoy
         public int FocusMin = 25, ShortMin = 5, LongMin = 15, LongEvery = 4;
         public bool AutoStart;
         public List<int> Leads = new List<int> { 15, 5, 0 };
+        public string Lang = "";           // "es" o "en"; vacio sigue a Windows
         public string Tone = "Arpa";
         public List<string> Modules = new List<string> { "reloj", "clima", "agenda", "pomodoro", "tareas" }, ModOrder = new List<string>();
         public int DayFrom = 8, DayTo = 23;

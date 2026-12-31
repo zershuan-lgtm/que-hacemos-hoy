@@ -17,7 +17,7 @@ namespace QueHacemosHoy
     static class Theme
     {
         public static readonly string[] Roles = { "Water", "Card", "Ink", "Pink", "Yellow", "Teal" };
-        public static readonly string[] RoleNames = { "Fondo", "Tarjetas", "Letras", "Principal", "Destacado", "Agenda" };
+        public static string[] RoleNames { get { return new[] { Lang.T("Fondo", "Background"), Lang.T("Tarjetas", "Cards"), Lang.T("Texto", "Text"), Lang.T("Principal", "Primary"), Lang.T("Destacado", "Highlight"), Lang.T("Agenda", "Calendar") }; } }
         public static readonly string[] Palettes = { "Trajinera", "Sakura", "Bosque", "Lavanda", "Papel", "Propio" };
         static readonly Dictionary<string, string> P = new Dictionary<string, string> {
             { "Trajinera", "C9EEF2 FFFFFF 14284B E32662 FFCB2E 2CCBB4|13233F 223A61 F2F8FF E32B66 FFC933 27BFA9" },
@@ -271,14 +271,14 @@ namespace QueHacemosHoy
             var v = Text(get() + unit, 15, "Ink", true); v.Width = 62; v.TextAlignment = TextAlignment.Center;
             Action<int> go = d => { set(Math.Max(min, Math.Min(max, get() + d))); v.Text = get() + unit; Bump(v); };
             return Cols("* auto").With(Text(label, 14), Row(
-                Btn(Icon("minus", 16, "Ink", 4), "Well", "CardEdge", () => go(-step), 11, 34, 34).Named("Menos " + label), v,
-                Btn(Icon("plus", 16, "Ink", 4), "Well", "CardEdge", () => go(step), 11, 34, 34).Named("Más " + label)).At(1)).M(0, 3, 0, 3);
+                Btn(Icon("minus", 16, "Ink", 4), "Well", "CardEdge", () => go(-step), 11, 34, 34).Named(Lang.T("Bajar ", "Decrease: ") + label), v,
+                Btn(Icon("plus", 16, "Ink", 4), "Well", "CardEdge", () => go(step), 11, 34, 34).Named(Lang.T("Subir ", "Increase: ") + label)).At(1)).M(0, 3, 0, 3);
         }
         public static WrapPanel Chips(IEnumerable<string> names, Func<int, bool> on, Action<int> click)
         {
             var w = new WrapPanel(); var all = names.ToList(); var btns = new List<Button>();
             Action paint = () => { for (int i = 0; i < btns.Count; i++) { btns[i].Res(Button.BackgroundProperty, on(i) ? "Yellow" : "Well").Res(Button.BorderBrushProperty, on(i) ? "YellowEdge" : "CardEdge");
-                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "OnYellow" : "Ink"); btns[i].Named(all[i] + (on(i) ? ", elegido" : "")); } };
+                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "OnYellow" : "Ink"); btns[i].Named(all[i] + (on(i) ? Lang.T(", elegido", ", selected") : "")); } };
             for (int i = 0; i < all.Count; i++) { int k = i; var b = TextBtn(all[i], "Well", "CardEdge", "Ink", () => { click(k); paint(); Bump(btns[k], 1.12); }, 34, 13); b.Padding = new Thickness(11, 0, 11, 0); b.M(0, 0, 6, 6); btns.Add(b); w.Children.Add(b); }
             paint(); return w;
         }
@@ -288,12 +288,12 @@ namespace QueHacemosHoy
             Color c0; Theme.TryHex(hex, out c0); double h, sat, v; ToHsv(c0, out h, out sat, out v); const double W = 292, H = 116;
             var hue = new SolidColorBrush(FromHsv(h, 1, 1));
             var dot = new Ellipse { Width = 18, Height = 18, Stroke = Brushes.White, StrokeThickness = 3, IsHitTestVisible = false }; var ring = new Ellipse { Width = 20, Height = 20, Stroke = Brushes.White, StrokeThickness = 4, IsHitTestVisible = false };
-            var sq = new Canvas { Width = W, Height = H, Cursor = Cursors.Cross, HorizontalAlignment = HorizontalAlignment.Left }.Named("Tono y luz").With(
+            var sq = new Canvas { Width = W, Height = H, Cursor = Cursors.Cross, HorizontalAlignment = HorizontalAlignment.Left }.Named(Lang.T("Tono y luz", "Shade")).With(
                 new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = hue }, new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = new LinearGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255), 0) },
                 new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90) }, dot);
             var rain = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) }; for (int i = 0; i <= 6; i++) rain.GradientStops.Add(new GradientStop(FromHsv(i * 60 % 360, 1, 1), i / 6.0));
-            var bar = new Canvas { Width = W, Height = 20, Margin = new Thickness(0, 9, 0, 9), Cursor = Cursors.SizeWE, HorizontalAlignment = HorizontalAlignment.Left }.Named("Matiz").With(new Rectangle { Width = W, Height = 20, RadiusX = 10, RadiusY = 10, Fill = rain }, ring);
-            var tb = new TextBox { Text = hex, MaxLength = 7 }; bool mine = false; var box = Input(tb, "Código del color", 38); ((UIElement)box.Children[1]).Visibility = Visibility.Collapsed;
+            var bar = new Canvas { Width = W, Height = 20, Margin = new Thickness(0, 9, 0, 9), Cursor = Cursors.SizeWE, HorizontalAlignment = HorizontalAlignment.Left }.Named(Lang.T("Matiz", "Hue")).With(new Rectangle { Width = W, Height = 20, RadiusX = 10, RadiusY = 10, Fill = rain }, ring);
+            var tb = new TextBox { Text = hex, MaxLength = 7 }; bool mine = false; var box = Input(tb, Lang.T("Código del color", "Color code"), 38); ((UIElement)box.Children[1]).Visibility = Visibility.Collapsed;
             Action place = () => { var c = FromHsv(h, sat, v); hue.Color = FromHsv(h, 1, 1); dot.Fill = new SolidColorBrush(c); ring.Fill = new SolidColorBrush(FromHsv(h, 1, 1)); Canvas.SetLeft(dot, sat * W - 9); Canvas.SetTop(dot, (1 - v) * H - 9); Canvas.SetLeft(ring, h / 360 * (W - 20)); };
             Action push = () => { place(); mine = true; tb.Text = Theme.Hex(FromHsv(h, sat, v)); mine = false; set(tb.Text); };
             Drag(sq, p => { sat = Clamp(p.X / W); v = 1 - Clamp(p.Y / H); push(); }); Drag(bar, p => { h = Math.Min(359.9, Clamp((p.X - 10) / (W - 20)) * 360); push(); });

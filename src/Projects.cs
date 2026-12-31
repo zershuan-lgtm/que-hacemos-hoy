@@ -84,11 +84,11 @@ namespace QueHacemosHoy
         {
             switch (PaceOf(p))
             {
-                case Pace.Ready: return p.Parts.All(x => x.Done) ? "Está todo hecho." : "Lo imprescindible está hecho.";
-                case Pace.Good: return "Vas bien: llegas con todo.";
-                case Pace.Core: return "Llegas con lo imprescindible.";
-                case Pace.Tight: return "Vas justo. No sumes nada.";
-                default: return p.Over ? "Se terminó el tiempo." : "Hay que recortar " + Ago(p.Need(false) * Factor - p.TimeLeft) + ".";
+                case Pace.Ready: return p.Parts.All(x => x.Done) ? Lang.T("Todo hecho.", "All done.") : Lang.T("Lo imprescindible está hecho.", "The essentials are done.");
+                case Pace.Good: return Lang.T("Alcanza el tiempo para todo.", "Enough time for everything.");
+                case Pace.Core: return Lang.T("Alcanza para lo imprescindible.", "Enough time for the essentials.");
+                case Pace.Tight: return Lang.T("Alcanza justo para lo imprescindible.", "Barely enough time for the essentials.");
+                default: return p.Over ? Lang.T("Se terminó el plazo.", "The deadline has passed.") : Lang.T("No alcanza: hay que recortar ", "Not enough time: cut ") + Ago(p.Need(false) * Factor - p.TimeLeft) + ".";
             }
         }
 
@@ -96,15 +96,15 @@ namespace QueHacemosHoy
         /// "" si el plan se puede empezar; si no, que falta.
         public string PlanProblem(Project p)
         {
-            if (p.Title.Trim() == "") return "Ponle un nombre.";
-            if (p.Goal.Trim() == "") return "Escribe cómo se ve terminado.";
-            if (p.Days.Count == 0) return "Elige al menos un día.";
+            if (p.Title.Trim() == "") return Lang.T("Escribe un nombre.", "Enter a name.");
+            if (p.Goal.Trim() == "") return Lang.T("Describe el resultado final.", "Describe the final result.");
+            if (p.Days.Count == 0) return Lang.T("Elige al menos un día.", "Choose at least one day.");
             var clean = new Project { Limit = p.Limit, Mins = p.Mins, Days = p.Days };       // desde hoy, aunque este en espera
-            if (clean.Budget == 0) return "En ese plazo no cae ninguno de tus días.";
-            if (p.Parts.Count < 2) return "Divídelo en 2 partes o más.";
-            if (p.Parts.All(x => x.Extra)) return "Marca al menos una parte como imprescindible.";
+            if (clean.Budget == 0) return Lang.T("Ninguno de los días elegidos cae en ese plazo.", "None of the chosen days fall within that time frame.");
+            if (p.Parts.Count < 2) return Lang.T("Divídelo en 2 partes o más.", "Split it into 2 or more parts.");
+            if (p.Parts.All(x => x.Extra)) return Lang.T("Marca al menos una parte como imprescindible.", "Mark at least one part as essential.");
             double over = p.Parts.Where(x => !x.Extra).Sum(x => x.Size) * Factor - clean.Budget;
-            return over > 0 ? "Lo imprescindible se pasa por " + Ago(over) + "." : "";
+            return over > 0 ? Lang.T("Lo imprescindible se pasa por ", "The essentials go over by ") + Ago(over) + "." : "";
         }
         /// Con otro andando queda en espera: uno a la vez.
         public bool Launch(Project p)
@@ -137,7 +137,7 @@ namespace QueHacemosHoy
             x.Done = !x.Done; x.DoneDay = x.Done ? Clock.Today : "";
             if (x.Done) { x.Xp = 15 + x.Size / 12; Win(1); Gain(x.Xp); } else { Win(-1); Gain(-x.Xp); x.Xp = 0; }
             var p = Active;
-            if (x.Done && p != null && p.Parts.Contains(x) && p.Parts.All(q => q.Done)) Show(new Notice { Key = "pfin", Title = "¡Está terminado!", Body = p.Title + ". Ciérralo antes de que se te ocurra algo más.", MaxLevel = 1 }.Add("Cerrarlo", () => OpenProjects()));
+            if (x.Done && p != null && p.Parts.Contains(x) && p.Parts.All(q => q.Done)) Show(new Notice { Key = "pfin", Title = Lang.T("Todas las partes hechas", "All parts done"), Body = p.Title + Lang.T(". Falta cerrar el proyecto.", ". The project still needs closing."), MaxLevel = 1 }.Add(Lang.T("Cerrar proyecto", "Close project"), () => OpenProjects()));
             else Dismiss("pfin");
             Touch(); Save();
         }
@@ -183,9 +183,10 @@ namespace QueHacemosHoy
         void ShowProject(Project p)
         {
             var x = NextPart; if (x == null) return;
-            Show(new Notice { Key = "p:" + p.Id, Kind = Kind.Timer, Title = p.Title, Body = "Toca: " + x.Title + ". " + (p.DaysLeft == 1 ? "Es el último día." : "Quedan " + p.DaysLeft + " días."), Expires = Clock.Now.AddHours(3) }
-                .Add("Empezar", () => StartPart(x)).Add("Solo 5", () => StartPart(x, 5)).Add("En 10 min", () => Snooze("p:" + p.Id, 10)));
+            Show(new Notice { Key = "p:" + p.Id, Kind = Kind.Timer, Title = p.Title, Body = x.Title + ". " + DaysSay(p) + ".", Expires = Clock.Now.AddHours(3) }
+                .Add(Lang.T("Empezar", "Start"), () => StartPart(x)).Add(Lang.T("Solo 5", "Just 5"), () => StartPart(x, 5)).Add(Lang.T("Avisar en 10 min", "Remind in 10 min"), () => Snooze("p:" + p.Id, 10)));
         }
+        public static string DaysSay(Project p) { return p.DaysLeft == 1 ? Lang.T("Último día", "Last day") : Lang.En ? p.DaysLeft + " days left" : "Quedan " + p.DaysLeft + " días"; }
         void RemindProject()
         {
             var p = Active; if (p == null || UserAway) return;
@@ -193,7 +194,7 @@ namespace QueHacemosHoy
             if (p.Over)
             {
                 if (p.EndDay == day || !free) return; p.EndDay = day; Store.Save(D);
-                Show(new Notice { Key = "p:" + p.Id, Title = "Se terminó el tiempo", Body = p.Title + ". Ciérralo como está: lo que falta queda para la próxima versión.", MaxLevel = 2 }.Add("Cerrarlo", () => OpenProjects()).Add("Más tarde", () => { }));
+                Show(new Notice { Key = "p:" + p.Id, Title = Lang.T("Se terminó el plazo", "The deadline has passed"), Body = p.Title + Lang.T(". Al cerrarlo, lo que falta queda guardado para otra versión.", ". When you close it, unfinished parts are saved for another version."), MaxLevel = 2 }.Add(Lang.T("Cerrar proyecto", "Close project"), () => OpenProjects()).Add(Lang.T("Avisar mañana", "Remind tomorrow"), () => { }));
                 return;
             }
             if (p.Reminded != day && p.Due(now) && p.Next != null && p.Done(now) < p.Mins && FocusPart == null)
@@ -207,13 +208,13 @@ namespace QueHacemosHoy
             if (!p.Crunched && p.DaysLeft <= Math.Max(2, p.Limit / 4) && pace != Pace.Good)
             {
                 p.Crunched = true; p.Review = day; Store.Save(D); bool extras = p.Parts.Any(x => x.Extra && !x.Done);
-                var n = new Notice { Key = "p:" + p.Id, Title = p.DaysLeft == 1 ? "Último día" : "Quedan " + p.DaysLeft + " días", Body = p.Title + ". " + (pace == Pace.Cut ? PaceText(p) : "Llegas con lo imprescindible" + (extras ? ", sin los extras." : ".")), MaxLevel = 1 };
-                if (extras) n.Add("Sacar los extras", () => CutExtras(p)); Show(n.Add("Ver el proyecto", () => OpenProjects())); return;
+                var n = new Notice { Key = "p:" + p.Id, Title = DaysSay(p), Body = p.Title + ". " + (pace == Pace.Cut ? PaceText(p) : (extras ? Lang.T("Alcanza para lo imprescindible, sin lo opcional.", "Enough time for the essentials, without the optional parts.") : Lang.T("Alcanza para lo imprescindible.", "Enough time for the essentials."))), MaxLevel = 1 };
+                if (extras) n.Add(Lang.T("Quitar lo opcional", "Remove optional parts"), () => CutExtras(p)); Show(n.Add(Lang.T("Ver proyecto", "View project"), () => OpenProjects())); return;
             }
             if ((now.Date - Project.Date(p.Review)).Days >= 7 && p.DaysLeft > 2 && now.Hour >= 10)
             {
                 p.Review = day; Store.Save(D); bool none = p.Parts.All(x => !x.Done);
-                Show(new Notice { Key = "p:" + p.Id, Title = "Revisión de la semana", Body = p.Title + ". " + (none ? "Todavía no hay nada para mostrar: termina la parte más chica." : PaceText(p)), MaxLevel = 1 }.Add("Revisar", () => OpenProjects()).Add("Seguimos", () => { }));
+                Show(new Notice { Key = "p:" + p.Id, Title = Lang.T("Revisión semanal", "Weekly review"), Body = p.Title + ". " + (none ? Lang.T("Todavía no hay partes terminadas.", "No parts finished yet.") : PaceText(p)), MaxLevel = 1 }.Add(Lang.T("Ver proyecto", "View project"), () => OpenProjects()).Add(Lang.T("Cerrar", "Close"), () => { }));
             }
         }
     }

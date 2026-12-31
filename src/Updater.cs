@@ -28,16 +28,16 @@ namespace QueHacemosHoy
             catch (WebException x)
             {
                 var r = x.Response as HttpWebResponse;
-                if (r != null && r.StatusCode == HttpStatusCode.NotFound) throw new InvalidOperationException("Todavía no hay versiones públicas para descargar.");
-                if (r != null && (int)r.StatusCode == 403) throw new InvalidOperationException("GitHub pide esperar un rato. Prueba más tarde.");
-                throw new InvalidOperationException("No pude conectarme. Revisa tu internet y prueba de nuevo.");
+                if (r != null && r.StatusCode == HttpStatusCode.NotFound) throw new InvalidOperationException(Lang.T("Todavía no hay versiones públicas para descargar.", "No public versions to download yet."));
+                if (r != null && (int)r.StatusCode == 403) throw new InvalidOperationException(Lang.T("GitHub limitó las consultas por un rato. Prueba más tarde.", "GitHub is limiting requests for a while. Try again later."));
+                throw new InvalidOperationException(Lang.T("Sin conexión con GitHub. Revisa tu internet y prueba de nuevo.", "Can't reach GitHub. Check your internet and try again."));
             }
-            Version v; if (!Version.TryParse(((string)o["tag_name"]).TrimStart('v') + ".0", out v)) throw new InvalidOperationException("No entendí la versión publicada.");
+            Version v; if (!Version.TryParse(((string)o["tag_name"]).TrimStart('v') + ".0", out v)) throw new InvalidOperationException(Lang.T("La versión publicada no se pudo leer.", "The published version couldn't be read."));
             if (v <= mine) return null;
             var a = ((object[])o["assets"]).Cast<Dictionary<string, object>>().FirstOrDefault(x => ((string)x["name"]).EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
             object sha = null; if (a != null) a.TryGetValue("digest", out sha);
             var url = a == null ? "" : (string)a["browser_download_url"]; var s = sha as string ?? "";
-            if (!url.StartsWith(From, StringComparison.Ordinal) || !s.StartsWith("sha256:")) throw new InvalidOperationException("La versión " + v.ToString(3) + " todavía no está lista para descargar.");
+            if (!url.StartsWith(From, StringComparison.Ordinal) || !s.StartsWith("sha256:")) throw new InvalidOperationException(Lang.T("La versión ", "Version ") + v.ToString(3) + Lang.T(" todavía no está lista para descargar.", " isn't ready to download yet."));
             return new Release { V = v, Notes = (o["body"] as string ?? "").Trim(), Url = url, Sha = s.Substring(7) };
         }
 
@@ -46,10 +46,10 @@ namespace QueHacemosHoy
             var tmp = exe + ".nuevo";
             try
             {
-                try { await Net.Save(r.Url, tmp, progress); } catch (WebException) { throw new InvalidOperationException("Se cortó la descarga. Prueba de nuevo."); }
+                try { await Net.Save(r.Url, tmp, progress); } catch (WebException) { throw new InvalidOperationException(Lang.T("Se cortó la descarga. Prueba de nuevo.", "The download was interrupted. Try again.")); }
                 string got; using (var f = File.OpenRead(tmp)) using (var h = SHA256.Create()) got = BitConverter.ToString(h.ComputeHash(f)).Replace("-", "");
-                if (!string.Equals(got, r.Sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("La descarga no coincide con la publicada, así que no la instalé.");
-                if (FileVersionInfo.GetVersionInfo(tmp).FileVersion != r.V.ToString()) throw new InvalidOperationException("El archivo descargado no es la versión " + r.Name + ".");
+                if (!string.Equals(got, r.Sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException(Lang.T("La descarga no coincide con la versión publicada y no se instaló.", "The download doesn't match the published version and wasn't installed."));
+                if (FileVersionInfo.GetVersionInfo(tmp).FileVersion != r.V.ToString()) throw new InvalidOperationException(Lang.T("El archivo descargado no es la versión ", "The downloaded file isn't version ") + r.Name + ".");
                 // Windows deja renombrar un programa abierto; si algo falla, vuelve el que estaba.
                 var old = exe + ".viejo"; File.Delete(old); File.Move(exe, old);
                 try { File.Move(tmp, exe); } catch { File.Move(old, exe); throw; }
