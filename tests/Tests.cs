@@ -72,8 +72,26 @@ static class Tests {
         w.ShowPage("hoy"); Is("en hoy", Press(w, "Ver proyecto Retrato de Ana") && Has(w, "Partes"), true); w.ShowPage("hoy"); Press(w, "Hacer ahora: Otra idea"); w.ShowPage("solo"); Is("en una sola cosa", Has(w, "Otra idea"), true); Press(w, "Listo"); Pump(.8); Is("completo", p.Complete, true); w.ShowPage("proyectos");
         Is("cerrar", Press(w, "Cerrar el proyecto") && Press(w, "Terminado") && p.State == "listo", true); Pump(.1); Is("version 2", Press(w, "Planear la versión 2") && d.Draft.Version == 2, true); Press(w, "Dejarlo para después"); Is("descarta", Press(w, "Descartar borrador") && d.Draft == null, true); w.Close();
     }
+    static void Sizes() {
+        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; Theme.Apply(d.S); var b = new Brain(d, new Agenda(d)); for (int i = 0; i < 6; i++) b.AddTask("tarea " + i);
+        Is("tema de fabrica", new Settings().Palette + new Settings().Font + new Settings().Shape + new Settings().Dark + new Settings().GlassPct, "PapelTécnicaRectaTrue10");
+        var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(.2); double px = System.Windows.PresentationSource.FromVisual(w).CompositionTarget.TransformToDevice.M11;
+        Func<string, System.Windows.Point> at = n => { w.UpdateLayout(); return All<System.Windows.FrameworkElement>(w).First(x => x.IsVisible && (Nm(x) == n || x is System.Windows.Controls.TextBlock && ((System.Windows.Controls.TextBlock)x).Text == n)).TranslatePoint(new System.Windows.Point(), w.Root); };
+        Is("medida de fabrica", w.ActualWidth + "x" + w.ActualHeight, "340x620"); Is("una columna", at("Para hoy").X < 60, true);
+        double L0 = w.Left; w.Grab("BR"); w.Pull(420 * px, 60 * px); w.UpdateLayout(); Is("sigue al cursor", Math.Round(w.ActualWidth) + "x" + Math.Round(w.ActualHeight), "760x680"); w.LetGo(); Pump(.1); Is("ancho: dos columnas", at("Para hoy").X > 250 && Math.Abs(at("Para hoy").Y - at("Empezar").Y) < 200, true); Is("lo recuerda", d.S.WinW + "x" + d.S.WinH + (w.Left == L0), "760x680True"); Is("cabecera en un renglon", Math.Abs(at("Hoy").Y - at("Ajustes").Y) < 12, true);
+        double right = w.Left + w.ActualWidth; w.Grab("L"); w.Pull(5000, 0); w.LetGo(); Is("tope angosto", d.S.WinW, 250.0); Is("el otro borde no se mueve", Math.Abs(w.Left + w.ActualWidth - right) < 2, true);
+        w.Grab("B"); w.Pull(0, -5000); w.LetGo(); Pump(.1); Is("tope bajo", d.S.WinH, 220.0); Is("bajo: se desliza entero", All<System.Windows.Controls.ScrollViewer>(w).Any(x => x.IsVisible && x.ScrollableHeight > 50), true); d.S.WinW = 340; d.S.WinH = 620;
+        w.ShowPage("semana"); w.ShowPage("hoy"); w.SetScale(150); w.UpdateLayout(); Is("escala", Math.Round(w.ActualWidth) + "x" + Math.Round(w.ActualHeight) + "/" + w.Root.ActualWidth, "510x930/340"); w.Grab("R"); w.Pull(150 * px, 0); w.LetGo(); Is("ajustar con escala", d.S.WinW, 440.0); w.SetScale(999); Is("tope de escala", d.S.Scale, 180); w.SetScale(100);
+        // fluidez: cuanto cuesta acomodar todo en cada paso del arrastre
+        var sw = System.Diagnostics.Stopwatch.StartNew(); w.Grab("BR"); for (int i = 0; i < 60; i++) { w.Pull(i * 7 * px, i * 3 * px); w.UpdateLayout(); } w.LetGo(); var ms = sw.ElapsedMilliseconds / 60.0; Console.WriteLine("arrastre: " + ms.ToString("0.0") + " ms por paso"); Is("arrastre fluido", ms < 150, true); d.S.WinW = 440; d.S.WinH = 620; w.ShowPage("semana"); w.ShowPage("hoy"); Pump(.05);
+        // compacto
+        Is("compacto", Press(w, "Modo compacto") && Fit(w) > 0 && d.S.Compact && w.ActualHeight < 110 && w.ActualWidth == 268 && !Has(w, "Semana"), true); w.SetScale(120); Is("escala propia", d.S.MiniScale + "/" + d.S.Scale, "120/100"); w.SetScale(100);
+        Is("va a elegir partes", Press(w, "Elegir qué se ve") && Press(w, "Para hoy en compacto") && d.S.MiniMods.Contains("tareas"), true); Press(w, "Subir Para hoy en compacto"); Is("no toca el panel grande", string.Join(",", Mods.On(d.S)), "reloj,clima,agenda,pomodoro,tareas"); Press(w, "Ajustes"); Is("vuelve a compacto", d.S.Compact && Has(w, "tarea 0") && Has(w, "y 3 más"), true);
+        Press(w, "Completar tarea 0"); Pump(.8); Is("marca desde compacto", b.D.Tasks.First(x => x.Title == "tarea 0").Done && !Has(w, "tarea 0"), true); double h1 = w.ActualHeight; w.Grab("R"); w.Pull(400 * px, 0); w.LetGo(); w.UpdateLayout(); Is("ensanchado queda en una fila", w.ActualHeight < h1 && d.S.MiniW == 668, true);
+        Store.Save(d); var e = Store.Load().S; Is("se guarda", e.Compact + "" + e.MiniW + string.Join(",", e.MiniMods) + e.WinW, "True668reloj,clima,tareas440"); Is("agrandar", Press(w, "Agrandar el panel") && !d.S.Compact && Has(w, "Semana"), true); w.Close();
+    }
     static void GlassRules() {
-        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = false; Theme.Apply(d.S); var w = new WidgetWindow(new Brain(d, new Agenda(d))) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show();
+        var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; d.S.Glass = d.S.Dark = false; Theme.Apply(d.S); var w = new WidgetWindow(new Brain(d, new Agenda(d))) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show();
         Func<string, System.Windows.Media.SolidColorBrush> b = k => (System.Windows.Media.SolidColorBrush)w.Resources[k]; Func<string, bool> light = k => b(k).Color.R > 128;
         d.S.GlassPct = 0; w.SetGlass(true); Pump(.9); Is("al maximo no quedan bordes", b("Water").Opacity == 0 && b("CardEdge").Opacity == 0 && b("Card").Opacity < .05 && b("PinkEdge").Opacity < .05, true);
         d.S.GlassPct = 100; w.SetGlass(true); Pump(.9); Is("al minimo es solido", b("Water").Opacity == 1 && b("Card").Opacity == 1 && b("Pink").Opacity == 1, true);
@@ -137,7 +155,7 @@ static class Tests {
         Action<string> hit = nm => All<System.Windows.Controls.Button>(tw).First(x => Nm(x) == nm).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         hit("Cerrar aviso"); Pump(.2); Is("vuelve el anterior", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "Uno"), true); hit("Dale"); Pump(.2); Is("el boton responde y se va", did + "" + tw.IsVisible, "1False"); tw.Close();
         tw = new ToastWindow(b); b.NoticeChanged += tw.OnNotice; b.Show(new Notice { Key = "ev:z", Title = "En 6 min" }); Pump(.1); b.Current.Title = "En 5 min"; tw.OnNotice(); Is("la tarjeta actualiza el texto", All<System.Windows.Controls.TextBlock>(tw).Any(x => x.Text == "En 5 min"), true); b.NoticeChanged -= tw.OnNotice; tw.Close();
-        News(); ProjectClicks(); GlassRules(); Updates();
+        News(); ProjectClicks(); GlassRules(); Sizes(); Updates();
     }
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
     static void Updates() {
@@ -168,8 +186,10 @@ static class Tests {
         File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
     }
 
-    [STAThread] static int Main() {
+    [STAThread] static int Main(string[] a) {
+        var part = a.Length > 0 ? a[0] : "";      // "motor" o "panel" corren a la vez; sin nada, todo
         Store.Dir = Path.Combine(Path.GetTempPath(), "qhh-test-" + Guid.NewGuid().ToString("N"));
+        if (part == "panel") { now = new DateTime(2026, 12, 29, 14, 0, 0); Clock.Source = () => now; Clicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         // --- calendario ---
         var l = R(E("UID:1|DTSTART;TZID=America/New_York:20260706T090000|DTEND;TZID=America/New_York:20260706T100000|SUMMARY:Hola\\, mun\r\n do"), "2026-07-01", "2026-07-20");
         Is("verano NY es -4", l[0].Start, L("2026-07-06 13:00")); Is("texto plegado", l[0].Title, "Hola, mundo");
@@ -276,7 +296,7 @@ static class Tests {
         Is("tonos viejos", Sound.Pick("Cajita de música") + Sound.Pick("Campanitas") + Sound.Pick("Tambor zen") + Sound.Pick("nada"), "ArpaCampanas de manoMarimbaArpa");
         foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo", "listo2" }) if (Sound.Load(Sound.File_(tn) + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
-        Clicks();
+        if (part != "motor") Clicks();
         now = new DateTime(2026, 12, 30, 10, 0, 0); File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
         // --- guardado ---
         d.S.X = -12.5; Store.Save(d); Store.Save(d); var d2 = Store.Load(); Is("guarda", d2.Tasks[0].Title + d2.S.X, "Mail" + (-12.5));

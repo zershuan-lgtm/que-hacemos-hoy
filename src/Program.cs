@@ -12,7 +12,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("¿Qué hacemos hoy?")]
 [assembly: AssemblyProduct("¿Qué hacemos hoy?")]
-[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace QueHacemosHoy
@@ -89,7 +89,7 @@ namespace QueHacemosHoy
             bool swap = false; var me = widget;
             // Fuente o forma nuevas: panel nuevo en el mismo lugar y en la misma pagina.
             me.Rebuild = () => { var at = me.SettingsAt; swap = true; NewWidget(); widget.ShowPage("ajustes"); widget.SettingsAt = at; me.Close(); };
-            me.InstallUpdate = Update; me.ShortcutOk = hotOk; me.SetShortcut = s => hotOk = hot.Set(s);
+            me.QuickAdd = Quick; me.InstallUpdate = Update; me.ShortcutOk = hotOk; me.SetShortcut = s => hotOk = hot.Set(s);
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
@@ -113,6 +113,7 @@ namespace QueHacemosHoy
             menu.Items.Clear();
             Action<string, Action> add = (t, a) => menu.Items.Add(t, null, (s, e) => a());
             add("Mostrar el panel", () => widget.Reveal());
+            add(data.S.Compact ? "Panel completo" : "Modo compacto", () => { widget.SetCompact(!data.S.Compact); widget.Reveal(); });
             add("Anotar algo" + (hotOk && data.S.Shortcut != HotKey.Off ? "  (" + data.S.Shortcut + ")" : ""), Quick);
             add(data.Running ? "Pausar" : data.Phase == Phase.Idle ? "Empezar foco" : "Seguir", () => brain.PlayPause());
             menu.Items.Add(new WF.ToolStripSeparator());

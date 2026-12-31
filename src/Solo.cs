@@ -53,7 +53,7 @@ namespace QueHacemosHoy
 
         // ================= UNA SOLA COSA =================
         readonly Grid solo = new Grid(); PieClock soloPie; BubbleText soloDigits; TextBlock soloNext; Border soloNextBox;
-        Grid Home { get { return D.S.Solo ? solo : today; } }
+        Grid Home { get { return D.S.Compact ? mini : D.S.Solo ? solo : today; } }
 
         void FillSolo()
         {

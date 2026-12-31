@@ -22,22 +22,22 @@ namespace QueHacemosHoy
         // ================= NIVEL =================
         FrameworkElement BuildLevel()
         {
-            levelText = U.Text("", 13, "Ink", true); levelText.HorizontalAlignment = HorizontalAlignment.Center;
-            levelFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, "Pink");
-            var bar = new Grid { Width = 48, Height = 6, Margin = new Thickness(0, 3, 0, 0) }.With(new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, "Well"), levelFill);
-            return levelBtn = U.Btn(U.Col(levelText, bar), "Card", "CardEdge", () => Go(streaks), 13, 38, 66).Named("Nivel y rachas");
+            levelText = U.Text("", 12, "Ink", true); levelText.HorizontalAlignment = HorizontalAlignment.Center;
+            levelFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, "Accent");
+            var bar = new Grid { Width = 44, Height = 4, Margin = new Thickness(0, 2, 0, 0) }.With(new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, "Well"), levelFill);
+            return levelBtn = U.Btn(U.Col(levelText, bar), "Card", "CardEdge", () => Go(streaks), 10, 30, 58).Named("Nivel y rachas");
         }
         void PaintLevel()
         {
-            levelBtn.Visibility = D.S.Game ? Visibility.Visible : Visibility.Collapsed; levelText.Text = "Nivel " + brain.Level; levelBtn.Named("Nivel " + brain.Level);
+            levelText.Text = "Nivel " + brain.Level; levelBtn.Named("Nivel " + brain.Level);
             levelBtn.ToolTip = D.Xp + " puntos. Faltan " + (Brain.XpFor(brain.Level + 1) - D.Xp) + " para el próximo nivel.";
-            double to = 48 * brain.LevelPart, from = double.IsNaN(levelFill.Width) ? 0 : levelFill.Width;
+            double to = 44 * brain.LevelPart, from = double.IsNaN(levelFill.Width) ? 0 : levelFill.Width;
             levelFill.BeginAnimation(WidthProperty, U.Anim(from, to, 600, new CubicEase { EasingMode = EasingMode.EaseOut }));
         }
         /// "+15" que sube desde el nivel.
         void FlyPoints(int n)
         {
-            if (!U.Motion || !IsLoaded) return;
+            if (!U.Motion || !IsLoaded || !levelBtn.IsVisible) return;
             var t = new BubbleText("+" + n, 24, "Pink") { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top }; var at = levelBtn.TranslatePoint(new Point(12, 40), root); t.Margin = new Thickness(at.X, at.Y, 0, 0);
             var tt = new TranslateTransform(); t.RenderTransform = tt; root.Children.Add(t);
             tt.BeginAnimation(TranslateTransform.YProperty, U.Anim(26, -14, 900, new BackEase { Amplitude = 1, EasingMode = EasingMode.EaseOut }));
@@ -60,14 +60,14 @@ namespace QueHacemosHoy
         Button HabitCheck(Habit h)
         {
             bool full = h.Full(Clock.Now), kept = h.Kept(Clock.Now);
-            var box = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(3) }.Res(Border.BorderBrushProperty, kept ? "TealEdge" : "Hint").Res(Border.BackgroundProperty, full ? "TealEdge" : "Card");
-            if (full) box.Child = U.Icon("check", 18, "OnEdge", 4.5); else if (kept) box.Child = new Ellipse { Width = 10, Height = 10 }.Res(Shape.FillProperty, "TealEdge");
-            bool busy = false; var b = U.Bare(box, (full ? "Desmarcar " : "Completar ") + h.Title, null, 34); b.ToolTip = full ? null : h.Minutes > 0 ? "Marcar como hecha" : null;
+            var box = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2.4) }.Res(Border.BorderBrushProperty, kept ? "TealEdge" : "Hint").Res(Border.BackgroundProperty, full ? "TealEdge" : "Card");
+            if (full) box.Child = U.Icon("check", 15, "OnEdge", 4.5); else if (kept) box.Child = new Ellipse { Width = 10, Height = 10 }.Res(Shape.FillProperty, "TealEdge");
+            bool busy = false; var b = U.Bare(box, (full ? "Desmarcar " : "Completar ") + h.Title, null, 32); b.ToolTip = full ? null : h.Minutes > 0 ? "Marcar como hecha" : null;
             b.Click += (s, e) =>
             {
                 if (busy) return; busy = true; if (full) { brain.ToggleHabit(h); return; }
-                box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 18, "OnEdge", 4.5); U.Bump(box, 1.6);
-                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 34, 1.1); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
+                box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 15, "OnEdge", 4.5); U.Bump(box, 1.6);
+                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(11, 11), confetti), 34, 1.1); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
             };
             return b;
         }
@@ -78,25 +78,25 @@ namespace QueHacemosHoy
             var name = U.Text(h.Title, 14, full ? "Hint" : "Ink"); name.ToolTip = h.Title; if (full) name.TextDecorations = TextDecorations.Strikethrough;
             var info = U.Text((h.At == "" ? "" : h.At + "  ") + Goal(h), 12, "Soft").M(6, 0, 7, 0);
             var g = U.Cols("auto * auto auto auto").With(HabitCheck(h), name.At(1).M(4, 0, 0, 0), info.At(2), Flame(h, 17).At(3).M(0, 0, 5, 0));
-            if (h.Minutes > 0 && !full && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, "Pink"), "Hacer ahora: " + h.Title, () => brain.StartHabit(h), 32).At(4));
-            var b = U.Block(g, "Card", on ? "Pink" : "TealEdge", 15, new Thickness(5, 3, 5, 3), 4).M(0, 0, 2, 6); return b;
+            if (h.Minutes > 0 && !full && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, "Accent"), "Hacer ahora: " + h.Title, () => brain.StartHabit(h), 32).At(4));
+            var b = U.Block(g, "Card", on ? "Pink" : "TealEdge", 15, new Thickness(4, 1, 4, 1), 4).M(0, 0, 2, 5); b.Tag = h; return b;
         }
 
         Habit editing; ScrollViewer streakScroll;
         void FillStreaks()
         {
-            double at = streakScroll == null ? 0 : streakScroll.VerticalOffset; streaks.Children.Clear(); var col = new StackPanel(); var now = Clock.Now;
+            double at = streakScroll == null ? 0 : streakScroll.VerticalOffset; streaks.Children.Clear(); var col = new Masonry(); var now = Clock.Now;
             if (editing != null) { col.Children.Add(HabitEditor(editing)); streaks.Children.Add(streakScroll = U.Scroll(col)); return; }
             if (D.S.Game) col.Children.Add(LevelCard());
             foreach (var h in D.Habits) col.Children.Add(HabitCard(h));
-            if (D.Habits.Count == 0) col.Children.Add(U.Wrap("Aquí van las cosas que quieres sostener. Elige una sola para empezar:", 14, "Ink").M(4, 6, 4, 8));
+            if (D.Habits.Count == 0) col.Children.Add(U.Wrap("Aquí van las cosas que quieres sostener. Elige una sola para empezar:", 14, "Ink").M(4, 6, 4, 8).Wide());
             if (D.Habits.Count < 3)
             {
                 var ideas = new[] { new Habit { Title = "Dibujar", Minutes = 30 }, new Habit { Title = "Hacer ejercicio", Minutes = 20 }, new Habit { Title = "Ordenar un rato", Minutes = 10 }, new Habit { Title = "Tomar agua" } }.Where(x => D.Habits.All(h => h.Title != x.Title)).ToList();
-                col.Children.Add(U.Chips(ideas.Select(x => x.Title + (x.Minutes > 0 ? " " + x.Minutes + " min" : "")), i => false, i => Edit(ideas[i])));
+                col.Children.Add(U.Chips(ideas.Select(x => x.Title + (x.Minutes > 0 ? " " + x.Minutes + " min" : "")), i => false, i => Edit(ideas[i])).Wide());
             }
-            col.Children.Add(Left_(U.TextBtn("Nueva rutina", "Yellow", "YellowEdge", "OnYellow", () => Edit(new Habit { Minutes = 15 }), 42)));
-            col.Children.Add(U.Wrap("Con 5 minutos la racha ya sigue. Cada 7 seguidas ganas un escudo, que cubre solo un día que no puedas.", 12).M(4, 10, 4, 6));
+            col.Children.Add(Left_(U.TextBtn("Nueva rutina", "Yellow", "YellowEdge", "OnYellow", () => Edit(new Habit { Minutes = 15 }), 38).Wide()));
+            col.Children.Add(U.Wrap("Con 5 minutos la racha ya sigue. Cada 7 seguidas ganas un escudo, que cubre solo un día que no puedas.", 12).M(4, 10, 4, 6).Wide());
             streaks.Children.Add(streakScroll = U.Scroll(col)); streakScroll.UpdateLayout(); streakScroll.ScrollToVerticalOffset(at);
         }
         void Edit(Habit h) { editing = h; FillStreaks(); U.SlideIn(streaks, 0, 40); }
@@ -104,8 +104,7 @@ namespace QueHacemosHoy
         FrameworkElement LevelCard()
         {
             int l = brain.Level, wins = D.WinsDay == Clock.Today ? D.WinsToday : 0;
-            var fill = new Border { CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(12, 312 * brain.LevelPart) }.Res(Border.BackgroundProperty, "Yellow");
-            var bar = new Grid { Height = 12, Margin = new Thickness(0, 6, 0, 5) }.With(new Border { CornerRadius = new CornerRadius(6) }.Res(Border.BackgroundProperty, "PinkEdge"), fill);
+            var bar = Meter(Math.Max(.03, brain.LevelPart), "PinkEdge", "Yellow", 10).M(0, 6, 0, 5);
             var c = U.Col(U.Cols("* auto").With(new BubbleText("Nivel " + l, 27, "OnPink"), U.Text(wins == 0 ? "Hoy: a sumar la primera" : wins == 1 ? "1 cosa hecha hoy" : wins + " cosas hechas hoy", 13, "OnPink").At(1)), bar,
                 U.Text("Faltan " + (Brain.XpFor(l + 1) - D.Xp) + " puntos para el nivel " + (l + 1), 13, "OnPink"));
             return U.Block(c, "Pink", "PinkEdge", 22, new Thickness(14, 9, 12, 7), 6).M(0, 0, 2, 9);
@@ -234,7 +233,7 @@ namespace QueHacemosHoy
         bool glass; DateTime leftAt = DateTime.MinValue, peek = DateTime.MinValue; Native.Blur blur; public bool Glassy { get { return glass; } }
         void WatchGlass()
         {
-            double r = 32 * Theme.Round, d = 8 * Theme.Depth; rim.CornerRadius = new CornerRadius(r); rim.Margin = new Thickness(0, 0, 0, d);
+            double r = Rad * Theme.Round, d = 8 * Theme.Depth; rim.CornerRadius = new CornerRadius(r); rim.Margin = new Thickness(0, 0, 0, d);
             // Filo de luz: brilla arriba a la izquierda y vuelve abajo a la derecha, como el borde de un vidrio grueso
             rim.BorderBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1), GradientStops = { new GradientStop(Color.FromArgb(150, 255, 255, 255), 0), new GradientStop(Color.FromArgb(50, 255, 255, 255), .32), new GradientStop(Color.FromArgb(25, 255, 255, 255), .68), new GradientStop(Color.FromArgb(110, 255, 255, 255), 1) } };
             rim.Background = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1), GradientStops = { new GradientStop(Color.FromArgb(38, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), .22), new GradientStop(Color.FromArgb(0, 255, 255, 255), .85), new GradientStop(Color.FromArgb(28, 255, 255, 255), 1) } };
@@ -249,7 +248,7 @@ namespace QueHacemosHoy
             if (Clock.Now < peek) return;
             bool busy = IsMouseOver || Mouse.Captured != null || (IsActive && Keyboard.FocusedElement is TextBox);
             if (busy) { leftAt = Clock.Now; if (glass) SetGlass(false); } else if (!glass && (Clock.Now - leftAt).TotalMilliseconds > 700) SetGlass(true);
-            if (blur != null && glass) blur.Follow(32 * Theme.Round, 8 * Theme.Depth);
+            if (blur != null && glass) blur.Follow(Rad * Theme.Round, 8 * Theme.Depth);
         }
         /// Que tan claro es el fondo de escritorio detras del panel, de 0 a 1.
         public Func<double> Behind = () => .5; string paperKey = ""; double[] paper; const int PW = 48, PH = 27;
@@ -283,12 +282,12 @@ namespace QueHacemosHoy
             bool dark = D.S.Dark; if (on && p < .75) { var l = Behind(); if (l < .4) dark = true; else if (l > .6) dark = false; }
             var all = Theme.All(D.S, D.S.Dark); var pal = Theme.All(D.S, dark);
             Action<string, Color> to = (k, c) => ((SolidColorBrush)Resources[k]).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(ms)));
-            foreach (var k in new[] { "Water", "WaterEdge", "Card", "CardEdge", "Well", "Ink" }) to(k, on ? pal[k] : all[k]);
+            foreach (var k in new[] { "Water", "WaterEdge", "Card", "CardEdge", "Well", "Ink", "Accent" }) to(k, on ? pal[k] : all[k]);
             foreach (var k in new[] { "OnPink", "OnYellow", "OnTeal", "OnEdge", "Soft", "Hint", "Dark" }) to(k, on ? pal["Ink"] : all[k]);
             to("White", on ? pal["Card"] : all["White"]);
             rim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? p * (1 - p) * 2 : 0, TimeSpan.FromMilliseconds(ms)));
             if (blur == null) return;
-            if (on && D.S.Frost) { blur.Tint(pal["Water"], p * .5); blur.Show(true); blur.Follow(32 * Theme.Round, 8 * Theme.Depth); } else if (on) blur.Show(false); else After(ms + 60, () => { if (!glass) blur.Show(false); });
+            if (on && D.S.Frost) { blur.Tint(pal["Water"], p * .5); blur.Show(true); blur.Follow(Rad * Theme.Round, 8 * Theme.Depth); } else if (on) blur.Show(false); else After(ms + 60, () => { if (!glass) blur.Show(false); });
         }
     }
 }

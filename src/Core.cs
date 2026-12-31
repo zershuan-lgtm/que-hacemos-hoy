@@ -76,7 +76,7 @@ namespace QueHacemosHoy
 
     public class Settings
     {
-        public bool Dark;
+        public bool Dark = true;
         public int FocusMin = 25, ShortMin = 5, LongMin = 15, LongEvery = 4;
         public bool AutoStart;
         public List<int> Leads = new List<int> { 15, 5, 0 };
@@ -85,14 +85,17 @@ namespace QueHacemosHoy
         public int DayFrom = 8, DayTo = 23;
         public string City = ""; public double Lat, Lon;
         public bool Game = true;
-        public string Palette = "Trajinera", Font = "Inflada", Shape = "Juguete";
+        public string Palette = "Papel", Font = "Técnica", Shape = "Recta";
         public Scheme Custom = new Scheme();
-        public bool Glass = true; public int GlassPct = 30;    // que tan solido queda sin el cursor: 0 es vidrio limpio
+        public bool Glass = true; public int GlassPct = 10;    // que tan solido queda sin el cursor: 0 es vidrio limpio
         public bool Frost;                 // desenfocar lo de atras
         public int Volume = 60;
         public int Intensity = 1;          // 0 tranqui, 1 normal, 2 intenso
         public bool OnTop;
         public bool Solo;                  // vista de una sola cosa
+        public double WinW = 340, WinH = 620; public int Scale = 100;      // tamano del panel, sin contar la escala
+        public bool Compact; public double MiniW = 268; public int MiniScale = 100, MiniTasks = 3; public double? MiniX, MiniY;
+        public List<string> MiniMods = new List<string> { "reloj", "clima" }, MiniOrder = new List<string>();
         public string Shortcut = "Ctrl + Alt + Espacio";
         public List<CalLink> Calendars = new List<CalLink>();
         public double X = double.NaN, Y = double.NaN;
@@ -150,7 +153,7 @@ namespace QueHacemosHoy
                     if (d.Habits == null) d.Habits = new List<Habit>();
                     if (d.Projects == null) d.Projects = new List<Project>(); if (d.Snoozes == null) d.Snoozes = new Dictionary<string, long>();
                     if (d.S.Custom == null) d.S.Custom = new Scheme();
-                    if (d.S.Modules == null) d.S.Modules = Mods.Ids.ToList(); if (d.S.ModOrder == null) d.S.ModOrder = new List<string>(); if (d.S.City == null) d.S.City = "";
+                    if (d.S.Modules == null) d.S.Modules = Mods.Ids.ToList(); if (d.S.ModOrder == null) d.S.ModOrder = new List<string>(); if (d.S.City == null) d.S.City = ""; if (d.S.MiniMods == null) d.S.MiniMods = new Settings().MiniMods; if (d.S.MiniOrder == null) d.S.MiniOrder = new List<string>();
                     if (d.S.Leads == null) d.S.Leads = new List<int>();
                     if (d.S.Calendars == null) d.S.Calendars = new List<CalLink>();
                     d.S.X = Num(dto.X); d.S.Y = Num(dto.Y);

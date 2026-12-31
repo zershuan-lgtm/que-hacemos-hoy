@@ -35,6 +35,14 @@ namespace QueHacemosHoy
         public static void ToBottom(Window w) { SetWindowPos(H(w), new IntPtr(1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
         public static void ToTopMost(Window w) { SetWindowPos(H(w), new IntPtr(-1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACT); }
 
+        // ---------- Mover y cambiar de tamano de una sola vez, en pixeles ----------
+        public struct Box { public int L, T, W, H; }
+        [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p);
+        public static Point Mouse() { PT p; GetCursorPos(out p); return new Point(p.X, p.Y); }
+        public static Box Bounds(Window w) { RECT r; GetWindowRect(H(w), out r); return new Box { L = r.L, T = r.T, W = r.R - r.L, H = r.B - r.T }; }
+        public static void Move(Window w, int l, int t, int cx, int cy) { SetWindowPos(H(w), IntPtr.Zero, l, t, cx, cy, NOZ | NOACT); }
+
         // ---------- Vidrio: ventana aparte, detras del panel, que desenfoca lo que haya debajo ----------
         [StructLayout(LayoutKind.Sequential)] struct Accent { public int State, Flags, Color, Anim; }
         [StructLayout(LayoutKind.Sequential)] struct AttrData { public int Attr; public IntPtr Data; public int Size; }

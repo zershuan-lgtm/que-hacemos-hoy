@@ -84,8 +84,9 @@ namespace QueHacemosHoy
         }
         void FillProjects()
         {
-            double at = projScroll == null ? 0 : projScroll.VerticalOffset; projects.Children.Clear(); projClock = null; road = null; var col = new StackPanel(); var a = brain.Active;
+            double at = projScroll == null ? 0 : projScroll.VerticalOffset; projects.Children.Clear(); projClock = null; road = null; var a = brain.Active;
             if (projView.Length == 1 && D.Draft == null || (projView == "cerrar" || projView.StartsWith("cambio")) && a == null) projView = "";
+            var col = projView == "" ? (Panel)new Masonry() : new StackPanel { MaxWidth = 520 };     // un formulario muy ancho cuesta leerlo
             if (projView.Length == 1) FillPlan(col, D.Draft);
             else if (projView == "cerrar") FillClose(col, a);
             else if (projView.StartsWith("cambio")) FillSwap(col, a, a.Later.FirstOrDefault(x => x.Id == projView.Substring(6)));
@@ -98,7 +99,7 @@ namespace QueHacemosHoy
         }
 
         // ================= SEGUIR =================
-        void FillOverview(StackPanel col, Project p)
+        void FillOverview(Panel col, Project p)
         {
             if (p != null) { col.Children.Add(Hero(p)); if (p.Over) col.Children.Add(OverCard(p)); else { if (p.Next != null) col.Children.Add(NowCard(p, brain.NextPart)); else col.Children.Add(DoneCard(p)); } FillParts(col, p); }
             else if (D.Draft == null && D.Projects.Count == 0)
@@ -186,7 +187,7 @@ namespace QueHacemosHoy
             return U.Block(U.Col(Big("Hasta aquí llegó el tiempo", 19, "OnYellow"), U.Wrap("Terminado más chico también es terminado. Lo que falta queda guardado para la próxima versión.", 14, "OnYellow").M(0, 3, 0, 10), Left_(U.TextBtn("Cerrar el proyecto", "Pink", "PinkEdge", "OnPink", () => ShowProj("cerrar"), 40))), "Yellow", "YellowEdge", 20, new Thickness(16, 12, 16, 13), 6).M(0, 0, 2, 9);
         }
 
-        void FillParts(StackPanel col, Project p)
+        void FillParts(Panel col, Project p)
         {
             var must = p.Parts.Where(x => !x.Extra).ToList(); var extra = p.Parts.Where(x => x.Extra).ToList(); var c = new StackPanel();
             if (!p.Over && brain.PaceOf(p) == Pace.Cut) c.Children.Add(U.Wrap("Abre una parte para hacerla más simple o sacarla.", 13, "Ink").M(0, 0, 0, 5));
@@ -210,7 +211,7 @@ namespace QueHacemosHoy
             var info = U.Text(x.Done ? x.Spent < 1 ? "" : Brain.Ago(x.Spent) : x.Spent < 1 ? Brain.Ago(x.Size) : Brain.Ago(x.Spent) + " / " + Brain.Ago(x.Size), 12, "Soft");
             var g = U.Cols("auto * auto auto").With(chk, name.At(1).M(4, 0, 6, 0), info.At(2)); if (!x.Done && !p.Over) g.Children.Add(U.Bare(U.Icon(open ? "up" : "down", 14, "Soft", 3.4), (open ? "Cerrar " : "Abrir ") + x.Title, () => { openPart = open ? "" : x.Id; FillProjects(); }, 28).At(3).M(3, 0, 0, 0));
             var c = U.Col(g);
-            if (!x.Done && x.Spent >= 1) c.Children.Add(Meter(x.Spent / x.Size, "Well", x.Spent > x.Size ? "Yellow" : "Pink", 5).M(36, 0, 0, 4));
+            if (!x.Done && x.Spent >= 1) c.Children.Add(Meter(x.Spent / x.Size, "Well", "Accent", 5).M(36, 0, 0, 4));
             if (open)
             {
                 string t = x.Title; Action keep = () => { if (t.Trim() != "" && t.Trim() != x.Title) x.Title = t.Trim(); openPart = ""; brain.Save(); FillProjects(); };
@@ -224,7 +225,7 @@ namespace QueHacemosHoy
         }
 
         /// Entra una, sale otra del mismo tamano o mas.
-        void FillSwap(StackPanel col, Project p, Part idea)
+        void FillSwap(Panel col, Project p, Part idea)
         {
             if (idea == null) { projView = ""; FillOverview(col, p); return; }
             if (!Brain.Sizes.Contains(idea.Size)) idea.Size = Brain.Sizes.OrderBy(s => Math.Abs(s - idea.Size)).First();
@@ -242,7 +243,7 @@ namespace QueHacemosHoy
             var r = U.Row(); for (int i = 1; i <= 3; i++) r.Children.Add(new Border { Width = i == n ? 30 : 12, Height = 12, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 5, 0) }.Res(Border.BackgroundProperty, i == n ? "Pink" : i < n ? "TealEdge" : "Hint")); r.VerticalAlignment = VerticalAlignment.Center;
             var x = U.Bare(U.Icon("x", 18, "Ink"), "Dejarlo para después", () => ShowProj(""), 32); return U.Cols("auto * auto").M(4, 0, 0, 7).With(r, U.Text(new[] { "Qué", "Cuánto tiempo", "Las partes" }[n - 1], 17, "Ink", true).At(1).M(8, 0, 0, 0), x.At(2));
         }
-        void FillPlan(StackPanel col, Project p)
+        void FillPlan(Panel col, Project p)
         {
             int n = int.Parse(projView); col.Children.Add(Steps_(n)); var msg = U.Wrap("", 13, "Ink"); msg.Visibility = Visibility.Collapsed; Action save = () => Store.Save(D);
             if (n == 1)
@@ -293,7 +294,7 @@ namespace QueHacemosHoy
         }
 
         // ================= CERRAR =================
-        void FillClose(StackPanel col, Project p)
+        void FillClose(Panel col, Project p)
         {
             int done = p.Parts.Count(x => x.Done); bool full = p.Complete; if (!p.Over) col.Children.Add(BackTo("", "Cerrar el proyecto"));
             col.Children.Add(U.Block(U.Col(Big(Label(p), 21, "OnPink"), U.Wrap("Dijiste: \"" + p.Goal + "\"", 14, "OnPink").M(0, 3, 0, 9), U.Cols("* * *").With(Fact(done + " de " + p.Parts.Count, "partes"), Fact(Brain.Ago(p.Spent), "de trabajo").At(1), Fact(p.Log.Count.ToString(), p.Log.Count == 1 ? "día" : "días").At(2))), "Pink", "PinkEdge", 24, new Thickness(17, 14, 17, 14), 6).M(0, 0, 2, 10));
@@ -308,7 +309,7 @@ namespace QueHacemosHoy
         }
         static FrameworkElement Fact(string a, string b) { return U.Col(U.Text(a, 17, "OnPink", true), U.Text(b, 12.5, "OnPink")); }
 
-        void FillHistory(StackPanel col)
+        void FillHistory(Panel col)
         {
             var old = D.Projects.Where(x => x.Closed != "").Reverse().ToList(); if (old.Count == 0) return; var c = new StackPanel(); double k = brain.Habitual;
             if (k > 0) c.Children.Add(U.Wrap(k > 1.1 ? "Sueles tardar " + Times(k) + ". Los próximos planes ya lo cuentan." : k < .9 ? "Sueles tardar menos de lo que calculas." : "Calculas muy bien: tardas lo que dices.", 13.5, "Ink").M(0, 0, 0, 8));
@@ -333,7 +334,7 @@ namespace QueHacemosHoy
             var icon = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(9 * Theme.Round), Margin = new Thickness(4, 0, 8, 0), Child = U.Icon("flag", 16, "OnPink", 2) }.Res(Border.BackgroundProperty, "Pink");
             var txt = new Button { Template = U.PlainT, Cursor = Cursors.Hand, FocusVisualStyle = null, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = U.Cols("auto *").With(icon, U.Col(name, sub).At(1)) }.Named("Ver proyecto " + Label(p)); txt.Click += (s, e) => OpenProject();
             var g = U.Cols("* auto auto").With(txt, U.Text(end ? "" : met ? "¡Hecho!" : p.Done(Clock.Now) + " / " + p.Mins + " min", 12, "Soft").At(1).M(6, 0, 5, 0));
-            if (!end && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, "Pink"), "Hacer ahora: " + x.Title, () => brain.StartPart(x), 32).At(2));
+            if (!end && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, "Accent"), "Hacer ahora: " + x.Title, () => brain.StartPart(x), 32).At(2));
             return U.Block(g, "Card", "Pink", 15, new Thickness(5, 4, 5, 4), 4).M(0, 0, 2, 6);
         }
         bool ProjectToday { get { var p = brain.Active; return p != null && (p.Over || p.Next == null || p.Due(Clock.Now) || brain.FocusPart != null); } }
