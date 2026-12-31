@@ -4,6 +4,8 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.5.0] - 2026-12-31
+
 ### Nuevo
 - Sección Actividad: cuánto tiempo pasas en cada programa y página, por día y por semana. Viene apagada y todo queda en tu PC.
 - Límites para programas y páginas: por día, durante el foco o en tu horario de trabajo. Tres maneras: solo avisa, pausa o firme.
