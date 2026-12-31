@@ -17,7 +17,7 @@ namespace QueHacemosHoy
     static class Theme
     {
         public static readonly string[] Roles = { "Water", "Card", "Ink", "Pink", "Yellow", "Teal" };
-        public static readonly string[] RoleNames = { "Fondo", "Tarjetas", "Letras", "Principal", "Destacado", "Agenda" };
+        public static string[] RoleNames { get { return new[] { Lang.T("Fondo", "Background"), Lang.T("Tarjetas", "Cards"), Lang.T("Texto", "Text"), Lang.T("Principal", "Primary"), Lang.T("Destacado", "Highlight"), Lang.T("Agenda", "Calendar") }; } }
         public static readonly string[] Palettes = { "Trajinera", "Sakura", "Bosque", "Lavanda", "Papel", "Propio" };
         static readonly Dictionary<string, string> P = new Dictionary<string, string> {
             { "Trajinera", "C9EEF2 FFFFFF 14284B E32662 FFCB2E 2CCBB4|13233F 223A61 F2F8FF E32B66 FFC933 27BFA9" },
@@ -90,6 +90,7 @@ namespace QueHacemosHoy
         public static T Named<T>(this T e, string name) where T : FrameworkElement { System.Windows.Automation.AutomationProperties.SetName(e, name); return e; }
         public static T With<T>(this T p, params UIElement[] kids) where T : Panel { foreach (var k in kids) p.Children.Add(k); return p; }
 
+        public static UIElement Pad(this UIElement e, double top) { var f = (FrameworkElement)e; f.Margin = new Thickness(f.Margin.Left, f.Margin.Top + top, f.Margin.Right, f.Margin.Bottom); return e; }
         public static T Wide<T>(this T e) where T : FrameworkElement { e.SetValue(Masonry.WideProperty, true); return e; }
         public static void Named_(this UIElement e, string name) { System.Windows.Automation.AutomationProperties.SetName(e, name); }
 
@@ -198,10 +199,12 @@ namespace QueHacemosHoy
             { "flag", "F1 M7,3.5 V21 M7,4.5 C11,2 13,7.5 18.5,4.5 V13 C13,16 11,10.5 7,13 Z" }, { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
             { "mini", "M10,4.5 V10 H4.5 M14,19.5 V14 H19.5 M10,10 L4,4 M14,14 L20,20" }, { "grow", "M14,4.5 H19.5 V10 M10,19.5 H4.5 V14 M19.5,4.5 L13.5,10.5 M4.5,19.5 L10.5,13.5" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
+        static readonly Dictionary<string, Geometry> shapes = new Dictionary<string, Geometry>();
+        static Geometry Shape_(string name) { Geometry g; if (!shapes.TryGetValue(name, out g)) { g = Geometry.Parse(Icons[name]); g.Freeze(); shapes[name] = g; } return g; }
         public static Path Icon(string name, double size, string color, double weight = 3)
         {
             var g = Icons[name]; bool solid = g.StartsWith("F1");
-            var p = new Path { Data = Geometry.Parse(g), Width = 24, Height = 24, StrokeThickness = solid ? Math.Min(weight, 2.6) : weight, StrokeLineJoin = PenLineJoin.Round,
+            var p = new Path { Data = Shape_(name), Width = 24, Height = 24, StrokeThickness = solid ? Math.Min(weight, 2.6) : weight, StrokeLineJoin = PenLineJoin.Round,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, LayoutTransform = new ScaleTransform(size / 24, size / 24) };
             p.Res(Shape.StrokeProperty, color); if (solid) p.Res(Shape.FillProperty, color);
             return p;
@@ -268,14 +271,14 @@ namespace QueHacemosHoy
             var v = Text(get() + unit, 15, "Ink", true); v.Width = 62; v.TextAlignment = TextAlignment.Center;
             Action<int> go = d => { set(Math.Max(min, Math.Min(max, get() + d))); v.Text = get() + unit; Bump(v); };
             return Cols("* auto").With(Text(label, 14), Row(
-                Btn(Icon("minus", 16, "Ink", 4), "Well", "CardEdge", () => go(-step), 11, 34, 34).Named("Menos " + label), v,
-                Btn(Icon("plus", 16, "Ink", 4), "Well", "CardEdge", () => go(step), 11, 34, 34).Named("Más " + label)).At(1)).M(0, 3, 0, 3);
+                Btn(Icon("minus", 16, "Ink", 4), "Well", "CardEdge", () => go(-step), 11, 34, 34).Named(Lang.T("Bajar ", "Decrease: ") + label), v,
+                Btn(Icon("plus", 16, "Ink", 4), "Well", "CardEdge", () => go(step), 11, 34, 34).Named(Lang.T("Subir ", "Increase: ") + label)).At(1)).M(0, 3, 0, 3);
         }
         public static WrapPanel Chips(IEnumerable<string> names, Func<int, bool> on, Action<int> click)
         {
             var w = new WrapPanel(); var all = names.ToList(); var btns = new List<Button>();
             Action paint = () => { for (int i = 0; i < btns.Count; i++) { btns[i].Res(Button.BackgroundProperty, on(i) ? "Yellow" : "Well").Res(Button.BorderBrushProperty, on(i) ? "YellowEdge" : "CardEdge");
-                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "OnYellow" : "Ink"); btns[i].Named(all[i] + (on(i) ? ", elegido" : "")); } };
+                ((TextBlock)btns[i].Content).Res(TextBlock.ForegroundProperty, on(i) ? "OnYellow" : "Ink"); btns[i].Named(all[i] + (on(i) ? Lang.T(", elegido", ", selected") : "")); } };
             for (int i = 0; i < all.Count; i++) { int k = i; var b = TextBtn(all[i], "Well", "CardEdge", "Ink", () => { click(k); paint(); Bump(btns[k], 1.12); }, 34, 13); b.Padding = new Thickness(11, 0, 11, 0); b.M(0, 0, 6, 6); btns.Add(b); w.Children.Add(b); }
             paint(); return w;
         }
@@ -285,12 +288,12 @@ namespace QueHacemosHoy
             Color c0; Theme.TryHex(hex, out c0); double h, sat, v; ToHsv(c0, out h, out sat, out v); const double W = 292, H = 116;
             var hue = new SolidColorBrush(FromHsv(h, 1, 1));
             var dot = new Ellipse { Width = 18, Height = 18, Stroke = Brushes.White, StrokeThickness = 3, IsHitTestVisible = false }; var ring = new Ellipse { Width = 20, Height = 20, Stroke = Brushes.White, StrokeThickness = 4, IsHitTestVisible = false };
-            var sq = new Canvas { Width = W, Height = H, Cursor = Cursors.Cross, HorizontalAlignment = HorizontalAlignment.Left }.Named("Tono y luz").With(
+            var sq = new Canvas { Width = W, Height = H, Cursor = Cursors.Cross, HorizontalAlignment = HorizontalAlignment.Left }.Named(Lang.T("Tono y luz", "Shade")).With(
                 new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = hue }, new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = new LinearGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255), 0) },
                 new Rectangle { Width = W, Height = H, RadiusX = 12, RadiusY = 12, Fill = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90) }, dot);
             var rain = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) }; for (int i = 0; i <= 6; i++) rain.GradientStops.Add(new GradientStop(FromHsv(i * 60 % 360, 1, 1), i / 6.0));
-            var bar = new Canvas { Width = W, Height = 20, Margin = new Thickness(0, 9, 0, 9), Cursor = Cursors.SizeWE, HorizontalAlignment = HorizontalAlignment.Left }.Named("Matiz").With(new Rectangle { Width = W, Height = 20, RadiusX = 10, RadiusY = 10, Fill = rain }, ring);
-            var tb = new TextBox { Text = hex, MaxLength = 7 }; bool mine = false; var box = Input(tb, "Código del color", 38); ((UIElement)box.Children[1]).Visibility = Visibility.Collapsed;
+            var bar = new Canvas { Width = W, Height = 20, Margin = new Thickness(0, 9, 0, 9), Cursor = Cursors.SizeWE, HorizontalAlignment = HorizontalAlignment.Left }.Named(Lang.T("Matiz", "Hue")).With(new Rectangle { Width = W, Height = 20, RadiusX = 10, RadiusY = 10, Fill = rain }, ring);
+            var tb = new TextBox { Text = hex, MaxLength = 7 }; bool mine = false; var box = Input(tb, Lang.T("Código del color", "Color code"), 38); ((UIElement)box.Children[1]).Visibility = Visibility.Collapsed;
             Action place = () => { var c = FromHsv(h, sat, v); hue.Color = FromHsv(h, 1, 1); dot.Fill = new SolidColorBrush(c); ring.Fill = new SolidColorBrush(FromHsv(h, 1, 1)); Canvas.SetLeft(dot, sat * W - 9); Canvas.SetTop(dot, (1 - v) * H - 9); Canvas.SetLeft(ring, h / 360 * (W - 20)); };
             Action push = () => { place(); mine = true; tb.Text = Theme.Hex(FromHsv(h, sat, v)); mine = false; set(tb.Text); };
             Drag(sq, p => { sat = Clamp(p.X / W); v = 1 - Clamp(p.Y / H); push(); }); Drag(bar, p => { h = Math.Min(359.9, Clamp((p.X - 10) / (W - 20)) * 360); push(); });
@@ -338,6 +341,15 @@ namespace QueHacemosHoy
     /// Letras infladas: contorno redondo del mismo color, y cada letra rebota por su cuenta.
     class BubbleText : Canvas
     {
+        // Cada letra se calcula una sola vez por tamano y fuente.
+        class Glyph { public Geometry G; public double W; }
+        static readonly Dictionary<string, Glyph> glyphs = new Dictionary<string, Glyph>();
+        static Glyph Draw(char c, double size)
+        {
+            var k = c + "|" + size + "|" + U.Fat.Source + "|" + U.FatW.ToOpenTypeWeight(); Glyph g; if (glyphs.TryGetValue(k, out g)) return g; if (glyphs.Count > 600) glyphs.Clear();
+            var ft = new FormattedText(c.ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(U.Fat, FontStyles.Normal, U.FatW, FontStretches.Normal), size, Brushes.Black, 1.0);
+            g = new Glyph { G = ft.BuildGeometry(new Point(0, -size * .1)), W = ft.WidthIncludingTrailingWhitespace }; g.G.Freeze(); return glyphs[k] = g;
+        }
         readonly double size; readonly string color; string text = "";
         public BubbleText(string t, double sz, string clr) { size = sz; color = clr; Height = sz * 1.18; HorizontalAlignment = HorizontalAlignment.Left; Set(t, false); }
         public string Text { get { return text; } }
@@ -350,16 +362,15 @@ namespace QueHacemosHoy
             double x = size * .05;
             for (int i = 0; i < t.Length; i++)
             {
-                var ft = new FormattedText(t[i].ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                    new Typeface(U.Fat, FontStyles.Normal, U.FatW, FontStretches.Normal), size, Brushes.Black, 1.0);
+                var ft = Draw(t[i], size);
                 if (!same || old[i] != t[i])
                 {
-                    var p = new Path { Data = ft.BuildGeometry(new Point(0, -size * .1)), StrokeThickness = U.Puff ? size * .075 : 0, StrokeLineJoin = PenLineJoin.Round, Height = size * 1.2, Width = Math.Max(1, ft.WidthIncludingTrailingWhitespace) };
+                    var p = new Path { Data = ft.G, StrokeThickness = U.Puff ? size * .075 : 0, StrokeLineJoin = PenLineJoin.Round, Height = size * 1.2, Width = Math.Max(1, ft.W) };
                     p.Res(Shape.FillProperty, color).Res(Shape.StrokeProperty, color); Canvas.SetLeft(p, x);
                     if (same) { Children.RemoveAt(i); Children.Insert(i, p); if (bounce) U.Bump(p, 1.3); } else Children.Add(p);
                 }
                 else Canvas.SetLeft(Children[i], x);
-                x += ft.WidthIncludingTrailingWhitespace + (U.Puff ? size * .035 : 0);
+                x += ft.W + (U.Puff ? size * .035 : 0);
             }
             Width = x;
         }

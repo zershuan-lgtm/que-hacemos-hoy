@@ -44,10 +44,10 @@ namespace QueHacemosHoy
         bool breakWarned;
         string day = Clock.Today;
 
-        public readonly Weather Sky;
+        public readonly Weather Sky; public readonly Activity Act; public Action<string, DateTime> OpenActivity = (v, d) => { };
         public Brain(Data d, Agenda a)
         {
-            D = d; Agenda = a; Sky = new Weather(d);
+            D = d; Agenda = a; Sky = new Weather(d); Act = new Activity(this);
             RollDay();
         }
 
@@ -72,7 +72,7 @@ namespace QueHacemosHoy
             if (title == "") return null;
             var t = new TaskItem { Title = title, Day = Clock.Today };
             // "llamar a Ana 18:30" o "... a las 18:30" ya trae su recordatorio
-            var m = System.Text.RegularExpressions.Regex.Match(title, @"^(.+?)\s+(?:a\s+las?\s+)?([01]?\d|2[0-3]):([0-5]\d)$");
+            var m = System.Text.RegularExpressions.Regex.Match(title, @"^(.+?)\s+(?:a\s+las?\s+|at\s+)?([01]?\d|2[0-3]):([0-5]\d)$");
             if (m.Success) { t.Title = m.Groups[1].Value; t.At = m.Groups[2].Value.PadLeft(2, '0') + ":" + m.Groups[3].Value; }
             D.Tasks.Add(t); Touch(); Save();
             return t;
@@ -87,7 +87,7 @@ namespace QueHacemosHoy
             if (t.Done)
             {
                 if (D.Tasks.All(x => x.Done) && D.Tasks.Count > 1)
-                    Show(new Notice { Key = "todo", Title = "¡Lo hiciste todo!", Body = "La lista de hoy quedó en cero.", MaxLevel = 0, AutoCloseSec = 15 });
+                    Show(new Notice { Key = "todo", Title = Lang.T("Lista completa", "List complete"), Body = Lang.T("No quedan tareas para hoy.", "No tasks left for today."), MaxLevel = 0, AutoCloseSec = 15 });
             }
             Save();
         }
@@ -148,7 +148,7 @@ namespace QueHacemosHoy
                 Dismiss("h:" + h.Id);
                 if (streak % 7 == 0 && h.Shields < 2) { h.Shields++; h.ShieldDay = key; }
                 if (streak == 3 || streak % 7 == 0)
-                    Show(new Notice { Key = "racha", Title = "¡" + streak + " seguidas!", Body = h.Title + (h.ShieldDay == key ? ". Ganaste un escudo: te cubre un día que no puedas." : ". Ya le estás agarrando el ritmo."), MaxLevel = 0, AutoCloseSec = 20 });
+                    Show(new Notice { Key = "racha", Title = streak + Lang.T(" seguidas", " in a row"), Body = h.Title + (h.ShieldDay == key ? Lang.T(". Ganaste un escudo: cubre un día sin hacerla.", ". You earned a shield: it covers one missed day.") : "."), MaxLevel = 0, AutoCloseSec = 20 });
             }
             else if (kept && !h.Kept(now) && h.ShieldDay == key) { h.ShieldDay = ""; h.Shields = Math.Max(0, h.Shields - 1); }
         }
@@ -180,6 +180,7 @@ namespace QueHacemosHoy
         public static int XpFor(int level) { return (level - 1) * 60 + 15 * (level - 1) * (level - 2); }
         public int Level { get { int l = 1; while (D.Xp >= XpFor(l + 1)) l++; return l; } }
         public double LevelPart { get { int l = Level; return (D.Xp - XpFor(l)) / (double)(XpFor(l + 1) - XpFor(l)); } }
+        public string PointsLeft { get { int l = Level, n = XpFor(l + 1) - D.Xp; return Lang.En ? n + (n == 1 ? " point" : " points") + " to level " + (l + 1) + "." : (n == 1 ? "Falta 1 punto" : "Faltan " + n + " puntos") + " para el nivel " + (l + 1) + "."; } }
         void Win(int n) { if (D.WinsDay != Clock.Today) { D.WinsDay = Clock.Today; D.WinsToday = 0; } D.WinsToday = Math.Max(0, D.WinsToday + n); }
         void Gain(int n)
         {
@@ -187,7 +188,7 @@ namespace QueHacemosHoy
             int was = Level; D.Xp = Math.Max(0, D.Xp + n);
             if (n > 0 && Gained != null && D.S.Game) Gained(n);
             int l = Level; if (l <= was || !D.S.Game) return;
-            Show(new Notice { Key = "nivel", Title = "¡Nivel " + l + "!", Body = "Cada cosa que terminas suma. Mira hasta dónde llegaste.", MaxLevel = 1, AutoCloseSec = 60 }.Add("¡Vamos!", () => { }));
+            Show(new Notice { Key = "nivel", Title = Lang.T("Nivel ", "Level ") + l, Body = PointsLeft, MaxLevel = 1, AutoCloseSec = 60 }.Add(Lang.T("Entendido", "OK"), () => { }));
         }
 
         void RollDay()
@@ -282,7 +283,7 @@ namespace QueHacemosHoy
                 // Lo dificil era arrancar: ofrece seguir en vez de cortar.
                 D.Phase = Phase.Idle; if (FocusTask != null || part != null) Gain(5);
                 int more = Math.Max(5, D.S.FocusMin - 5); if (hb != null) more = Math.Max(1, Math.Min(more, hb.Minutes - hb.Done(Clock.Now)));
-                Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡Ya arrancaste!", Body = "Eso era lo difícil. ¿Seguimos un rato?" }.Add("Seguir " + more + " min", () => StartPhase(Phase.Focus, more)).Add("Paro aquí", () => { D.FocusHabit = D.FocusPart = ""; Save(); }));
+                Show(new Notice { Key = "timer", Kind = Kind.Timer, Title = Lang.T("Se terminó el tiempo", "Time's up"), Body = part != null ? part.Title : hb != null ? hb.Title : FocusTask != null ? FocusTask.Title : Lang.T("Foco", "Focus") }.Add(Lang.T("Seguir ", "Continue ") + more + " min", () => StartPhase(Phase.Focus, more)).Add(Lang.T("Terminar", "Stop"), () => { D.FocusHabit = D.FocusPart = ""; Save(); }));
                 Save(); return;
             }
             if (was == Phase.Focus)
@@ -293,9 +294,9 @@ namespace QueHacemosHoy
                 var mins = (int)Minutes(next);
                 D.Phase = Phase.Idle;
                 if (D.S.AutoStart) StartPhase(next);
-                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¡A descansar!",
-                    Body = (next == Phase.Long ? "Te ganaste uno largo: " : "") + mins + " min. Estira las piernas y toma agua." };
-                if (D.S.AutoStart) n.Add("¡Voy!", () => { }); else n.Add("Descansar", () => StartPhase(next)).Add("5 min más", () => StartPhase(Phase.Focus, 5));
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = Lang.T("Fin del foco", "Focus finished"),
+                    Body = (next == Phase.Long ? Lang.T("Descanso largo: ", "Long break: ") : Lang.T("Descanso: ", "Break: ")) + mins + " min." };
+                if (D.S.AutoStart) n.Add(Lang.T("Entendido", "OK"), () => { }); else n.Add(Lang.T("Descansar", "Start break"), () => StartPhase(next)).Add(Lang.T("5 min más", "5 more min"), () => StartPhase(Phase.Focus, 5));
                 Show(n);
             }
             else
@@ -303,9 +304,9 @@ namespace QueHacemosHoy
                 D.Phase = Phase.Idle;
                 var t = hb != null || part != null ? null : TopTask;
                 if (D.S.AutoStart) StartPhase(Phase.Focus);
-                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = "¿Volvemos?", Body = part != null ? "Toca: " + part.Title : hb != null ? "Toca: " + hb.Title : t == null ? "Se terminó el descanso." : "Toca: " + Say(t) };
-                if (D.S.AutoStart) n.Add("¡Voy!", () => { });
-                else n.Add("Empezar", () => { if (part != null && !part.Done) { StartPart(part); return; } if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add("5 min más", () => StartPhase(Phase.Short, 5));
+                var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = Lang.T("Fin del descanso", "Break finished"), Body = part != null ? Lang.T("Sigue: ", "Next: ") + part.Title : hb != null ? Lang.T("Sigue: ", "Next: ") + hb.Title : t == null ? Lang.T("No quedan tareas pendientes.", "No pending tasks.") : Lang.T("Sigue: ", "Next: ") + Say(t) };
+                if (D.S.AutoStart) n.Add(Lang.T("Entendido", "OK"), () => { });
+                else n.Add(Lang.T("Empezar", "Start"), () => { if (part != null && !part.Done) { StartPart(part); return; } if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add(Lang.T("5 min más", "5 more min"), () => StartPhase(Phase.Short, 5));
                 Show(n);
             }
             Save();
@@ -420,12 +421,12 @@ namespace QueHacemosHoy
             Action fill = () =>
             {
                 var mins = (e.Start - Clock.Now).TotalMinutes;
-                n.Title = mins > 0.7 ? "En " + Ago(mins - 0.3) : mins > -1 ? "¡Ya empieza!" : "¡Ya empezó!";
+                n.Title = mins > 0.7 ? Lang.T("En ", "In ") + Ago(mins - 0.3) : mins > -1 ? Lang.T("Empieza ahora", "Starting now") : Lang.T("Ya empezó", "Already started");
                 if (near == mins <= 6) return;
                 near = mins <= 6; n.Actions = new List<NoticeAction>();
-                if (e.Link != "" && mins <= 6) n.Add("Entrar", () => OpenLink(e.Link)); else n.Add("Ya lo vi", () => { });
-                if (mins > 6) n.Add("En 5 min", () => Snooze("ev:" + e.Key, 5));
-                else if (e.Link != "") n.Add("Ya lo vi", () => { });
+                if (e.Link != "" && mins <= 6) n.Add(Lang.T("Entrar", "Join"), () => OpenLink(e.Link)); else n.Add(Lang.T("Entendido", "OK"), () => { });
+                if (mins > 6) n.Add(Lang.T("Avisar en 5 min", "Remind in 5 min"), () => Snooze("ev:" + e.Key, 5));
+                else if (e.Link != "") n.Add(Lang.T("Entendido", "OK"), () => { });
             };
             fill(); n.Refresh = () => { var t = n.Title; var a = n.Actions; fill(); if (t != n.Title || a != n.Actions) Fire(NoticeChanged); };
             Show(n);
@@ -455,26 +456,26 @@ namespace QueHacemosHoy
                 else if (s >= 2 && h.Rescued != day && now.Hour >= 20 && now.Hour < 23 && Current == null && !Calm && !D.Running)
                 {
                     h.Rescued = day; Store.Save(D);
-                    var n = new Notice { Key = "h:" + h.Id, Title = "Tu racha de " + s, Body = h.Title + (h.Shields > 0 ? ". Hoy puedes hacerla o dejar que la cubra un escudo." : h.Minutes > 5 ? ". Con 5 min la mantienes." : ". Todavía hay tiempo."), MaxLevel = 1, AutoCloseSec = 180 };
-                    if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else n.Add("Solo " + h.Mini + " min", () => StartHabit(h, h.Mini));
-                    Show(n.Add("Hoy no", () => { }));
+                    var n = new Notice { Key = "h:" + h.Id, Title = Lang.T("Racha: ", "Streak: ") + s, Body = h.Title + (h.Shields > 0 ? Lang.T(". Puedes hacerla hoy o dejar que la cubra un escudo.", ". Do it today or let a shield cover it.") : h.Minutes > 5 ? Lang.T(". Con 5 min se mantiene.", ". 5 min keeps it going.") : Lang.T(". Falta hacerla hoy.", ". Not done yet today.")), MaxLevel = 1, AutoCloseSec = 180 };
+                    if (h.Minutes == 0) n.Add(Lang.T("Hecha", "Done"), () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else n.Add(Lang.T("Solo ", "Just ") + h.Mini + " min", () => StartHabit(h, h.Mini));
+                    Show(n.Add(Lang.T("Hoy no", "Not today"), () => { }));
                 }
             }
         }
         void ShowTask(TaskItem t)
         {
-            Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = "Son las " + Clock.Now.ToString("HH:mm"), Body = "Toca: " + Say(t), Expires = Clock.Now.AddHours(2) }
-                .Add("Empezar", () => FocusOn(t)).Add("En 10 min", () => Snooze("t:" + t.Id, 10)));
+            Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = (Clock.Now.Hour % 12 == 1 ? Lang.T("Es la ", "It's ") : Lang.T("Son las ", "It's ")) + Clock.Now.ToString("HH:mm"), Body = Say(t), Expires = Clock.Now.AddHours(2) }
+                .Add(Lang.T("Empezar", "Start"), () => FocusOn(t)).Add(Lang.T("Avisar en 10 min", "Remind in 10 min"), () => Snooze("t:" + t.Id, 10)));
         }
         void ShowHabit(Habit h)
         {
             int s = h.Streak;
-            var n = new Notice { Key = "h:" + h.Id, Kind = Kind.Timer, Title = h.Title, Body = s > 0 ? "Llevas " + s + (s == 1 ? " vez." : " seguidas.") + (h.Minutes > 5 ? " Con 5 min ya cuenta." : "") : h.Minutes > 5 ? "Con 5 min ya cuenta." : "Es la hora que elegiste.", Expires = Clock.Now.AddHours(3) };
-            if (h.Minutes == 0) n.Add("Ya lo hice", () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else { n.Add("Empezar", () => StartHabit(h)); if (h.Minutes > 5) n.Add("Solo 5", () => StartHabit(h, 5)); }
-            Show(n.Add("En 10 min", () => Snooze("h:" + h.Id, 10)));
+            var n = new Notice { Key = "h:" + h.Id, Kind = Kind.Timer, Title = h.Title, Body = (s > 0 ? Lang.T("Racha: ", "Streak: ") + s + ". " : "") + (h.Minutes > 5 ? Lang.T("Con 5 min cuenta.", "5 min is enough to count.") : s > 0 ? "" : Lang.T("Recordatorio de las ", "Reminder set for ") + h.At + "."), Expires = Clock.Now.AddHours(3) };
+            if (h.Minutes == 0) n.Add(Lang.T("Hecha", "Done"), () => { if (!h.Kept(Clock.Now)) ToggleHabit(h); }); else { n.Add(Lang.T("Empezar", "Start"), () => StartHabit(h)); if (h.Minutes > 5) n.Add(Lang.T("Solo 5", "Just 5"), () => StartHabit(h, 5)); }
+            Show(n.Add(Lang.T("Avisar en 10 min", "Remind in 10 min"), () => Snooze("h:" + h.Id, 10)));
         }
         /// Con pasos, nombra el que toca: es mas facil arrancar por ahi.
-        static string Say(TaskItem t) { return t.Next == null ? t.Title : t.Title + ". Empieza por: " + t.Next.Title; }
+        static string Say(TaskItem t) { return t.Next == null ? t.Title : t.Title + Lang.T(". Primer paso pendiente: ", ". Next step: ") + t.Next.Title; }
 
         void Greet()
         {
@@ -482,8 +483,8 @@ namespace QueHacemosHoy
             if (!D.Welcomed)
             {
                 D.Welcomed = true; D.GreetedDay = day;
-                Show(new Notice { Key = "hola", Title = "¡Hola!", Body = "Te aviso lo que se viene. ¿Conectamos tu calendario?", MaxLevel = 1 }
-                    .Add("Conectar", () => OpenSettings()).Add("Después", () => { }));
+                Show(new Notice { Key = "hola", Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Body = Lang.T("Conecta tu calendario para recibir un aviso antes de cada evento.", "Connect your calendar to get an alert before each event."), MaxLevel = 1 }
+                    .Add(Lang.T("Conectar", "Connect"), () => OpenSettings()).Add(Lang.T("Ahora no", "Not now"), () => { }));
                 Store.Save(D); return;
             }
             // Espera a la primera lectura del calendario para no saludar con datos incompletos.
@@ -493,10 +494,10 @@ namespace QueHacemosHoy
                 D.GreetedDay = day; Store.Save(D);
                 var evs = Agenda.Day(now).Where(e => !e.AllDay && e.Start > now).ToList();
                 var pend = D.Tasks.Count(t => !t.Done);
-                var body = evs.Count == 0 ? "Sin reuniones por delante." : (evs.Count == 1 ? "Una cosa en agenda" : evs.Count + " cosas en agenda") + ", la primera a las " + evs[0].Start.ToString("HH:mm") + ".";
-                if (pend > 0) body += pend == 1 ? " Y una tarea pendiente." : " Y " + pend + " tareas pendientes.";
-                if (Sky.Line != "") body = Sky.Line + " " + body;
-                Show(new Notice { Key = "hola", Title = "¿Qué hacemos hoy?", Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver el día", () => OpenWidget()));
+                var says = new List<string>(); if (Sky.Line != "") says.Add(Sky.Line);
+                if (evs.Count > 0) says.Add(Lang.N(evs.Count, "evento", "eventos", "event", "events") + (evs.Count == 1 ? Lang.T(", a las ", ", at ") : Lang.T(", el primero a las ", ", the first at ")) + evs[0].Start.ToString("HH:mm") + "."); else if (Agenda.Connected && Agenda.Error == "") says.Add(Lang.T("Hoy no quedan eventos.", "No more events today."));
+                says.Add(pend == 0 ? Lang.T("Sin tareas pendientes.", "No pending tasks.") : Lang.N(pend, "tarea pendiente", "tareas pendientes", "pending task", "pending tasks") + "."); var body = string.Join(" ", says);
+                Show(new Notice { Key = "hola", Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Abrir", "Open"), () => OpenWidget()));
             }
             if (D.TomorrowDay != day && now.Hour >= 18 && now.Hour < 23 && !UserAway && Current == null && !Calm)
             {
@@ -505,8 +506,8 @@ namespace QueHacemosHoy
                 if (tm.Count > 0)
                 {
                     var f = tm.FirstOrDefault(e => !e.AllDay) ?? tm[0];
-                    Show(new Notice { Key = "manana", Title = tm.Count == 1 ? "Mañana: 1 cosa" : "Mañana: " + tm.Count + " cosas",
-                        Body = f.Title + (f.AllDay ? " (todo el día)" : " · " + f.Start.ToString("HH:mm")), MaxLevel = 1, AutoCloseSec = 120 }.Add("Ver semana", () => OpenWidget()));
+                    Show(new Notice { Key = "manana", Title = Lang.T("Mañana: ", "Tomorrow: ") + Lang.N(tm.Count, "evento", "eventos", "event", "events"),
+                        Body = f.Title + (f.AllDay ? Lang.T(" (todo el día)", " (all day)") : " · " + f.Start.ToString("HH:mm")), MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Abrir", "Open"), () => OpenWidget()));
                 }
             }
         }
@@ -517,10 +518,10 @@ namespace QueHacemosHoy
             var h = Clock.Now.Hour;
             if (Current != null || Calm || UserAway || D.Running || h < 8 || h >= 22 || Boredom < 1) return;
             var t = TopTask;
-            var n = new Notice { Key = "nag", Title = "¿En qué andamos?", MaxLevel = 3, AutoCloseSec = 180 };
-            if (t != null) { n.Body = "¿Le damos a \"" + t.Title + "\"?" + (t.Next == null ? "" : " Empieza por: " + t.Next.Title); n.Add("Solo 5 min", () => FocusOn(t, 5)); }
-            else { n.Body = "No hay nada anotado para hoy."; n.Add("Anotar algo", () => OpenWidget()); }
-            n.Add("Ahora no", () => nagBackoff = Math.Min(4, nagBackoff * 2));
+            var n = new Notice { Key = "nag", Title = t == null ? Lang.T("Sin tareas para hoy", "No tasks for today") : Lang.T("Siguiente tarea", "Next task"), MaxLevel = 3, AutoCloseSec = 180 };
+            if (t != null) { n.Body = Say(t); n.Add(Lang.T("Empezar 5 min", "Start 5 min"), () => FocusOn(t, 5)); }
+            else { n.Body = Lang.T("Puedes agregar una desde el panel.", "You can add one from the panel."); n.Add(Lang.T("Abrir", "Open"), () => OpenWidget()); }
+            n.Add(Lang.T("Ahora no", "Not now"), () => nagBackoff = Math.Min(4, nagBackoff * 2));
             Show(n);
         }
 
@@ -529,7 +530,7 @@ namespace QueHacemosHoy
         public void Tick()
         {
             var gone = Clock.Now - lastTick; lastTick = Clock.Now;
-            if (Store.Failed && !warned) { warned = true; Show(new Notice { Key = "disco", Title = "No pude guardar", Body = "Sigo probando. Revisa que el disco tenga espacio.", MaxLevel = 1 }.Add("Entendido", () => { })); }
+            if (Store.Failed && !warned) { warned = true; Show(new Notice { Key = "disco", Title = Lang.T("No se pudo guardar", "Couldn't save"), Body = Lang.T("Se reintenta automáticamente. Revisa que haya espacio en el disco.", "Retrying automatically. Check that the disk has free space."), MaxLevel = 1 }.Add(Lang.T("Entendido", "OK"), () => { })); }
             if (Store.Failed) Store.Save(D); else warned = false;
             if (Clock.Today != day) { RollDay(); Save(); }
             if (UserAway && Current == null || gone.TotalMinutes > 2) LastTouch += gone;  // si no estas, o la PC dormia, no se aburre
@@ -538,13 +539,13 @@ namespace QueHacemosHoy
                 if (Resting && !breakWarned && SecondsLeft <= 60)
                 {
                     breakWarned = true;
-                    Show(new Notice { Key = "timer", Title = "Queda 1 minuto", Body = "Ve cerrando el descanso.", MaxLevel = 0, AutoCloseSec = 15 });
+                    Show(new Notice { Key = "timer", Title = Lang.T("Queda 1 minuto", "1 minute left"), Body = Lang.T("Descanso", "Break"), MaxLevel = 0, AutoCloseSec = 15 });
                 }
                 if (SecondsLeft <= 0) { var end = new DateTime(D.EndTicks); if ((Clock.Now - end).TotalMinutes > 10) EndedAway(end); else PhaseEnded(); }
             }
             Remind(); RemindMine(); RemindProject();
             Wake();
-            Greet(); Nag(); Escalate();
+            Act.Tick(); Greet(); Act.Summaries(); Nag(); Escalate();
             Agenda.Poll(); Sky.Poll();
             Fire(Ticked);
         }

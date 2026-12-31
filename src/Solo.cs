@@ -26,18 +26,18 @@ namespace QueHacemosHoy
                 var s = x; var box = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(6 * Theme.Round), BorderThickness = new Thickness(2.4) }
                     .Res(Border.BorderBrushProperty, s.Done ? "TealEdge" : ink == "Ink" ? "Hint" : ink).Res(Border.BackgroundProperty, s.Done ? "TealEdge" : "Card");
                 if (s.Done) box.Child = U.Icon("check", 12, "OnEdge", 5);
-                var chk = U.Bare(box, (s.Done ? "Desmarcar paso " : "Completar paso ") + s.Title, () =>
+                var chk = U.Bare(box, (s.Done ? Lang.T("Desmarcar paso ", "Uncheck step ") : Lang.T("Completar paso ", "Complete step ")) + s.Title, () =>
                 {
                     if (!s.Done) { Sound.Play("listo", D.S.Tone, D.S.Volume * 6 / 10); confetti.Burst(box.TranslatePoint(new Point(9, 9), confetti), 12, .7); }
                     brain.ToggleStep(t, s);
                 }, 26); chk.ToolTip = null;
                 var name = U.Text(s.Title, 13, ink).M(5, 0, 4, 0); name.ToolTip = s.Title; if (s.Done) { name.TextDecorations = TextDecorations.Strikethrough; name.Opacity = .65; }
-                var r = U.Cols("auto * auto").With(chk, name.At(1)); if (open) r.Children.Add(U.Bare(U.Icon("x", 12, ink, 3.4), "Quitar paso " + s.Title, () => brain.RemoveStep(t, s), 24).At(2));
+                var r = U.Cols("auto * auto").With(chk, name.At(1)); if (open) r.Children.Add(U.Bare(U.Icon("x", 12, ink, 3.4), Lang.T("Quitar paso ", "Remove step ") + s.Title, () => brain.RemoveStep(t, s), 24).At(2));
                 c.Children.Add(r);
             }
             if (open)
             {
-                stepBox = new TextBox { MaxLength = 120, Text = stepDraft }; var tb = stepBox; var box = U.Input(tb, t.Steps.Count == 0 ? "¿Cuál es el primer paso, bien chiquito?" : "¿Y después?", 36);
+                stepBox = new TextBox { MaxLength = 120, Text = stepDraft }; var tb = stepBox; var box = U.Input(tb, t.Steps.Count == 0 ? Lang.T("Primer paso", "First step") : Lang.T("Siguiente paso", "Next step"), 36);
                 if (stepDraft != "") ((UIElement)box.Children[1]).Visibility = Visibility.Collapsed;
                 tb.TextChanged += (s, e) => { if (tb == stepBox) stepDraft = tb.Text; };
                 tb.KeyDown += (s, e) =>
@@ -65,47 +65,47 @@ namespace QueHacemosHoy
             if (h == null && t == null && fp == null)
             {
                 var tb = new TextBox { MaxLength = 160 }; tb.KeyDown += (s, e) => { if (e.Key == Key.Enter) brain.AddTask(tb.Text); };
-                col.Children.Add(U.Wrap(D.Tasks.Count > 0 ? "¡No queda nada! Puedes parar, o sumar una cosa más." : "¿Cuál es la única cosa de ahora?", 19, "Ink").M(2, 8, 2, 12)); col.Children.Add(U.Input(tb, "Escríbela y pulsa Enter"));
+                col.Children.Add(U.Wrap(D.Tasks.Count > 0 ? Lang.T("Todo hecho", "All done") : Lang.T("Sin tareas para hoy", "No tasks for today"), 19, "Ink").M(2, 8, 2, 12)); col.Children.Add(U.Input(tb, Lang.T("Nueva tarea", "New task")));
             }
             else
             {
                 var name = U.Wrap(fp != null ? fp.Title : h != null ? h.Title : t.Title, 21, "Ink"); name.FontFamily = U.Fat; name.FontWeight = U.FatW; name.TextAlignment = TextAlignment.Center; name.MaxHeight = 84; name.TextTrimming = TextTrimming.CharacterEllipsis; name.ToolTip = name.Text;
                 col.Children.Add(name.M(4, 2, 4, 8));
-                if (fp != null) { var ap = brain.Active; var where = U.Text(Label(ap) + ", " + (ap.DaysLeft == 1 ? "último día" : "quedan " + ap.DaysLeft + " días"), 13, "Soft"); where.HorizontalAlignment = HorizontalAlignment.Center; col.Children.Add(where.M(4, -4, 4, 9)); }
+                if (fp != null) { var ap = brain.Active; var where = U.Text(Label(ap) + ", " + Brain.DaysSay(ap).ToLower(), 13, "Soft"); where.HorizontalAlignment = HorizontalAlignment.Center; col.Children.Add(where.M(4, -4, 4, 9)); }
                 if (t != null)
                 {
                     // Solo el paso que toca: los demas distraen.
-                    var s = t.Next; if (s != null) col.Children.Add(U.Block(U.Cols("auto *").With(SoloStep(t, s), U.Col(U.Text("Paso " + (t.Steps.IndexOf(s) + 1) + " de " + t.Steps.Count, 12, "Soft"), U.Wrap(s.Title, 15, "Ink")).At(1).M(8, 0, 0, 0)), "Card", "CardEdge", 16, new Thickness(8, 6, 12, 7), 4).M(0, 0, 0, 10));
+                    var s = t.Next; if (s != null) col.Children.Add(U.Block(U.Cols("auto *").With(SoloStep(t, s), U.Col(U.Text(Lang.T("Paso ", "Step ") + (t.Steps.IndexOf(s) + 1) + Lang.T(" de ", " of ") + t.Steps.Count, 12, "Soft"), U.Wrap(s.Title, 15, "Ink")).At(1).M(8, 0, 0, 0)), "Card", "CardEdge", 16, new Thickness(8, 6, 12, 7), 4).M(0, 0, 0, 10));
                 }
                 soloPie = new PieClock { Width = 178, Height = 178, HorizontalAlignment = HorizontalAlignment.Center }; soloDigits = new BubbleText("00:00", 50, "OnPink") { HorizontalAlignment = HorizontalAlignment.Center };
                 var row = U.Row(); row.HorizontalAlignment = HorizontalAlignment.Center;
-                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 4.5), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (fp != null) brain.StartPart(fp); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 46, 70).Named(D.Running ? "Pausar" : "Empezar"));
-                if (D.Phase == Phase.Idle) { var five = U.TextBtn("Solo 5", "Rose", "PinkEdge", "Dark", () => { if (fp != null) brain.StartPart(fp, 5); else if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 46).Named("Solo 5 minutos"); row.Children.Add(five.M(8, 0, 0, 0)); }
-                else { row.Children.Add(Small("+5", "Cinco minutos más", () => brain.AddMinutes(5)).M(8, 0, 0, 0)); if (brain.Resting) row.Children.Add(U.Btn(U.Icon("stop", 18, "Dark"), "Rose", "PinkEdge", () => brain.Stop(), 14, 42, 44).Named("Terminar descanso").M(8, 0, 0, 0)); }
+                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 24, "OnYellow", 4.5), "Yellow", "YellowEdge", () => { if (D.Phase != Phase.Idle) brain.PlayPause(); else if (fp != null) brain.StartPart(fp); else if (h != null) brain.StartHabit(h); else brain.FocusOn(t); }, 15, 46, 70).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")));
+                if (D.Phase == Phase.Idle) { var five = U.TextBtn(Lang.T("Solo 5", "Just 5"), "Rose", "PinkEdge", "Dark", () => { if (fp != null) brain.StartPart(fp, 5); else if (h != null) brain.StartHabit(h, 5); else brain.FocusOn(t, 5); }, 46).Named(Lang.T("Solo 5 minutos", "Just 5 minutes")); row.Children.Add(five.M(8, 0, 0, 0)); }
+                else { row.Children.Add(Small("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), () => brain.AddMinutes(5)).M(8, 0, 0, 0)); if (brain.Resting) row.Children.Add(U.Btn(U.Icon("stop", 18, "Dark"), "Rose", "PinkEdge", () => brain.Stop(), 14, 42, 44).Named(Lang.T("Terminar descanso", "End break")).M(8, 0, 0, 0)); }
                 bool busy = false; Button ok = null;
-                ok = U.TextBtn("¡Listo!", "Teal", "TealEdge", "OnTeal", () =>
+                ok = U.TextBtn(Lang.T("Hecho", "Done"), "Teal", "TealEdge", "OnTeal", () =>
                 {
                     if (busy) return; busy = true; Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(ok.TranslatePoint(new Point(35, 20), confetti), 40, 1.2);
                     After(620, () => { if (fp != null) { if (!fp.Done) brain.TogglePart(fp); } else if (h != null) { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) { brain.Stop(); brain.ToggleHabit(h); } } else if (!t.Done && D.Tasks.Contains(t)) brain.Toggle(t); });
-                }, 46); row.Children.Add(ok.Named("Listo").M(8, 0, 0, 0));
+                }, 46); row.Children.Add(ok.Named(Lang.T("Hecho", "Done")).M(8, 0, 0, 0));
                 col.Children.Add(U.Block(U.Col(soloPie, soloDigits.M(0, 6, 0, 8), row), "Pink", "PinkEdge", 24, new Thickness(14, 14, 14, 14), 6));
             }
             var foot = U.Row(); foot.HorizontalAlignment = HorizontalAlignment.Center; foot.M(0, 12, 0, 0);
-            if (!brain.Focusing && D.Tasks.Count(x => !x.Done) > 1) foot.Children.Add(U.TextBtn("Otra cosa", "Card", "CardEdge", "Ink", () => brain.PickOne(), 36, 13).M(0, 0, 8, 0));
-            foot.Children.Add(U.TextBtn("Ver todo", "Card", "CardEdge", "Ink", () => Go(today), 36, 13));
+            if (!brain.Focusing && D.Tasks.Count(x => !x.Done) > 1) foot.Children.Add(U.TextBtn(Lang.T("Otra tarea", "Another task"), "Card", "CardEdge", "Ink", () => brain.PickOne(), 36, 13).M(0, 0, 8, 0));
+            foot.Children.Add(U.TextBtn(Lang.T("Ver todo", "Show all"), "Card", "CardEdge", "Ink", () => Go(today), 36, 13));
             col.Children.Add(foot); solo.Children.Add(col); TickSolo(Clock.Now);
         }
         FrameworkElement SoloStep(TaskItem t, Step s)
         {
             var box = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(9 * Theme.Round), BorderThickness = new Thickness(3) }.Res(Border.BorderBrushProperty, "Hint").Res(Border.BackgroundProperty, "Card");
-            return U.Bare(box, "Completar paso " + s.Title, () => { Sound.Play("listo", D.S.Tone, D.S.Volume * 6 / 10); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 16, .8); brain.ToggleStep(t, s); }, 34);
+            return U.Bare(box, Lang.T("Completar paso ", "Complete step ") + s.Title, () => { Sound.Play("listo", D.S.Tone, D.S.Volume * 6 / 10); confetti.Burst(box.TranslatePoint(new Point(13, 13), confetti), 16, .8); brain.ToggleStep(t, s); }, 34);
         }
         void TickSolo(DateTime now)
         {
             if (page != solo || soloNext == null) return;
             // La hora no se pierde de vista: solo aparece lo que esta cerca.
             var nx = brain.Agenda.Next(now); double mins = nx == null ? double.NaN : (nx.Start - now).TotalMinutes; bool near = mins <= 60;
-            soloNextBox.Visibility = near ? Visibility.Visible : Visibility.Collapsed; if (near) { soloNext.Text = "En " + Brain.Ago(mins) + ": " + nx.Title; soloNext.ToolTip = nx.Title; }
+            soloNextBox.Visibility = near ? Visibility.Visible : Visibility.Collapsed; if (near) { soloNext.Text = Lang.T("En ", "In ") + Brain.Ago(mins) + ": " + nx.Title; soloNext.ToolTip = nx.Title; }
             if (soloPie == null || soloPie.Parent == null) return;
             int s = (int)Math.Ceiling(brain.SecondsLeft - .001); soloDigits.Set((s / 60).ToString("00") + ":" + (s % 60).ToString("00"), false);
             bool rest = D.Phase == Phase.Short || D.Phase == Phase.Long; if (Math.Abs(soloPie.Minutes - s / 60.0) > .08 || soloPie.Rest != rest || soloPie.Minutes == 0) soloPie.Show(s / 60.0, mins, rest);

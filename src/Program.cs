@@ -12,7 +12,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("¿Qué hacemos hoy?")]
 [assembly: AssemblyProduct("¿Qué hacemos hoy?")]
-[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyVersion("3.5.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace QueHacemosHoy
@@ -20,7 +20,7 @@ namespace QueHacemosHoy
     class App : Application
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "QueHacemosHoy";
-        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
+        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; CoverWindow cover; Watch watch; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
         static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
         static string dest;     // --destino: instalar en otra carpeta (pruebas)
         static string InstallDir { get { return dest ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "QueHacemosHoy"); } }
@@ -30,6 +30,7 @@ namespace QueHacemosHoy
         static void Main(string[] args)
         {
             for (int i = 0; i + 1 < args.Length; i++) { if (args[i] == "--datos") Store.Dir = args[i + 1]; if (args[i] == "--destino") dest = args[i + 1]; }
+            Lang.Peek(Store.Dir);
             bool first; var m = new Mutex(true, "QueHacemosHoy-" + Store.Dir.ToLowerInvariant().GetHashCode(), out first);
             if (!first)
             {
@@ -46,7 +47,7 @@ namespace QueHacemosHoy
         {
             var old = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(InstalledExe)).Where(p => { try { return p.Id != Process.GetCurrentProcess().Id && (dest == null || string.Equals(p.MainModule.FileName, InstalledExe, StringComparison.OrdinalIgnoreCase)); } catch (Exception) { return false; } }).ToDictionary(p => p, p => { try { return p.MainModule.FileName; } catch (Exception) { return ""; } });
             if (old.Count == 0 || old.Values.Any(f => string.Equals(f, Exe, StringComparison.OrdinalIgnoreCase))) return;
-            if (MessageBox.Show("Ya tienes abierta otra versión. ¿La reemplazo por esta?\n\nTus tareas, tu calendario y tus ajustes se conservan.", "¿Qué hacemos hoy?", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(Lang.T("Hay otra versión abierta. ¿Reemplazarla por esta?\n\nTus tareas, tu calendario y tus ajustes se conservan.", "Another version is open. Replace it with this one?\n\nYour tasks, calendar and settings are kept."), Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try
             {
                 bool installed = old.Values.Any(f => string.Equals(f, InstalledExe, StringComparison.OrdinalIgnoreCase));
@@ -55,7 +56,7 @@ namespace QueHacemosHoy
                 if (installed) File.Copy(Exe, InstalledExe, true);
                 m.ReleaseMutex(); Process.Start(installed ? InstalledExe : Exe, "--instalada" + Extra);
             }
-            catch (Exception x) { Log(x); MessageBox.Show("No pude reemplazarla: " + x.Message, "¿Qué hacemos hoy?"); }
+            catch (Exception x) { Log(x); MessageBox.Show(Lang.T("No se pudo reemplazar: ", "Couldn't replace it: ") + x.Message, Lang.T("¿Qué hacemos hoy?", "What are we doing today?")); }
         }
         static string Extra { get { return dest == null ? "" : " --datos \"" + Store.Dir + "\" --destino \"" + dest + "\""; } }
 
@@ -64,19 +65,21 @@ namespace QueHacemosHoy
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             DispatcherUnhandledException += (s, x) => { Log(x.Exception); x.Handled = true; };
             try { data = Store.Load(); }
-            catch (IOException x) { Log(x); MessageBox.Show("Otro programa tiene ocupado el archivo con tus tareas. No abro la app para no pisarlas: prueba de nuevo en un momento.\n\n" + Store.Dir, "¿Qué hacemos hoy?"); Environment.Exit(1); }
-            Theme.Apply(data.S);
+            catch (IOException x) { Log(x); MessageBox.Show(Lang.T("Otro programa está usando el archivo de tus tareas. La app no se abrió para no dañarlo. Prueba de nuevo en un momento.\n\n", "Another program is using your tasks file. The app didn't open, to avoid damaging it. Try again in a moment.\n\n") + Store.Dir, Lang.T("¿Qué hacemos hoy?", "What are we doing today?")); Environment.Exit(1); }
+            if (data.S.Lang == "" && data.Welcomed) data.S.Lang = "es";      // ya la usabas en español: no cambia sola
+            Lang.Set(data.S.Lang); Store.Async = true; Theme.Apply(data.S);
             agenda = new Agenda(data); brain = new Brain(data, agenda);
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
-            brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject();
+            brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject(); brain.OpenActivity = (v, d) => widget.OpenActivity(v, d);
             hot = new HotKey(Quick); hotOk = hot.Set(data.S.Shortcut); BuildMenu(); NewWidget(); NewToast();
+            watch = new Watch(s => { brain.Act.Now = s; }) { Cover = () => cover == null ? IntPtr.Zero : cover.Handle }; SystemEvents.SessionEnding += (s, x) => Dispatcher.Invoke(new Action(() => { brain.Act.Save(); Store.Save(data); Store.Flush(); }));
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
+            tick.Tick += (s, x) => { brain.Act.Idle = Native.IdleSeconds; brain.UserAway = brain.Act.Idle > 180; brain.FullScreen = Native.FullScreen; if (data.Track) watch.Look(); else brain.Act.Now = null; brain.Tick(); Pause(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
             tick.Start(); Later(3, () => Updater.Clean(Exe));
             if (widget.InstallMe != null && File.Exists(InstalledExe) && Version.Parse(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion) < Assembly.GetExecutingAssembly().GetName().Version)
-                brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = "¡Versión nueva!", Body = "¿Actualizo la que tienes instalada? Tus datos se conservan.", MaxLevel = 1 }.Add("Actualizar", Install).Add("Ahora no", () => { }));
+                brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = Lang.T("Versión nueva", "New version"), Body = Lang.T("Se puede actualizar la que está instalada. Tus datos se conservan.", "The installed one can be updated. Your data is kept."), MaxLevel = 1 }.Add(Lang.T("Actualizar", "Update"), Install).Add(Lang.T("Ahora no", "Not now"), () => { }));
             if (dest == null && Array.IndexOf(Environment.GetCommandLineArgs(), "--datos") < 0 && AutoRun) AutoRun = true;       // refresca la ruta si se movio el exe
         }
         static void Log(Exception x) { try { Directory.CreateDirectory(Store.Dir); var f = Path.Combine(Store.Dir, "errores.log"); if (File.Exists(f) && new FileInfo(f).Length > 500000) File.Delete(f); File.AppendAllText(f, DateTime.Now + " " + x + "\r\n"); } catch (IOException) { } }
@@ -90,9 +93,12 @@ namespace QueHacemosHoy
             // Fuente o forma nuevas: panel nuevo en el mismo lugar y en la misma pagina.
             me.Rebuild = () => { var at = me.SettingsAt; swap = true; NewWidget(); widget.ShowPage("ajustes"); widget.SettingsAt = at; me.Close(); };
             me.QuickAdd = Quick; me.InstallUpdate = Update; me.ShortcutOk = hotOk; me.SetShortcut = s => hotOk = hot.Set(s);
+            me.LangChanged = () => { tray.Text = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"); if (agenda.Error != "") agenda.Sync(); if (brain.Sky.Error != "") { var _ = brain.Sky.Sync(); } };
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
+        /// La ventana de pausa se crea la primera vez que hace falta.
+        void Pause() { if (cover == null) { if (brain.Act.Block == null) return; cover = new CoverWindow(brain); cover.Closed += (s, e) => cover = null; } cover.Sync(); }
         void Quick() { if (quick != null) { quick.Grab(); return; } quick = new QuickWindow(brain); quick.Closed += (s, e) => quick = null; quick.Show(); }
         void NewToast()
         {
@@ -105,26 +111,26 @@ namespace QueHacemosHoy
         {
             menu = new WF.ContextMenuStrip { ShowImageMargin = false, Font = new System.Drawing.Font("Segoe UI", 10f) };
             menu.Opening += (s, e) => FillMenu(); FillMenu();
-            tray = new WF.NotifyIcon { Text = "¿Qué hacemos hoy?", Visible = true, ContextMenuStrip = menu, Icon = System.Drawing.Icon.ExtractAssociatedIcon(Exe) };
+            tray = new WF.NotifyIcon { Text = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Visible = true, ContextMenuStrip = menu, Icon = System.Drawing.Icon.ExtractAssociatedIcon(Exe) };
             tray.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) widget.Reveal(); };
         }
         void FillMenu()
         {
             menu.Items.Clear();
             Action<string, Action> add = (t, a) => menu.Items.Add(t, null, (s, e) => a());
-            add("Mostrar el panel", () => widget.Reveal());
-            add(data.S.Compact ? "Panel completo" : "Modo compacto", () => { widget.SetCompact(!data.S.Compact); widget.Reveal(); });
-            add("Anotar algo" + (hotOk && data.S.Shortcut != HotKey.Off ? "  (" + data.S.Shortcut + ")" : ""), Quick);
-            add(data.Running ? "Pausar" : data.Phase == Phase.Idle ? "Empezar foco" : "Seguir", () => brain.PlayPause());
+            add(Lang.T("Mostrar panel", "Show panel"), () => widget.Reveal());
+            add(data.S.Compact ? Lang.T("Panel completo", "Full panel") : Lang.T("Modo compacto", "Compact mode"), () => { widget.SetCompact(!data.S.Compact); widget.Reveal(); });
+            add(Lang.T("Agregar tarea", "Add task") + (hotOk && data.S.Shortcut != HotKey.Off ? "  (" + Lang.Show(data.S.Shortcut) + ")" : ""), Quick);
+            add(data.Running ? Lang.T("Pausar", "Pause") : data.Phase == Phase.Idle ? Lang.T("Empezar foco", "Start focus") : Lang.T("Continuar", "Resume"), () => brain.PlayPause());
             menu.Items.Add(new WF.ToolStripSeparator());
-            if (brain.Quiet) add("Volver a avisarme (silencio hasta " + brain.QuietUntil.ToString("HH:mm") + ")", () => brain.Hush(0));
-            else { add("Silencio por 30 min", () => brain.Hush(30)); add("Silencio por 2 horas", () => brain.Hush(120)); }
+            if (brain.Quiet) add(Lang.T("Reactivar avisos, en silencio hasta las ", "Turn alerts back on, muted until ") + brain.QuietUntil.ToString("HH:mm"), () => brain.Hush(0));
+            else { add(Lang.T("Silenciar avisos 30 min", "Mute alerts for 30 min"), () => brain.Hush(30)); add(Lang.T("Silenciar avisos 2 h", "Mute alerts for 2 h"), () => brain.Hush(120)); }
             menu.Items.Add(new WF.ToolStripSeparator());
-            add("Ajustes", () => widget.OpenSettings());
-            add("Buscar actualizaciones", () => widget.OpenUpdates());
-            add("Salir", Quit);
+            add(Lang.T("Ajustes", "Settings"), () => widget.OpenSettings());
+            add(Lang.T("Buscar actualizaciones", "Check for updates"), () => widget.OpenUpdates());
+            add(Lang.T("Salir", "Exit"), Quit);
         }
-        void Quit() { quitting = true; hot.Dispose(); Store.Save(data); tray.Visible = false; tray.Dispose(); Shutdown(); }
+        void Quit() { quitting = true; hot.Dispose(); brain.Act.Save(); Store.Save(data); Store.Flush(); tray.Visible = false; tray.Dispose(); Shutdown(); }
 
         static bool AutoRun
         {
@@ -142,7 +148,7 @@ namespace QueHacemosHoy
         {
             try { await Updater.Install(r, Exe, progress); }
             catch (InvalidOperationException x) { failed(x.Message); return; }
-            catch (Exception x) { Log(x); failed("No pude instalarla: " + x.Message); return; }
+            catch (Exception x) { Log(x); failed(Lang.T("No se pudo instalar: ", "Couldn't install it: ") + x.Message); return; }
             var args = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a != "--instalada").Select(a => a.StartsWith("--") ? a : "\"" + a + "\""));
             Process.Start(Exe, ("--instalada " + args).Trim()); Quit();
         }
@@ -157,7 +163,7 @@ namespace QueHacemosHoy
                 if (dest == null && AutoRun) using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue(RunName, "\"" + InstalledExe + "\"");
                 Process.Start(InstalledExe, "--instalada" + Extra); Quit();
             }
-            catch (Exception x) { Log(x); MessageBox.Show("No pude instalarla: " + x.Message, "¿Qué hacemos hoy?"); }
+            catch (Exception x) { Log(x); MessageBox.Show(Lang.T("No se pudo instalar: ", "Couldn't install it: ") + x.Message, Lang.T("¿Qué hacemos hoy?", "What are we doing today?")); }
         }
     }
 }

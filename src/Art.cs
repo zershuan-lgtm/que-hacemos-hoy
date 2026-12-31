@@ -33,7 +33,8 @@ namespace QueHacemosHoy
             { "tormenta", new[] { "#7487A6|0|" + HighCloud, "#FFC52B|0|M34,34 L22,49 H30 L26,61 L42,44 H33 L39,34 Z" } },
             { "nieve", new[] { "#A9BDD6|0|" + HighCloud, "#5FB4F5|6|M19,46 h.1 M32,46 h.1 M45,46 h.1 M25,55 h.1 M39,55 h.1" } },
             { "niebla", new[] { "#A9BDD6|0|" + HighCloud, "#8FA8C6|5|M14,47 H50 M22,56 H44" } } };
-        public static readonly Dictionary<string, string> Names = new Dictionary<string, string> { { "camiseta", "Camiseta" }, { "shorts", "Shorts" }, { "sueter", "Suéter" }, { "chaqueta", "Chaqueta" }, { "abrigo", "Abrigo" }, { "bufanda", "Bufanda" }, { "gorro", "Gorro" }, { "guantes", "Guantes" }, { "paraguas", "Paraguas" }, { "lentes", "Lentes" }, { "botas", "Botas" } };
+        public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]> { { "camiseta", new[] { "Camiseta", "T-shirt" } }, { "shorts", new[] { "Shorts", "Shorts" } }, { "sueter", new[] { "Suéter", "Sweater" } }, { "chaqueta", new[] { "Chaqueta", "Jacket" } }, { "abrigo", new[] { "Abrigo", "Coat" } }, { "bufanda", new[] { "Bufanda", "Scarf" } }, { "gorro", new[] { "Gorro", "Hat" } }, { "guantes", new[] { "Guantes", "Gloves" } }, { "paraguas", new[] { "Paraguas", "Umbrella" } }, { "lentes", new[] { "Lentes", "Sunglasses" } }, { "botas", new[] { "Botas", "Boots" } } };
+        public static string Name(string id) { return Names[id][Lang.En ? 1 : 0]; }
 
         public static FrameworkElement Draw(string name, double size)
         {
@@ -43,7 +44,7 @@ namespace QueHacemosHoy
                 var q = s.Split('|'); double w = double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture); var g = Geometry.Parse(q[2]); var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(q[0]));
                 back.Children.Add(P(g, w > 0 ? null : Brushes.White, Brushes.White, w + 5)); front.Children.Add(P(g, w > 0 ? null : b, w > 0 ? b : null, w));
             }
-            string nice; if (Names.TryGetValue(name, out nice)) all.ToolTip = nice;
+            if (Names.ContainsKey(name)) all.ToolTip = Name(name);
             return new Viewbox { Width = size, Height = size, Child = all, VerticalAlignment = VerticalAlignment.Center };
         }
         static Path P(Geometry g, Brush fill, Brush line, double w) { return new Path { Data = g, Fill = fill, Stroke = line, StrokeThickness = w, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }; }

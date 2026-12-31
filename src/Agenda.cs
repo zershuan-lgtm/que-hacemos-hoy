@@ -39,10 +39,10 @@ namespace QueHacemosHoy
             s = (s ?? "").Trim();
             if (s.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) s = "https://" + s.Substring(9);
             Uri u;
-            if (!Uri.TryCreate(s, UriKind.Absolute, out u)) throw new FormatException("Eso no parece un enlace. Copia la dirección completa, empieza con https://");
-            if (u.Scheme != "https" && !u.IsLoopback) throw new FormatException("El enlace tiene que empezar con https://");
+            if (!Uri.TryCreate(s, UriKind.Absolute, out u)) throw new FormatException(Lang.T("Eso no es un enlace. Copia la dirección completa, que empieza con https://", "That isn't a link. Copy the full address, which starts with https://"));
+            if (u.Scheme != "https" && !u.IsLoopback) throw new FormatException(Lang.T("El enlace debe empezar con https://", "The link must start with https://"));
             if (u.Host == "calendar.google.com" && !u.AbsolutePath.EndsWith(".ics"))
-                throw new FormatException("Ese es otro enlace de Google. Busca el que dice \"Dirección secreta en formato iCal\" y termina en .ics");
+                throw new FormatException(Lang.T("Ese es otro enlace de Google. El correcto es \"Dirección secreta en formato iCal\" y termina en .ics", "That's a different Google link. The right one is \"Secret address in iCal format\" and ends in .ics"));
             return u.AbsoluteUri;
         }
 
@@ -60,13 +60,13 @@ namespace QueHacemosHoy
                 while ((n = rd.Read(buf, 0, buf.Length)) > 0)
                 {
                     sb.Append(buf, 0, n);
-                    if (sb.Length > 60000000) throw new InvalidDataException("El calendario es demasiado grande");
+                    if (sb.Length > 60000000) throw new InvalidDataException(Lang.T("El calendario es demasiado grande", "The calendar is too large"));
                 }
                 return sb.ToString();
             }
         }
 
-        static string Explain(Exception e)
+        static string Explain(Exception e, bool again = false)
         {
             if (e is AggregateException) e = e.InnerException;
             var w = e as WebException;
@@ -74,12 +74,12 @@ namespace QueHacemosHoy
             {
                 var r = w.Response as HttpWebResponse;
                 if (r != null && (int)r.StatusCode >= 400 && (int)r.StatusCode < 500)
-                    return "Google no reconoce ese enlace. Vuelve a copiar la dirección secreta.";
-                return "Sin conexión con el calendario. Vuelvo a probar en un minuto.";
+                    return Lang.T("El calendario no reconoce ese enlace. Vuelve a copiar la dirección secreta.", "The calendar doesn't recognize that link. Copy the secret address again.");
+                return again ? Lang.T("Sin conexión con el calendario. Se reintenta en un minuto.", "Can't reach the calendar. Retrying in a minute.") : Lang.T("Sin conexión con el calendario. Revisa tu internet y prueba de nuevo.", "Can't reach the calendar. Check your internet and try again.");
             }
-            if (e is System.Security.Cryptography.CryptographicException) return "Este enlace se guardó en otra cuenta de Windows. Desconecta el calendario y vuelve a conectarlo.";
-            if (e is FormatException) return "Ese enlace no devuelve un calendario. Tiene que terminar en .ics";
-            return "No pude leer el calendario: " + e.Message;
+            if (e is System.Security.Cryptography.CryptographicException) return Lang.T("El enlace se guardó con otra cuenta de Windows. Desconecta el calendario y vuelve a conectarlo.", "The link was saved with another Windows account. Disconnect the calendar and connect it again.");
+            if (e is FormatException) return Lang.T("Ese enlace no lleva a un calendario. Debe terminar en .ics", "That link doesn't lead to a calendar. It must end in .ics");
+            return Lang.T("No se pudo leer el calendario: ", "Couldn't read the calendar: ") + e.Message;
         }
 
         /// Prueba un enlace nuevo antes de guardarlo. Devuelve el error o "".
@@ -88,12 +88,12 @@ namespace QueHacemosHoy
             try
             {
                 var url = CleanUrl(raw);
-                if (data.S.Calendars.Any(c => Same(c, url))) return "Ese calendario ya está conectado.";
+                if (data.S.Calendars.Any(c => Same(c, url))) return Lang.T("Ese calendario ya está conectado.", "That calendar is already connected.");
                 var text = await Task.Run(() => Fetch(url));
                 var from = Clock.Now.Date.AddDays(-1);
                 await Task.Run(() => Ics.Read(text, from, from.AddDays(2), 0));
                 var name = Ics.CalendarName(text);
-                data.S.Calendars.Add(new CalLink { Name = name == "" ? "Mi calendario" : name, Secret = Store.Protect(url) });
+                data.S.Calendars.Add(new CalLink { Name = name == "" ? Lang.T("Mi calendario", "My calendar") : name, Secret = Store.Protect(url) });
                 Store.Save(data);
             }
             catch (FormatException e) { return e.Message == "No es un calendario" ? Explain(e) : e.Message; }
@@ -122,7 +122,7 @@ namespace QueHacemosHoy
                     if (data.S.Calendars.Contains(c)) perLink[c.Secret] = list;
                     LastSync = Clock.Now;
                 }
-                catch (Exception e) { err = Explain(e); nextTry = Clock.Now.AddMinutes(1); }  // conservamos lo ultimo que vimos
+                catch (Exception e) { err = Explain(e, true); nextTry = Clock.Now.AddMinutes(1); }  // conservamos lo ultimo que vimos
             }
             Error = err; Busy = false; Merge();
         }

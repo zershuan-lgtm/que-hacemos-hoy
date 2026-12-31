@@ -17,7 +17,7 @@ namespace QueHacemosHoy
 
         public ToastWindow(Brain b)
         {
-            brain = b; Title = "Aviso"; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; FontFamily = U.Body;
+            brain = b; Title = Lang.T("Aviso", "Alert"); WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; FontFamily = U.Body;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight; Content = host; Left = -4000; Top = -4000;
             SourceInitialized += (s, e) => Native.ToolWindow(this, true);
             SizeChanged += (s, e) => Place();
@@ -58,12 +58,12 @@ namespace QueHacemosHoy
                 for (int i = 0; i < n.Actions.Count; i++)
                 {
                     var a = n.Actions[i];
-                    row.Children.Add(U.TextBtn(a.Label, i == 0 ? "Pink" : "White", i == 0 ? "PinkEdge" : "Hint", i == 0 ? "OnPink" : "Dark", () => brain.Answer(n, a), 38, 13).M(0, 0, 7, 0));
+                    row.Children.Add(U.TextBtn(a.Label, i == 0 ? "Pink" : "White", i == 0 ? "PinkEdge" : "Hint", i == 0 ? "OnPink" : "Dark", () => brain.Answer(n, a), 38, 13).M(0, 0, 7, 7));
                 }
                 c.Children.Add(row);
             }
-            var close = U.Bare(U.Icon("x", 14, on, 3.4), "Cerrar aviso", () => brain.Answer(n, null), 26); close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.M(0, 8, 9, 0);
-            return new Grid().With(U.Block(c, bg, edge, 20, new Thickness(18, 12, 16, 13), 6), close);
+            var close = U.Bare(U.Icon("x", 14, on, 3.4), Lang.T("Cerrar aviso", "Close alert"), () => brain.Answer(n, null), 26); close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.M(0, 8, 9, 0);
+            return new Grid().With(U.Block(c, bg, edge, 20, new Thickness(18, 12, 16, n.Actions.Count > 0 ? 6 : 13), 6), close);
         }
     }
 }
