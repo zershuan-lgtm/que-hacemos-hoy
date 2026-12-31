@@ -4,6 +4,8 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.6.1] - 2026-12-31
+
 ### Corregido
 - El recuadro de las pestañas y del resto de los botones ya no toca la letra ni queda cortado. Solo aparece al moverse con el teclado, no al hacer clic.
 - Al editar una tarea se puede cambiar o quitar su hora.
