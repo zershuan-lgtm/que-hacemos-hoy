@@ -73,8 +73,8 @@ namespace QueHacemosHoy
             Action<int> go = d => { actDay = from.AddDays(d * step); openUse = ""; FillActivity(); }; var prev = U.Bare(U.Icon("back", 15, "Ink"), week ? "Semana anterior" : "Día anterior", () => go(-1), 28); var next = U.Bare(new Border { Child = U.Icon("back", 15, "Ink"), RenderTransform = new ScaleTransform(-1, 1), RenderTransformOrigin = new Point(.5, .5) }, week ? "Semana siguiente" : "Día siguiente", () => go(1), 28);
             prev.IsEnabled = !first; prev.Opacity = first ? .3 : 1; next.IsEnabled = !last; next.Opacity = last ? .3 : 1;
             var tabs2 = U.Row(); foreach (var v in new[] { "dia", "semana" }) { var id = v; bool on = actView == id; var b = Plain(id == "dia" ? "Día" : "Semana", () => { actView = id; if (id == "dia" && actDay > now) actDay = now; openUse = ""; FillActivity(); }, on ? "Yellow" : "Card", on ? "OnYellow" : "Ink", 30).Named((id == "dia" ? "Ver el día" : "Ver la semana") + (on ? ", elegido" : "")); tabs2.Children.Add(b.M(4, 0, 0, 0)); }
-            var h = U.Cols("auto * auto auto").M(0, 0, 0, 7).Wide().With(prev, U.Text(name, 16, "Ink", true).At(1).M(4, 0, 0, 0), next.At(2), tabs2.At(3)); if (root.ActualWidth >= 300) return h;
-            h.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); h.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); Grid.SetRow(tabs2, 1); Grid.SetColumn(tabs2, 0); Grid.SetColumnSpan(tabs2, 4); tabs2.M(-4, 5, 0, 0); return h;
+            var h = U.Cols("auto * auto auto").M(0, 0, 0, 7).Wide().With(prev, U.Text(name, 16, "Ink", true).At(1).M(4, 0, 0, 0), next.At(2), tabs2.At(3)); h.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); h.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            h.SizeChanged += (o, e) => { bool two = e.NewSize.Width < 270; Grid.SetRow(tabs2, two ? 1 : 0); Grid.SetColumn(tabs2, two ? 0 : 3); Grid.SetColumnSpan(tabs2, two ? 4 : 1); tabs2.M(two ? -4 : 0, two ? 5 : 0, 0, 0); }; return h;
         }
         FrameworkElement DayCard(DateTime day, List<KeyValuePair<string, int>> sum)
         {
