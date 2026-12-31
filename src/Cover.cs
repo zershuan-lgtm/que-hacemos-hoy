@@ -57,8 +57,8 @@ namespace QueHacemosHoy
             var c = U.Col(head, U.Wrap(why, 15, "Ink").M(0, 8, 0, 0)); c.MaxWidth = 430; c.Margin = new Thickness(24); c.VerticalAlignment = VerticalAlignment.Center;
             if (t != null && !brain.Focusing) c.Children.Add(U.Wrap(Lang.T("Siguiente tarea: ", "Next task: ") + (t.Next == null ? t.Title : t.Next.Title), 15, "Soft").M(0, 4, 0, 0));
             var row = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) }; Action<Button> add = b => row.Children.Add(b.M(0, 0, 8, 8)); Action away = () => { Leave(h); brain.Act.Now = null; brain.Touch(); };
-            if (t != null && !brain.Focusing) { add(U.TextBtn(Lang.T("Empezar 5 min", "Start 5 min"), "Yellow", "YellowEdge", "OnYellow", () => { away(); brain.FocusOn(t, 5); }, 42)); add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Card", "CardEdge", "Ink", away, 42)); }
-            else add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Yellow", "YellowEdge", "OnYellow", away, 42));
+            if (t != null && !brain.Focusing) { add(U.TextBtn(Lang.T("Empezar 5 min", "Start 5 min"), "Act", "ActEdge", "OnAct", () => { away(); brain.FocusOn(t, 5); }, 42)); add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Card", "CardEdge", "Ink", away, 42)); }
+            else add(U.TextBtn(Lang.T("Minimizar", "Minimize"), "Act", "ActEdge", "OnAct", away, 42));
             if (l.Mode != "firme") { more = U.TextBtn(Lang.T("5 min más", "5 more min"), "Card", "CardEdge", "Ink", () => brain.Act.Pass(l), 42); more.MinWidth = 160; more.IsEnabled = false; add(more); }
             c.Children.Add(row); c.Children.Add(U.Wrap(web ? Lang.T("Minimiza todo el navegador. También puedes cambiar de pestaña.", "This minimizes the whole browser. You can also switch tabs.") : Lang.T("Minimizar no cierra el programa.", "Minimizing doesn't close the app."), 13).M(0, 4, 0, 0));
             var sc = U.Scroll(c); sc.VerticalAlignment = VerticalAlignment.Center; sc.HorizontalAlignment = HorizontalAlignment.Center; host.Children.Add(sc); Count(); if (IsVisible) U.PopIn(c, 0, .95);

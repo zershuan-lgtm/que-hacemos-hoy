@@ -5,8 +5,8 @@ namespace QueHacemosHoy { static class Shots {
   static void Png(Visual v, double w, double h, string file, double k = 1.5) { var r = new RenderTargetBitmap((int)(w*k),(int)(h*k),96*k,96*k,PixelFormats.Pbgra32); r.Render(v); using (var s = File.Create(file)) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); e.Save(s); } }
   [STAThread] static void Main(string[] a) {
     var dir = a[0]; Lang.Set(a.Length > 2 ? a[2] : "es"); new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var part = a.Length > 1 ? a[1] : ""; Store.Dir = Path.Combine(dir, "datos-" + (part.EndsWith(".ico") ? "" : part)); Theme.Apply(new Settings());
-    if (part.EndsWith(".ico")) { Icon(part); return; } bool all = part == "";    // sin parte, todo; las partes corren a la vez
-    if (part == "act") { Uses(dir); return; } if (part == "tam") { Sizes(dir); return; } if (part.StartsWith("py-")) { Projects(dir, new[]{ part == "py-oscuro" }); return; }
+    if (part.EndsWith(".ico")) { Icon(part); return; } bool all = part == "";    // sin parte, todo menos "temas"; las partes corren a la vez
+    if (part == "act") { Uses(dir); return; } if (part == "tam") { Sizes(dir); return; } if (part == "temas") { Looks(dir); return; } if (part.StartsWith("py-")) { Projects(dir, new[]{ part == "py-oscuro" }); return; }
     var now = new DateTime(2026,12,29,14,40,20); Clock.Source = () => now;
     foreach (var dark in all ? new[]{false,true} : new[]{ part == "oscuro" }) {
       var d = new Data { Welcomed = true, GreetedDay = Clock.Today, PomosToday = 2, Cycle = 2, PomoDay = Clock.Today }; d.S.Dark = dark; d.S.Glass = false; d.S.Volume = 0; var ag = new Agenda(d); var b = new Brain(d, ag); Theme.Apply(d.S);
@@ -40,6 +40,15 @@ namespace QueHacemosHoy { static class Shots {
     at("hoy",340,620,"base"); at("hoy",250,560,"angosto"); at("hoy",340,360,"bajo"); at("hoy",760,460,"ancho"); at("hoy",760,250,"ancho-bajo"); at("hoy",340,900,"alto"); at("rachas",760,460,"rachas"); at("clima",760,460,"clima"); at("ajustes",900,600,"ajustes"); w.ShowPage("hoy"); w.ShowPage("semana"); Pump(.4); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/tam-semana.png"); WidgetWindow.More = true; for (int i = 0; i < 8; i++) { d.S.WinW = 340; d.S.WinH = 620; w.ShowPage("semana"); w.ShowPage("ajustes"); w.UpdateLayout(); foreach (var q in Scrolls(w).ToList()) q.ScrollToVerticalOffset(i * 480); Pump(.2); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/aj-" + i + ".png"); } WidgetWindow.More = false; at("solo",340,620,"solo");
     Action<string,string,double> mini = (n,mods,W) => { d.S.MiniMods = mods.Split(',').ToList(); d.S.MiniW = W; w.ShowPage("semana"); w.ShowPage("compacto"); Pump(.4); Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/mini-" + n + ".png"); };
     mini("base","reloj,clima",268); mini("tareas","tareas",260); mini("hora","reloj",130); mini("pila","reloj,clima,agenda,pomodoro,tareas",260); mini("barra","reloj,clima,agenda,pomodoro",660); b.FocusOn(d.Tasks[1]); now = now.AddMinutes(9); b.Tick(); mini("foco","reloj,clima,pomodoro,tareas",260); w.Close();
+  }
+  /// El mismo dia con otras paletas, letras y formas.
+  static void Looks(string dir) {
+    foreach (var s in new[]{"Trajinera|0|Juguete|Inflada","Trajinera|1|Juguete|Inflada","Sakura|0|Suave|Minimalista","Bosque|1|Recta|Fina","Lavanda|0|Juguete|A mano"}) {
+      var q = s.Split('|'); var now = new DateTime(2026,12,29,14,40,20); Clock.Source = () => now; var d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Palette = q[0]; d.S.Dark = q[1] == "1"; d.S.Shape = q[2]; d.S.Font = q[3]; d.S.Glass = false; d.S.Volume = 0; d.S.City = "París"; Theme.Apply(d.S); var ag = new Agenda(d); var b = new Brain(d, ag); b.Sky.Read(Fake.Sky(now, 2, i => 12, i => 0, i => 2));
+      ag.Events = new List<Ev>{ new Ev { Uid = "a", Title = "Visita de obra", Start = now.Date.AddHours(9.5), End = now.Date.AddHours(10.5) }, new Ev { Uid = "b", Title = "Reunión", Start = now.Date.AddHours(17), End = now.Date.AddHours(18) } };
+      foreach (var x in new[]{"Mandar presupuesto","Corregir la planta baja","Comprar café"}) b.AddTask(x); b.Toggle(d.Tasks[2]); b.FocusOn(d.Tasks[1]); now = now.AddMinutes(6); b.Tick(); b.Queue.Clear(); var w = new WidgetWindow(b) { Desktop = false, Left = -3000, Top = 0, ShowActivated = false }; w.Show(); Pump(1);
+      Png(w.Root, w.Root.ActualWidth, w.Root.ActualHeight, dir + "/tema-" + q[0] + q[1] + ".png"); w.Close();
+    }
   }
   static void Uses(string dir) {
     foreach (var dark in new[]{true,false}) {

@@ -22,10 +22,10 @@ namespace QueHacemosHoy
         // ================= NIVEL =================
         FrameworkElement BuildLevel()
         {
-            levelText = U.Text("", 12, "Ink", true); levelText.HorizontalAlignment = HorizontalAlignment.Center;
+            levelText = U.Text("", 12, "Soft"); levelText.HorizontalAlignment = HorizontalAlignment.Center;
             levelFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, "Accent");
-            var bar = new Grid { Width = 44, Height = 4, Margin = new Thickness(0, 2, 0, 0) }.With(new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, "Well"), levelFill);
-            return levelBtn = U.Btn(U.Col(levelText, bar), "Card", "CardEdge", () => Go(streaks), 10, 30, 58).Named(Lang.T("Nivel y rachas", "Level and streaks"));
+            var bar = new Grid { Width = 44, Height = 2, Margin = new Thickness(0, 3, 0, 0) }.With(new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, "Well"), levelFill);
+            return levelBtn = U.Btn(U.Col(levelText, bar), "Card", "CardEdge", () => Go(streaks), 10, 30, 58, "").Named(Lang.T("Nivel y rachas", "Level and streaks"));
         }
         void PaintLevel()
         {
@@ -38,7 +38,7 @@ namespace QueHacemosHoy
         void FlyPoints(int n)
         {
             if (!U.Motion || !IsLoaded || !levelBtn.IsVisible) return;
-            var t = new BubbleText("+" + n, 24, "Pink") { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top }; var at = levelBtn.TranslatePoint(new Point(12, 40), root); t.Margin = new Thickness(at.X, at.Y, 0, 0);
+            var t = new BubbleText("+" + n, 20, "Act") { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top }; var at = levelBtn.TranslatePoint(new Point(12, 40), root); t.Margin = new Thickness(at.X, at.Y, 0, 0);
             var tt = new TranslateTransform(); t.RenderTransform = tt; root.Children.Add(t);
             tt.BeginAnimation(TranslateTransform.YProperty, U.Anim(26, -14, 900, new BackEase { Amplitude = 1, EasingMode = EasingMode.EaseOut }));
             var o = U.Anim(1, 0, 400, null, 800); o.Completed += (s, e) => root.Children.Remove(t); t.BeginAnimation(OpacityProperty, o); U.Bump(levelBtn, 1.2);
@@ -54,20 +54,20 @@ namespace QueHacemosHoy
         FrameworkElement Flame(Habit h, double size)
         {
             int s = h.Streak; bool today_ = h.Kept(Clock.Now);
-            var r = U.Row(U.Icon("flame", size, s == 0 ? "Hint" : today_ ? "Pink" : "YellowEdge", 1.5), U.Text(s.ToString(), size * .85, s == 0 ? "Hint" : "Ink", true).M(2, 0, 0, 0)); r.VerticalAlignment = VerticalAlignment.Center;
+            var r = U.Row(U.Icon("flame", size, s == 0 ? "Hint" : today_ ? "Act" : "Soft", 1.5), U.Text(s.ToString(), size * .85, s == 0 ? "Hint" : "Ink", true).M(2, 0, 0, 0)); r.VerticalAlignment = VerticalAlignment.Center;
             r.ToolTip = s == 0 ? Lang.T("Sin racha.", "No streak.") : Lang.T("Racha: ", "Streak: ") + s + (today_ ? Lang.T(". Hecha hoy.", ". Done today.") : Lang.T(". Falta hoy.", ". Not done today.")) + Lang.T(" Mejor racha: ", " Best: ") + Math.Max(h.Best, s) + "."; return r;
         }
         Button HabitCheck(Habit h)
         {
             bool full = h.Full(Clock.Now), kept = h.Kept(Clock.Now);
-            var box = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2.4) }.Res(Border.BorderBrushProperty, kept ? "TealEdge" : "Hint").Res(Border.BackgroundProperty, full ? "TealEdge" : "Card");
-            if (full) box.Child = U.Icon("check", 15, "OnEdge", 4.5); else if (kept) box.Child = new Ellipse { Width = 10, Height = 10 }.Res(Shape.FillProperty, "TealEdge");
+            var box = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10 * Theme.Round), BorderThickness = new Thickness(1.6) }.Res(Border.BorderBrushProperty, kept ? "Plan" : "Hint").Res(Border.BackgroundProperty, full ? "Plan" : "Card");
+            if (full) box.Child = U.Icon("check", 15, "OnEdge", 3); else if (kept) box.Child = new Ellipse { Width = 10, Height = 10 }.Res(Shape.FillProperty, "Plan");
             bool busy = false; var b = U.Bare(box, (full ? Lang.T("Desmarcar ", "Uncheck ") : Lang.T("Completar ", "Complete ")) + h.Title, null, 32); b.ToolTip = full ? null : h.Minutes > 0 ? Lang.T("Completar", "Complete") : null;
             b.Click += (s, e) =>
             {
                 if (busy) return; busy = true; if (full) { brain.ToggleHabit(h); return; }
-                box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 15, "OnEdge", 4.5); U.Bump(box, 1.6);
-                Sound.Play("listo", D.S.Tone, D.S.Volume); confetti.Burst(box.TranslatePoint(new Point(11, 11), confetti), 34, 1.1); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
+                box.Res(Border.BackgroundProperty, "Plan").Res(Border.BorderBrushProperty, "Plan"); box.Child = U.Icon("check", 15, "OnEdge", 3); U.Bump(box, 1.35);
+                Sound.Play("listo", D.S.Tone, D.S.Volume); Party(box); After(620, () => { if (!h.Full(Clock.Now) && D.Habits.Contains(h)) brain.ToggleHabit(h); });
             };
             return b;
         }
@@ -77,9 +77,9 @@ namespace QueHacemosHoy
             bool full = h.Full(Clock.Now), on = D.FocusHabit == h.Id;
             var name = U.Text(h.Title, 14, full ? "Hint" : "Ink"); name.ToolTip = h.Title; if (full) name.TextDecorations = TextDecorations.Strikethrough;
             var info = U.Text((h.At == "" ? "" : h.At + "  ") + Goal(h), 12, "Soft").M(6, 0, 7, 0);
-            var g = U.Cols("auto * auto auto auto").With(HabitCheck(h), name.At(1).M(4, 0, 0, 0), info.At(2), Flame(h, 17).At(3).M(0, 0, 5, 0));
-            if (h.Minutes > 0 && !full && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, "Accent"), Lang.T("Empezar: ", "Start: ") + h.Title, () => brain.StartHabit(h), 32).At(4));
-            var b = U.Block(g, "Card", on ? "Pink" : "TealEdge", 15, new Thickness(4, 1, 4, 1), 4).M(0, 0, 2, 5); b.Tag = h; return b;
+            var g = U.Cols("auto * auto auto auto").With(HabitCheck(h), name.At(1).M(4, 0, 0, 0), info.At(2), Flame(h, 15).At(3).M(0, 0, 5, 0));
+            if (h.Minutes > 0 && !full && !(on && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 15, "Ink"), Lang.T("Empezar: ", "Start: ") + h.Title, () => brain.StartHabit(h), 32).At(4));
+            var b = U.Block(g, "Card", "", 15, new Thickness(0, 1, 0, 1), 4).M(-6, 0, 0, 2); b.Tag = h; return b;
         }
 
         Habit editing; ScrollViewer streakScroll;
@@ -95,8 +95,8 @@ namespace QueHacemosHoy
                 var ideas = new[] { new Habit { Title = Lang.T("Dibujar", "Draw"), Minutes = 30 }, new Habit { Title = Lang.T("Hacer ejercicio", "Exercise"), Minutes = 20 }, new Habit { Title = Lang.T("Ordenar", "Tidy up"), Minutes = 10 }, new Habit { Title = Lang.T("Tomar agua", "Drink water") } }.Where(x => D.Habits.All(h => h.Title != x.Title)).ToList();
                 col.Children.Add(U.Chips(ideas.Select(x => x.Title + (x.Minutes > 0 ? " " + x.Minutes + " min" : "")), i => false, i => Edit(ideas[i])).Wide());
             }
-            col.Children.Add(Left_(U.TextBtn(Lang.T("Nueva rutina", "New routine"), "Yellow", "YellowEdge", "OnYellow", () => Edit(new Habit { Minutes = 15 }), 38).Wide()));
-            col.Children.Add(U.Wrap(Lang.T("5 minutos alcanzan para mantener la racha. Cada 7 seguidas ganas un escudo, que cubre un día sin hacerla.", "5 minutes are enough to keep a streak. Every 7 in a row earns a shield, which covers one missed day."), 12).M(4, 10, 4, 6).Wide());
+            col.Children.Add(Left_(U.TextBtn(Lang.T("Nueva rutina", "New routine"), "Act", "ActEdge", "OnAct", () => Edit(new Habit { Minutes = 15 }), 34).M(0, 8, 0, 0).Wide()));
+            col.Children.Add(U.Wrap(Lang.T("5 minutos alcanzan para mantener la racha. Cada 7 seguidas ganas un escudo, que cubre un día sin hacerla.", "5 minutes are enough to keep a streak. Every 7 in a row earns a shield, which covers one missed day."), 12).M(0, 10, 4, 6).Wide());
             streaks.Children.Add(streakScroll = U.Scroll(col)); streakScroll.UpdateLayout(); streakScroll.ScrollToVerticalOffset(at);
         }
         void Edit(Habit h) { editing = h; FillStreaks(); U.SlideIn(streaks, 0, 40); }
@@ -104,31 +104,31 @@ namespace QueHacemosHoy
         FrameworkElement LevelCard()
         {
             int l = brain.Level, wins = D.WinsDay == Clock.Today ? D.WinsToday : 0;
-            var bar = Meter(Math.Max(.03, brain.LevelPart), "PinkEdge", "Yellow", 10).M(0, 6, 0, 5);
-            var c = U.Col(U.Cols("* auto").With(new BubbleText(Lang.T("Nivel ", "Level ") + l, 27, "OnPink"), U.Text(Lang.En ? wins + " completed today" : wins == 1 ? "1 completada hoy" : wins + " completadas hoy", 13, "OnPink").At(1)), bar,
-                U.Text(brain.PointsLeft, 13, "OnPink"));
-            return U.Block(c, "Pink", "PinkEdge", 22, new Thickness(14, 9, 12, 7), 6).M(0, 0, 2, 9);
+            var bar = Meter(Math.Max(.01, brain.LevelPart), "Well", "Accent", 4).M(0, 8, 0, 7);
+            var c = U.Col(U.Cols("* auto").With(new BubbleText(Lang.T("Nivel ", "Level ") + l, 27, "Ink"), U.Text(Lang.En ? wins + " completed today" : wins == 1 ? "1 completada hoy" : wins + " completadas hoy", 13, "Soft").At(1)), bar,
+                U.Text(brain.PointsLeft, 13, "Soft"));
+            return U.Block(c, "Card", "CardEdge", 22, new Thickness(14, 9, 12, 7), 6).M(0, 0, 2, 0);
         }
 
         FrameworkElement HabitCard(Habit h)
         {
             var now = Clock.Now.Date; bool due = h.Due(now), on = D.FocusHabit == h.Id && brain.Focusing;
-            var name = U.Text(h.Title, 16, "Ink", true); name.ToolTip = h.Title;
-            var top = U.Cols("auto * auto auto").With(HabitCheck(h), name.At(1).M(4, 0, 6, 0), Flame(h, 25).At(2), U.Bare(U.Icon("pencil", 17, "Soft", 2.4), Lang.T("Editar ", "Edit ") + h.Title, () => Edit(h), 32).At(3).M(4, 0, 0, 0));
+            var name = U.Text(h.Title, 15, "Ink"); name.ToolTip = h.Title;
+            var top = U.Cols("auto * auto auto").M(-6, 0, 0, 0).With(HabitCheck(h), name.At(1).M(4, 0, 6, 0), Flame(h, 18).At(2), U.Bare(U.Icon("pencil", 17, "Soft", 2.4), Lang.T("Editar ", "Edit ") + h.Title, () => Edit(h), 32).At(3).M(4, 0, 0, 0));
             // Los ultimos siete dias; el anillo es hoy
             var dots = U.Row();
             for (int i = 6; i >= 0; i--)
             {
                 var d = now.AddDays(-i); bool k = h.Kept(d), sh = h.Shielded.Contains(Clock.DayKey(d));
-                var dot = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(i == 0 ? 2.5 : 0) }.Res(Border.BorderBrushProperty, "Ink").Res(Border.BackgroundProperty, k ? "TealEdge" : sh ? "Yellow" : "Well");
-                if (k && h.Full(d)) dot.Child = U.Icon("check", 14, "OnEdge", 4.5); else if (k) dot.Child = new Ellipse { Width = 8, Height = 8 }.Res(Shape.FillProperty, "OnEdge"); else if (sh) dot.Child = U.Icon("shield", 13, "OnYellow", 1.5); if (!h.Due(d) && !k) dot.Opacity = .35;
+                var dot = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10 * Theme.Round), BorderThickness = new Thickness(i == 0 ? 1.6 : 0) }.Res(Border.BorderBrushProperty, "Now").Res(Border.BackgroundProperty, k ? "Plan" : "Well");
+                if (k && h.Full(d)) dot.Child = U.Icon("check", 13, "OnEdge", 3); else if (k) dot.Child = new Ellipse { Width = 8, Height = 8 }.Res(Shape.FillProperty, "OnEdge"); else if (sh) dot.Child = U.Icon("shield", 12, "Ink", 1); if (!h.Due(d) && !k) dot.Opacity = .35;
                 var dc = U.Col(dot, U.Text(Lang.Letter(d.DayOfWeek), 11, "Soft").M(0, 1, 0, 0)); ((TextBlock)dc.Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
                 dc.ToolTip = Cap(d.ToString("dddd", Es)) + ": " + (k ? h.Full(d) ? Lang.T("hecha", "done") : Lang.T("hecha en parte, cuenta", "partly done, counts") : sh ? Lang.T("cubierta por un escudo", "covered by a shield") : h.Due(d) ? i == 0 ? Lang.T("pendiente", "pending") : Lang.T("sin hacer", "not done") : Lang.T("no tocaba", "not scheduled")); dots.Children.Add(dc.M(0, 0, 5, 0));
             }
-            FrameworkElement act = h.Minutes > 0 && !h.Full(now) && !on ? U.TextBtn(Lang.T("Empezar", "Start"), "Yellow", "YellowEdge", "OnYellow", () => { brain.StartHabit(h); Go(today); }, 36, 13) : (FrameworkElement)U.Text(on ? Lang.T("En curso", "In progress") : "", 13, "Soft");
-            var extra = string.Join("  ·  ", new[] { due ? "" : Lang.T("hoy no toca", "not scheduled today"), Goal(h), h.At, h.Shields == 0 ? "" : Lang.N(h.Shields, "escudo", "escudos", "shield", "shields") }.Where(x => x != ""));
-            var c = U.Col(top, U.Cols("* auto").M(4, 5, 0, 0).With(dots, act.At(1))); if (extra != "") c.Children.Add(U.Text(extra, 12, "Soft").M(4, 3, 0, 0));
-            return U.Block(c, "Card", "CardEdge", 18, new Thickness(8, 7, 9, 8), 5).M(0, 0, 2, 8);
+            FrameworkElement act = h.Minutes > 0 && !h.Full(now) && !on ? U.TextBtn(Lang.T("Empezar", "Start"), "Card", "CardEdge", "Ink", () => { brain.StartHabit(h); Go(today); }, 30, 13) : (FrameworkElement)U.Text(on ? Lang.T("En curso", "In progress") : "", 13, "Soft");
+            var extra = string.Join(", ", new[] { due ? "" : Lang.T("hoy no toca", "not scheduled today"), Goal(h), h.At, h.Shields == 0 ? "" : Lang.N(h.Shields, "escudo", "escudos", "shield", "shields") }.Where(x => x != ""));
+            var c = U.Col(top, U.Cols("* auto").M(0, 7, 0, 0).With(dots, act.At(1))); if (extra != "") c.Children.Add(U.Text(extra, 12, "Soft").M(0, 6, 0, 0));
+            return U.Block(c, "Card", "CardEdge", 18, new Thickness(8, 7, 9, 8), 5).M(0, 0, 2, 0);
         }
 
         FrameworkElement HabitEditor(Habit h)
@@ -148,10 +148,10 @@ namespace QueHacemosHoy
                 h.Title = name.Text.Trim(); h.SetMinutes(min); h.At = hs; h.Days = days; editing = null; brain.SaveHabit(h); Sound.Play("listo", D.S.Tone, D.S.Volume);
             };
             foreach (var tb in new[] { name, hour }) tb.KeyDown += (s, e) => { if (e.Key == Key.Enter) save(); if (e.Key == Key.Escape) { e.Handled = true; close(); } };
-            var btns = U.Row(U.TextBtn(Lang.T("Guardar", "Save"), "Yellow", "YellowEdge", "OnYellow", save, 42), U.TextBtn(Lang.T("Cancelar", "Cancel"), "Well", "CardEdge", "Ink", close, 42).M(8, 0, 0, 0)).M(0, 10, 0, 0);
+            var btns = U.Row(U.TextBtn(Lang.T("Guardar", "Save"), "Act", "ActEdge", "OnAct", save, 42), U.TextBtn(Lang.T("Cancelar", "Cancel"), "Card", "CardEdge", "Ink", close, 42).M(8, 0, 0, 0)).M(0, 10, 0, 0);
             if (!isNew)
             {
-                Button del = null; del = U.TextBtn(Lang.T("Borrar", "Delete"), "Well", "CardEdge", "Ink", () => { if ((string)del.CommandParameter == "si") { editing = null; brain.DeleteHabit(h); return; } del.CommandParameter = "si"; ((TextBlock)del.Content).Text = Lang.T("Sí, borrar", "Yes, delete"); msg.Text = Lang.T("Se borran la rutina y su historial. No se puede deshacer.", "The routine and its history will be deleted. This can't be undone."); U.Bump(del); }, 42); btns.Children.Add(del.M(8, 0, 0, 0));
+                Button del = null; del = U.TextBtn(Lang.T("Borrar", "Delete"), "Card", "CardEdge", "Ink", () => { if ((string)del.CommandParameter == "si") { editing = null; brain.DeleteHabit(h); return; } del.CommandParameter = "si"; ((TextBlock)del.Content).Text = Lang.T("Sí, borrar", "Yes, delete"); msg.Text = Lang.T("Se borran la rutina y su historial. No se puede deshacer.", "The routine and its history will be deleted. This can't be undone."); U.Bump(del); }, 42); btns.Children.Add(del.M(8, 0, 0, 0));
             }
             Dispatcher.BeginInvoke(new Action(() => { if (h.Title == "") name.Focus(); }), DispatcherPriority.Loaded);
             return Section(isNew ? Lang.T("Nueva rutina", "New routine") : Lang.T("Editar rutina", "Edit routine"), nameBox, U.Text(Lang.T("Duración", "Duration"), 14).M(0, 10, 0, 5),
@@ -188,7 +188,7 @@ namespace QueHacemosHoy
                 {
                     var k = Theme.Roles[i]; Color col; Theme.TryHex(cur[k], out col); bool on = role == k;
                     var sw = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10 * Math.Max(.4, Theme.Round)), Background = new SolidColorBrush(col), BorderThickness = new Thickness(2) }.Res(Border.BorderBrushProperty, "Hint");
-                    var b = U.Btn(U.Row(sw, U.Text(Theme.RoleNames[i], 13, on ? "OnYellow" : "Ink").M(6, 0, 0, 0)), on ? "Yellow" : "Well", on ? "YellowEdge" : "CardEdge", () => { role = role == k ? "" : k; FillLook(); }, 12, 36).Named(Lang.T("Color de ", "Color: ") + Theme.RoleNames[i]); b.Padding = new Thickness(8, 0, 10, 0); b.Tag = new CornerRadius(12 * Theme.Round); w.Children.Add(b.M(0, 0, 6, 6)); if (on) curSwatch = sw;
+                    var b = U.Btn(U.Row(sw, U.Text(Theme.RoleNames[i], 13, "Ink").M(6, 0, 0, 0)), on ? "Sel" : "Card", "Line", () => { role = role == k ? "" : k; FillLook(); }, 12, 36).Named(Lang.T("Color de ", "Color: ") + Theme.RoleNames[i]); b.Padding = new Thickness(8, 0, 10, 0); b.Tag = new CornerRadius(12 * Theme.Round); w.Children.Add(b.M(0, 0, 6, 6)); if (on) curSwatch = sw;
                 }
                 c.Children.Add(w);
                 if (role != "") { var k = role; c.Children.Add(U.ColorPicker(cur[k], hex => { mine[k] = hex; Color n; Theme.TryHex(hex, out n); curSwatch.Background = new SolidColorBrush(n); Repaint(); check(); saveSoon(); })); }
@@ -275,15 +275,16 @@ namespace QueHacemosHoy
             glass = on; double p = Math.Max(0, Math.Min(1, D.S.GlassPct / 100.0)), ms = on ? 650 : 170; var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             Action<string, double> op = (k, v) => { var b = (SolidColorBrush)Resources[k]; b.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(on ? v : 1, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease }); };
             // Todo baja junto hasta casi cero, y los bordes mas rapido que las caras: son lo que mas marca
-            op("Water", p * p); op("Card", .03 + .97 * p); op("Well", .03 + .97 * p); op("White", .06 + .94 * p); op("Rose", .3 + .7 * p); op("Hint", .4 + .6 * p);
+            op("Water", p * p); op("Card", .03 + .97 * p); op("White", .06 + .94 * p); foreach (var k in new[] { "Well", "Sel", "Line", "Hint" }) op(k, .4 + .6 * p);
             foreach (var k in new[] { "WaterEdge", "CardEdge" }) op(k, p * p * p);
             foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { op(k, .1 + .9 * p); op(k + "Edge", .04 + .96 * p * p * p); }
             // Sobre un fondo de escritorio oscuro la letra va clara, y al reves, aunque el modo sea el otro
             bool dark = D.S.Dark; if (on && p < .75) { var l = Behind(); if (l < .4) dark = true; else if (l > .6) dark = false; }
             var all = Theme.All(D.S, D.S.Dark); var pal = Theme.All(D.S, dark);
             Action<string, Color> to = (k, c) => ((SolidColorBrush)Resources[k]).BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(ms)));
-            foreach (var k in new[] { "Water", "WaterEdge", "Card", "CardEdge", "Well", "Ink", "Accent" }) to(k, on ? pal[k] : all[k]);
-            foreach (var k in new[] { "OnPink", "OnYellow", "OnTeal", "OnEdge", "Soft", "Hint", "Dark" }) to(k, on ? pal["Ink"] : all[k]);
+            foreach (var k in new[] { "Water", "WaterEdge", "Card", "CardEdge", "Well", "Sel", "Line", "Ink", "Accent", "Act", "ActEdge", "OnAct", "Plan", "OnEdge", "Now", "Soft", "Hint" }) to(k, on ? pal[k] : all[k]);
+            // Sobre un relleno a medio desvanecer, la letra que mejor se lea de las dos
+            foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { var under = Theme.Blend(pal["Water"], all[k], .1 + .9 * p); to("On" + k, on && Theme.Contrast(pal["Ink"], under) > Theme.Contrast(all["On" + k], under) ? pal["Ink"] : all["On" + k]); }
             to("White", on ? pal["Card"] : all["White"]);
             rim.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? p * (1 - p) * 2 : 0, TimeSpan.FromMilliseconds(ms)));
             if (blur == null) return;

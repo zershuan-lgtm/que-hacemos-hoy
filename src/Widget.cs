@@ -44,16 +44,16 @@ namespace QueHacemosHoy
             var miniBtn = U.Bare(U.Icon("mini", 18, "Ink", 2.4), Lang.T("Modo compacto", "Compact mode"), () => SetCompact(true), 30);
             tuneBtn = U.Bare(U.Icon("tune", 18, "Ink", 2.6), Lang.T("Ajustes", "Settings"), () => Go(page == settings ? Home : settings), 30);
             var buttons = U.Row(BuildLevel().M(0, 0, 4, 0), themeBtn, miniBtn, tuneBtn).M(0, 0, -5, 0);
-            date.FontFamily = U.Fat; date.FontWeight = U.FatW;
+            
 
             // Pestanas
-            tabBlob = new Border { CornerRadius = new CornerRadius(11 * Theme.Round), Margin = new Thickness(0, 3, 0, 3), HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() }.Res(Border.BackgroundProperty, "Yellow");
-            tabToday = U.Bare(U.Text(Lang.T("Hoy", "Today"), 13, "OnYellow", true), Lang.T("Hoy", "Today"), () => Go(today)); tabWeek = U.Bare(U.Text(Lang.T("Semana", "Week"), 13, "Ink", true), Lang.T("Semana", "Week"), () => Go(week)); tabStreaks = U.Bare(U.Text(Lang.T("Rachas", "Streaks"), 13, "Ink", true), Lang.T("Rachas", "Streaks"), () => Go(streaks)); tabProjects = U.Bare(U.Text(Lang.T("Proyectos", "Projects"), 13, "Ink", true), Lang.T("Proyectos", "Projects"), () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); }); tabActivity = U.Bare(U.Text(Lang.T("Actividad", "Activity"), 13, "Ink", true), Lang.T("Actividad", "Activity"), () => Go(activity));
-            foreach (var t in TabBtns) { t.Width = double.NaN; t.Height = 34; t.ToolTip = null; }
-            tabGrid = U.Cols("35* 56* 54* 72* 68*").M(3, 0, 3, 0).With(tabBlob, tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3), tabActivity.At(4)); Grid.SetColumnSpan(tabBlob, 5); tabGrid.SizeChanged += (s, e) => { if (page != null) MoveBlob(false); };
-            tabs = new Grid { Height = 34 }.With(new Border { CornerRadius = new CornerRadius(14 * Theme.Round) }.Res(Border.BackgroundProperty, "Card"), tabGrid);
+            tabBlob = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() }.Res(Border.BackgroundProperty, "Ink");
+            tabToday = U.Bare(U.Text(Lang.T("Hoy", "Today"), 13, "Ink"), Lang.T("Hoy", "Today"), () => Go(today)); tabWeek = U.Bare(U.Text(Lang.T("Semana", "Week"), 13, "Soft"), Lang.T("Semana", "Week"), () => Go(week)); tabStreaks = U.Bare(U.Text(Lang.T("Rachas", "Streaks"), 13, "Soft"), Lang.T("Rachas", "Streaks"), () => Go(streaks)); tabProjects = U.Bare(U.Text(Lang.T("Proyectos", "Projects"), 13, "Soft"), Lang.T("Proyectos", "Projects"), () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); }); tabActivity = U.Bare(U.Text(Lang.T("Actividad", "Activity"), 13, "Soft"), Lang.T("Actividad", "Activity"), () => Go(activity));
+            foreach (var t in TabBtns) { t.Width = double.NaN; t.Height = 32; t.HorizontalContentAlignment = HorizontalAlignment.Left; t.ToolTip = null; }
+            tabGrid = U.Cols("auto auto auto auto auto").With(tabBlob, tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3), tabActivity.At(4)); Grid.SetColumnSpan(tabBlob, 5); tabGrid.SizeChanged += (s, e) => { if (page != null) MoveBlob(false); };
+            tabs = new Grid { Height = 34 }.With(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom }.Res(Border.BackgroundProperty, "Line"), tabGrid);
 
-            head = U.Cols("* auto auto").M(0, 0, 0, 10).With(date, tabs, buttons.At(2)); head.Background = Brushes.Transparent; head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            head = U.Cols("* auto auto").M(0, 0, 0, 14).With(date, tabs, buttons.At(2)); head.Background = Brushes.Transparent; head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             body = new Grid { Background = Brushes.Transparent }; body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); body.RowDefinitions.Add(new RowDefinition());
             body.With(head, pageHost.At(0, 1));
             // En compacto se arrastra de cualquier lugar vacio; doble clic lo agranda.
@@ -115,7 +115,7 @@ namespace QueHacemosHoy
             if (jump && Desktop && IsLoaded) { UpdateLayout(); var x = c ? D.S.MiniX : D.S.X; var y = c ? D.S.MiniY : D.S.Y; if (x.HasValue && y.HasValue && !double.IsNaN(x.Value) && !double.IsNaN(y.Value)) Inside(x.Value, y.Value, new Size(ActualWidth, ActualHeight)); }
             if (anim) U.SlideIn(p, dir * 26, dir == 0 ? 12 : 0);
             bool on = Index(p) >= 0; bool blobWas = tabBlob.Visibility == Visibility.Visible; tabBlob.Visibility = on ? Visibility.Visible : Visibility.Hidden; if (on) MoveBlob(anim && blobWas && side);
-            int k = 0; foreach (var b in TabBtns) ((TextBlock)b.Content).Res(TextBlock.ForegroundProperty, on && Index(p) == k++ ? "OnYellow" : "Ink");
+            int k = 0; foreach (var b in TabBtns) ((TextBlock)b.Content).Res(TextBlock.ForegroundProperty, on && Index(p) == k++ ? "Ink" : "Soft");
             tuneBtn.Content = U.Icon(p == settings ? "x" : "tune", 18, "Ink", 2.6);
         }
 
@@ -138,15 +138,15 @@ namespace QueHacemosHoy
         void PaintTheme() { themeIcon.Child = U.Icon(D.S.Dark ? "sun" : "moon", 18, "Ink", 2.2); }
 
         // ================= HOY =================
-        readonly DayRibbon ribbon = new DayRibbon { Height = 36 };
+        readonly DayRibbon ribbon = new DayRibbon { Height = 40 };
         readonly Grid nextHost = new Grid();
         BubbleText whenText; TextBlock whatText; Button joinBtn; Ev shownEv; string nextMode = "";
         readonly PieClock pie = new PieClock { Width = 104, Height = 104 };
-        readonly BubbleText digits = new BubbleText("25:00", 38, "OnPink");
-        readonly TextBlock phase = U.Text("", 14, "OnPink", true);
+        readonly BubbleText digits = new BubbleText("25:00", 42, "OnPink");
+        readonly TextBlock phase = U.Text("", 13, "OnPink");
         readonly StackPanel dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        readonly ContentControl under = new ContentControl { Focusable = false, Height = 34 };
-        readonly BubbleText miniDigits = new BubbleText("25:00", 24, "OnPink"); readonly ContentControl miniUnder = new ContentControl { Focusable = false }; FrameworkElement timerBig, timerMini;
+        readonly ContentControl under = new ContentControl { Focusable = false, MinHeight = 28 };
+        readonly BubbleText miniDigits = new BubbleText("25:00", 26, "Ink"); readonly ContentControl miniUnder = new ContentControl { Focusable = false }; FrameworkElement timerBig, timerMini;
         readonly ContentControl controls = new ContentControl { Focusable = false };
         readonly StackPanel list = new StackPanel();
         readonly TextBox entry = new TextBox { MaxLength = 160 };
@@ -160,14 +160,14 @@ namespace QueHacemosHoy
             var g = new Grid();
             
             var timerRight = U.Col(U.Cols("auto * auto").With(phase, dots.At(2)), digits.M(0, 0, 0, 0), under, controls).M(12, 0, 0, 0);
-            timerBig = U.Block(U.Cols("auto *").With(pie, timerRight.At(1)), "Pink", "PinkEdge", 20, new Thickness(12, 10, 12, 10), 6); timerBig.Visibility = Visibility.Collapsed;
+            timerBig = U.Block(U.Cols("auto *").With(pie, timerRight.At(1)), "Pink", "PinkEdge", 20, new Thickness(14, 12, 14, 12), 6); timerBig.Visibility = Visibility.Collapsed;
             // Arrancar es lo que mas cuesta: Lang.T("Solo 5", "Just 5") es una puerta chiquita.
             Action<double> begin = m => { var fh = brain.FocusHabit; if (brain.FocusPart != null) brain.StartPart(brain.FocusPart, m); else if (fh != null) brain.StartHabit(fh, m); else brain.StartPhase(Phase.Focus, m); };
-            var five = U.TextBtn(Lang.T("Solo 5", "Just 5"), "White", "PinkEdge", "Dark", () => begin(5), 30, 12.5).Named(Lang.T("Solo 5 minutos", "Just 5 minutes")); five.Padding = new Thickness(10, 0, 10, 0); five.ToolTip = Lang.T("Empieza un foco de 5 minutos", "Starts a 5-minute focus");
-            var play = U.Btn(U.Icon("play", 18, "OnYellow", 4.5), "Yellow", "YellowEdge", () => brain.PlayPause(), 12, 34, 42).Named(Lang.T("Empezar", "Start")); play.ToolTip = Lang.T("Empezar foco", "Start focus");
-            Func<string, string, int, Button> tiny = (t, n, m) => { var b = U.Btn(U.Text(t, 12.5, "Dark", true), "Rose", "PinkEdge", () => brain.AddMinutes(m), 10, 30, 32).Named(n); b.ToolTip = n; return b; };
+            var five = U.TextBtn(Lang.T("Solo 5", "Just 5"), "Card", "CardEdge", "Ink", () => begin(5), 30, 13).Named(Lang.T("Solo 5 minutos", "Just 5 minutes")); five.Padding = new Thickness(10, 0, 10, 0); five.ToolTip = Lang.T("Empieza un foco de 5 minutos", "Starts a 5-minute focus");
+            var play = U.Btn(U.Icon("play", 15, "OnAct", 2), "Act", "ActEdge", () => brain.PlayPause(), 12, 32, 38).Named(Lang.T("Empezar", "Start")); play.ToolTip = Lang.T("Empezar foco", "Start focus");
+            Func<string, string, int, Button> tiny = (t, n, m) => { var b = U.Btn(U.Text(t, 13, "Soft"), "Card", "CardEdge", () => brain.AddMinutes(m), 10, 30, 30, "").Named(n); b.ToolTip = n; return b; };
             var less = tiny("−5", Lang.T("Restar 5 minutos", "Remove 5 minutes"), -5); var plus = tiny("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), 5);
-            timerMini = U.Block(U.Col(U.Cols("auto * auto auto auto").With(play, miniDigits.At(1).M(10, 3, 0, 0), less.At(2), plus.At(3).M(5, 0, 0, 0), five.At(4).M(8, 0, 0, 0)), miniUnder), "Pink", "PinkEdge", 18, new Thickness(10, 7, 10, 7), 6);
+            timerMini = U.Block(U.Col(U.Cols("auto * auto auto auto").With(play, miniDigits.At(1).M(10, 3, 0, 0), less.At(2), plus.At(3).M(5, 0, 0, 0), five.At(4).M(8, 0, 0, 0)), miniUnder), "Card", "CardEdge", 18, new Thickness(), 6);
             miniDigits.VerticalAlignment = VerticalAlignment.Center; var timer = new Grid().With(timerMini, timerBig);
             timer.SizeChanged += (s, e) => { double w = e.NewSize.Width; pie.Visibility = w < 280 ? Visibility.Collapsed : Visibility.Visible; less.Visibility = plus.Visibility = w < 285 ? Visibility.Collapsed : Visibility.Visible; };
 
@@ -178,10 +178,11 @@ namespace QueHacemosHoy
                 entry.Clear(); entry.Focus();
             };
             entry.KeyDown += (s, e) => { if (e.Key == Key.Enter) { justAdded = "?"; add(); } };
-            var addRow = U.Cols("* auto").M(0, 4, 0, 7).With(U.Input(entry, Lang.T("Nueva tarea (ej: llamar a Ana 18:30)", "New task (e.g. call Ana 18:30)"), 38), U.Btn(U.Icon("plus", 19, "OnYellow", 3.6), "Yellow", "YellowEdge", () => { justAdded = "?"; add(); }, 13, 38, 40).Named(Lang.T("Agregar tarea", "Add task")).At(1).M(7, 0, 0, 0));
-            diceBtn = U.Bare(U.Icon("dice", 18, "Ink", 2.3), Lang.T("Elegir una tarea al azar", "Pick a random task"), Roll, 30);
-            var one = U.Bare(U.Icon("one", 18, "Ink", 2.4), Lang.T("Ver una sola tarea", "Show one task only"), () => Go(solo), 30);
-            var todoHead = U.Cols("auto * auto auto").M(2, 0, 0, 0).With(U.Text(Lang.T("Tareas", "Tasks"), 16, "Ink", true), count.At(1).M(8, 1, 0, 0), diceBtn.At(2), one.At(3));
+            var addRow = new Grid().M(0, 4, 0, 7).With(U.Input(entry, Lang.T("Nueva tarea (ej: llamar a Ana 18:30)", "New task (e.g. call Ana 18:30)"), 38), Right(U.Bare(U.Icon("plus", 17, "Ink", 2.2), Lang.T("Agregar tarea", "Add task"), () => { justAdded = "?"; add(); }, 30)).M(0, 0, 4, 0));
+            entry.Padding = new Thickness(10, 0, 38, 0); ((FrameworkElement)((Grid)addRow.Children[0]).Children[1]).M(13, 0, 38, 0);
+            diceBtn = U.Bare(U.Icon("dice", 16, "Soft", 2), Lang.T("Elegir una tarea al azar", "Pick a random task"), Roll, 30);
+            var one = U.Bare(U.Icon("one", 16, "Soft", 2), Lang.T("Ver una sola tarea", "Show one task only"), () => Go(solo), 30);
+            var todoHead = U.Cols("auto * auto auto").With(U.Text(Lang.T("Tareas", "Tasks"), 15, "Ink", true), count.At(1).M(8, 1, 0, 0), diceBtn.At(2), one.At(3));
             var top = U.Col(todoHead, addRow);
             parts["reloj"] = clockHost; parts["clima"] = skyHost; parts["agenda"] = nextHost; parts["pomodoro"] = timer; parts["actividad"] = useHost; todoTop = top; todoScroll = U.Scroll(list);
             return g;
@@ -217,15 +218,15 @@ namespace QueHacemosHoy
                 nextMode = mode; nextHost.Children.Clear(); shownEv = null;
                 UIElement c;
                 if (mode == "cta")
-                    c = U.Cols("* auto").With(U.Col(U.Text(Lang.T("Próximo evento", "Next event"), 15, "OnTeal", true), U.Text(Lang.T("Conecta tu calendario", "Connect your calendar"), 12.5, "OnTeal")), U.TextBtn(Lang.T("Conectar", "Connect"), "Yellow", "YellowEdge", "OnYellow", () => Go(settings), 32, 13).Named(Lang.T("Conectar calendario", "Connect calendar")).At(1).M(8, 0, 0, 0));
+                    c = U.Cols("* auto").With(U.Col(U.Text(Lang.T("Próximo evento", "Next event"), 15, "Ink", true), U.Text(Lang.T("Conecta tu calendario", "Connect your calendar"), 13, "Soft")), U.TextBtn(Lang.T("Conectar", "Connect"), "Act", "ActEdge", "OnAct", () => Go(settings), 32, 13).Named(Lang.T("Conectar calendario", "Connect calendar")).At(1).M(8, 0, 0, 0));
                 else
                 {
-                    whenText = new BubbleText("", 23, "OnTeal"); whatText = U.Text("", 13, "OnTeal");
-                    joinBtn = U.TextBtn(Lang.T("Entrar", "Join"), "Yellow", "YellowEdge", "OnYellow", () => { if (shownEv != null) brain.OpenLink(shownEv.Link); }, 34, 13);
+                    whenText = new BubbleText("", 21, "Ink"); whatText = U.Text("", 13, "Soft");
+                    joinBtn = U.TextBtn(Lang.T("Entrar", "Join"), "Act", "ActEdge", "OnAct", () => { if (shownEv != null) brain.OpenLink(shownEv.Link); }, 34, 13);
                     var parent = ribbon.Parent as Panel; if (parent != null) parent.Children.Remove(ribbon);
-                    c = U.Col(U.Cols("* auto").With(U.Col(whenText, whatText.M(0, 1, 6, 0)), joinBtn.At(1)), ribbon.M(0, 5, 0, 0));
+                    c = U.Col(U.Cols("* auto").With(U.Col(whenText, whatText.M(0, 1, 6, 0)), joinBtn.At(1)), ribbon.M(0, 9, 0, 0));
                 }
-                nextHost.Children.Add(U.Block(c, "Teal", "TealEdge", 18, new Thickness(12, 8, 12, 7), 6));
+                nextHost.Children.Add(U.Block(c, "Card", "CardEdge", 18, new Thickness(12, 8, 12, 7), 6));
             }
             if (mode == "cta") return;
             shownEv = ev;
@@ -264,7 +265,7 @@ namespace QueHacemosHoy
             {
                 dotsKey = dk; dots.Children.Clear(); dots.ToolTip = miniDigits.ToolTip;
                 for (int i = 0; i < Math.Min(8, D.S.LongEvery); i++)
-                    dots.Children.Add(new Ellipse { Width = 10, Height = 10, Margin = new Thickness(4, 0, 0, 0) }.Res(Shape.FillProperty, i < D.Cycle % Math.Max(1, D.S.LongEvery) ? "Yellow" : "PinkEdge"));
+                    dots.Children.Add(new Rectangle { Width = 9, Height = 3, Margin = new Thickness(3, 0, 0, 0) }.Res(Shape.FillProperty, i < D.Cycle % Math.Max(1, D.S.LongEvery) ? "Yellow" : "PinkEdge"));
             }
 
             var clash = brain.Clash(); var ft = brain.FocusTask; var fh = brain.FocusHabit;
@@ -275,9 +276,9 @@ namespace QueHacemosHoy
                 if (clash != null)
                 {
                     var m = (int)Math.Floor((clash.Start - now).TotalMinutes - 2);
-                    var b = U.TextBtn((idle ? Lang.T("Empezar ", "Start ") : Lang.T("Acortar a ", "Shorten to ")) + m + " min", "White", "PinkEdge", "Dark", () => brain.FitBefore(clash), 28, 12); b.HorizontalAlignment = HorizontalAlignment.Left;
+                    var b = U.TextBtn((idle ? Lang.T("Empezar ", "Start ") : Lang.T("Acortar a ", "Shorten to ")) + m + " min", "Card", "CardEdge", idle ? "Ink" : "OnPink", () => brain.FitBefore(clash), 28, 12); b.HorizontalAlignment = HorizontalAlignment.Left;
                     b.ToolTip = "\"" + clash.Title + Lang.T("\" empieza antes de que termine el foco. Así terminas 2 minutos antes.", "\" starts before the focus ends. This way you finish 2 minutes earlier.");
-                    if (idle) miniUnder.Content = b.M(0, 8, 0, 0); else under.Content = b; if (pop) U.PopIn(b);
+                    if (idle) miniUnder.Content = b.M(0, 8, 0, 0); else under.Content = b.M(0, 0, 0, 6); if (pop) U.PopIn(b);
                 }
                 else if (!idle) { var on = U.Text(D.Phase != Phase.Focus ? "" : brain.FocusPart != null ? brain.FocusPart.Title : fh != null ? fh.Title : ft != null ? ft.Next != null ? ft.Next.Title : ft.Title : "", 13, "OnPink"); if (on.Text != "") on.ToolTip = on.Text; under.Content = on; }
             }
@@ -286,15 +287,15 @@ namespace QueHacemosHoy
             if (!idle && ck != controlsKey)
             {
                 controlsKey = ck; var row = U.Row();
-                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 19, "OnYellow", 4.5), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 36, 48).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")));
+                row.Children.Add(U.Btn(U.Icon(D.Running ? "pause" : "play", 17, "OnYellow", 2.6), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 34, 46).Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")));
                 row.Children.Add(Small("+5", Lang.T("Sumar 5 minutos", "Add 5 minutes"), () => brain.AddMinutes(5)));
                 bool focus = D.Phase == Phase.Focus, stop = !focus || !D.Running;
-                row.Children.Add(U.Btn(U.Icon(stop ? "stop" : "skip", 18, "Dark"), "Rose", "PinkEdge", () => { if (stop) brain.Stop(); else brain.Skip(); }, 12, 36, 38).Named(!focus ? Lang.T("Terminar descanso", "End break") : stop ? Lang.T("Cancelar", "Cancel") : Lang.T("Ir al descanso", "Skip to break")).M(7, 0, 0, 0));
+                row.Children.Add(U.Btn(U.Icon(stop ? "stop" : "skip", 16, "OnPink", 2), "Card", "CardEdge", () => { if (stop) brain.Stop(); else brain.Skip(); }, 12, 34, 38, "OnPink").Named(!focus ? Lang.T("Terminar descanso", "End break") : stop ? Lang.T("Cancelar", "Cancel") : Lang.T("Ir al descanso", "Skip to break")).M(7, 0, 0, 0));
                 foreach (Button b in row.Children) b.ToolTip = System.Windows.Automation.AutomationProperties.GetName(b);
-                controls.Content = row; if (IsLoaded) U.PopIn(row, 0, .8);
+                controls.Content = row; if (IsLoaded) U.PopIn(row, 0, .96);
             }
         }
-        Button Small(string t, string name, Action a) { return U.Btn(U.Text(t, 13, "Dark", true), "Rose", "PinkEdge", a, 12, 36, 38).Named(name).M(7, 0, 0, 0); }
+        Button Small(string t, string name, Action a) { return U.Btn(U.Text(t, 13, "OnPink"), "Card", "CardEdge", a, 12, 34, 38, "OnPink").Named(name).M(7, 0, 0, 0); }
 
         void FillTasks()
         {
@@ -331,27 +332,27 @@ namespace QueHacemosHoy
         FrameworkElement TaskRow(TaskItem t)
         {
             bool isFocus = t.Id == D.FocusTask && !t.Done;
-            string ink = isFocus ? "OnYellow" : t.Done ? "Hint" : "Ink";
-            var name = U.Text(t.Title, 14, ink); name.ToolTip = t.Title; name.Margin = new Thickness(4, 0, 4, 0);
+            string ink = t.Done ? "Hint" : "Ink";
+            var name = U.Text(t.Title, 14, ink); if (isFocus) name.FontWeight = FontWeights.Bold; name.ToolTip = t.Title; name.Margin = new Thickness(4, 0, 4, 0);
             if (t.Done) name.TextDecorations = TextDecorations.Strikethrough;
             var chk = TaskCheck(t, name, isFocus);
             var info = U.Row(); info.VerticalAlignment = VerticalAlignment.Center;
-            if (t.At != "" && !t.Done) info.Children.Add(U.Text(t.At, 12, isFocus ? "OnYellow" : "Soft", true).M(0, 0, 5, 0));
-            for (int i = 0; i < Math.Min(5, t.Pomos); i++) info.Children.Add(new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 3, 0) }.Res(Shape.FillProperty, "Pink"));
-            if (t.Steps.Count > 0 && !t.Done) info.Children.Add(U.Text(t.Steps.Count(x => x.Done) + "/" + t.Steps.Count, 12, isFocus ? "OnYellow" : "Soft", true).M(2, 0, 5, 0));
+            if (t.At != "" && !t.Done) info.Children.Add(U.Text(t.At, 12, "Soft").M(0, 0, 5, 0));
+            for (int i = 0; i < Math.Min(5, t.Pomos); i++) info.Children.Add(new Rectangle { Width = 8, Height = 3, Margin = new Thickness(0, 0, 3, 0) }.Res(Shape.FillProperty, "Soft"));
+            if (t.Steps.Count > 0 && !t.Done) info.Children.Add(U.Text(t.Steps.Count(x => x.Done) + "/" + t.Steps.Count, 12, "Soft").M(2, 0, 5, 0));
             if (t.Pomos > 0) info.ToolTip = Lang.N(t.Pomos, "pomodoro", "pomodoros", "pomodoro", "pomodoros");
-            if (!t.Done && t.Day != "" && string.CompareOrdinal(t.Day, Clock.Today) < 0) info.Children.Add(U.Text(t.Day == Clock.DayKey(Clock.Now.AddDays(-1)) ? Lang.T("de ayer", "yesterday") : Lang.T("de antes", "earlier"), 11, isFocus ? "OnYellow" : "Soft").M(2, 0, 4, 0));
+            if (!t.Done && t.Day != "" && string.CompareOrdinal(t.Day, Clock.Today) < 0) info.Children.Add(U.Text(t.Day == Clock.DayKey(Clock.Now.AddDays(-1)) ? Lang.T("de ayer", "yesterday") : Lang.T("de antes", "earlier"), 11, "Soft").M(2, 0, 4, 0));
             var del = U.Bare(U.Icon("x", 16, ink, 3), Lang.T("Borrar ", "Delete ") + t.Title, () => Delete(t), 28);
             // Al pasar el cursor, las herramientas tapan los datos y la punta del nombre: en reposo el nombre usa todo el ancho.
             bool open = openTask == t.Id && !t.Done; var split = U.Bare(U.Icon("steps", 17, ink, 2.8), (open ? Lang.T("Cerrar pasos de ", "Close steps of ") : Lang.T("Dividir en pasos: ", "Split into steps: ")) + t.Title, () => OpenSteps(t), 28);
             var tools = U.Row(); if (!t.Done) tools.Children.Add(split); tools.Children.Add(del);
-            var over = new Border { Child = tools, HorizontalAlignment = HorizontalAlignment.Right }.Res(Border.BackgroundProperty, isFocus ? "Yellow" : "Card");
+            var over = new Border { Child = tools, HorizontalAlignment = HorizontalAlignment.Right }.Res(Border.BackgroundProperty, "Water");
             var g = U.Cols("auto * auto auto").With(chk, name.At(1), info.At(2), over.At(1)); Grid.SetColumnSpan(over, 2);
             info.HorizontalAlignment = tools.HorizontalAlignment = HorizontalAlignment.Right;
-            if (!t.Done && !(isFocus && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 18, isFocus ? "OnYellow" : "Accent"), Lang.T("Empezar: ", "Start: ") + t.Title, () => brain.FocusOn(t), 32).At(3));
+            if (!t.Done && !(isFocus && brain.Focusing)) g.Children.Add(U.Bare(U.Icon("play", 15, "Ink"), Lang.T("Empezar: ", "Start: ") + t.Title, () => brain.FocusOn(t), 32).At(3));
 
             var body = U.Col(g); var steps = StepsPanel(t, ink, open); if (steps != null) body.Children.Add(steps);
-            var block = U.Block(body, isFocus ? "Yellow" : "Card", isFocus ? "YellowEdge" : "CardEdge", 15, new Thickness(4, 1, 4, 1), 4).M(0, 0, 2, 5);
+            var block = U.Block(body, "Card", "", 15, new Thickness(0, 1, 0, 1), 4).M(-6, 0, 0, 2);
             block.Tag = t;
             Action<bool> hover = v => { over.Opacity = v ? 1 : 0; over.IsHitTestVisible = v; info.Opacity = v ? 0 : 1; }; hover(open);
             block.MouseEnter += (s, e) => hover(true); block.MouseLeave += (s, e) => hover(open); tools.GotKeyboardFocus += (s, e) => hover(true); tools.LostKeyboardFocus += (s, e) => hover(open || block.IsMouseOver);
@@ -370,28 +371,34 @@ namespace QueHacemosHoy
         /// La casilla de una tarea: festeja y despues reordena.
         Button TaskCheck(TaskItem t, TextBlock name, bool isFocus)
         {
-            var box = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(8 * Theme.Round), BorderThickness = new Thickness(2.4) }
-                .Res(Border.BorderBrushProperty, t.Done ? "TealEdge" : isFocus ? "OnYellow" : "Hint").Res(Border.BackgroundProperty, t.Done ? "TealEdge" : isFocus ? "Yellow" : "Card");
-            if (t.Done) box.Child = U.Icon("check", 15, "OnEdge", 4.5);
+            var box = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(8 * Theme.Round), BorderThickness = new Thickness(isFocus ? 2.2 : 1.6) }
+                .Res(Border.BorderBrushProperty, t.Done ? "Plan" : isFocus ? "Now" : "Hint").Res(Border.BackgroundProperty, t.Done ? "Plan" : "Card");
+            if (t.Done) box.Child = U.Icon("check", 14, "OnEdge", 3);
             bool busy = false;
             var chk = U.Bare(box, (t.Done ? Lang.T("Desmarcar ", "Uncheck ") : Lang.T("Completar ", "Complete ")) + t.Title, null, 32); chk.ToolTip = null;
             chk.Click += (s, e) =>
             {
                 if (busy) return; busy = true;
                 if (t.Done) { brain.Toggle(t); return; }
-                box.Res(Border.BackgroundProperty, "TealEdge").Res(Border.BorderBrushProperty, "TealEdge"); box.Child = U.Icon("check", 15, "OnEdge", 4.5);
-                U.Bump(box, 1.6); Sound.Play("listo", D.S.Tone, D.S.Volume);
+                box.Res(Border.BackgroundProperty, "Plan").Res(Border.BorderBrushProperty, "Plan"); box.Child = U.Icon("check", 14, "OnEdge", 3);
+                U.Bump(box, 1.35); Sound.Play("listo", D.S.Tone, D.S.Volume);
                 name.TextDecorations = TextDecorations.Strikethrough;
-                confetti.Burst(box.TranslatePoint(new Point(11, 11), confetti), 26);
+                Party(box);
                 After(620, () => { if (!t.Done && D.Tasks.Contains(t)) brain.Toggle(t); });     // deja ver el festejo antes de reordenar
             };
             return chk;
         }
 
+        /// Papelitos solo cuando se marca lo ultimo que quedaba del dia.
+        void Party(FrameworkElement from)
+        {
+            int left = brain.Visible().Count(t => !t.Done) + brain.DueToday.Count(h => !h.Full(Clock.Now)); if (left <= 1) confetti.Burst(from.TranslatePoint(new Point(10, 10), confetti), 60, 1.4);
+        }
+
         void Delete(TaskItem t)
         {
             int i = D.Tasks.IndexOf(t); brain.Delete(t);
-            var bar = U.Block(U.Cols("* auto").With(U.Text(Lang.T("Borrada: ", "Deleted: ") + t.Title, 13), U.TextBtn(Lang.T("Deshacer", "Undo"), "Yellow", "YellowEdge", "OnYellow", () => { undoHost.Child = null; brain.Restore(t, i); }, 32, 12).At(1).M(8, 0, 0, 0)), "Card", "CardEdge", 14, new Thickness(12, 5, 6, 3), 4).M(0, 6, 0, 0);
+            var bar = U.Block(U.Cols("* auto").With(U.Text(Lang.T("Borrada: ", "Deleted: ") + t.Title, 13), U.TextBtn(Lang.T("Deshacer", "Undo"), "Card", "CardEdge", "Ink", () => { undoHost.Child = null; brain.Restore(t, i); }, 32, 12).At(1).M(8, 0, 0, 0)), "Card", "CardEdge", 14, new Thickness(12, 5, 6, 3), 4).M(0, 4, 0, 0);
             undoHost.Child = bar; U.SlideIn(bar, 0, 30);
             if (undoTimer != null) undoTimer.Stop();
             undoTimer = After(6000, () => undoHost.Child = null);
@@ -408,34 +415,28 @@ namespace QueHacemosHoy
             week.Children.Clear(); var col = new Masonry { Gap = 8 }; var now = Clock.Now; var ag = brain.Agenda;
             if (!ag.Connected && ag.Events.Count == 0 && brain.Active == null)
             {
-                week.Children.Add(U.Block(U.Col(U.Text(Lang.T("Próximos 7 días", "Next 7 days"), 18, "OnTeal", true), U.Wrap(Lang.T("Conecta tu calendario para ver aquí tus eventos.", "Connect your calendar to see your events here."), 13, "OnTeal").M(0, 4, 0, 10),
-                    U.TextBtn(Lang.T("Conectar calendario", "Connect calendar"), "Yellow", "YellowEdge", "OnYellow", () => Go(settings), 38).M(0, 0, 70, 0)), "Teal", "TealEdge", 24, new Thickness(16, 12, 16, 14), 6).M(0, 0, 0, 0));
+                week.Children.Add(U.Block(U.Col(U.Text(Lang.T("Próximos 7 días", "Next 7 days"), 18, "Ink", true), U.Wrap(Lang.T("Conecta tu calendario para ver aquí tus eventos.", "Connect your calendar to see your events here."), 13, "Ink").M(0, 4, 0, 10),
+                    U.TextBtn(Lang.T("Conectar calendario", "Connect calendar"), "Act", "ActEdge", "OnAct", () => Go(settings), 38).M(0, 0, 70, 0)), "Card", "CardEdge", 24, new Thickness(16, 12, 16, 14), 6).M(0, 0, 0, 0));
                 ((FrameworkElement)week.Children[0]).VerticalAlignment = VerticalAlignment.Top; return;
             }
             for (int i = 0; i < 7; i++)
             {
                 var day = now.Date.AddDays(i); var evs = ag.Day(day);
                 var busy = Busy(evs, day);
-                string bg = i == 0 ? "Yellow" : "Card", edge = i == 0 ? "YellowEdge" : "CardEdge", ink = i == 0 ? "OnYellow" : "Ink", soft = i == 0 ? "OnYellow" : "Soft";
-                var left = U.Col(U.Text(i == 0 ? Lang.T("Hoy", "Today") : i == 1 ? Lang.T("Mañana", "Tomorrow") : Cap(day.ToString("dddd", Es)), 13, soft), new BubbleText(day.Day.ToString(), 23, ink)); left.Width = 72;
-                var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                var pr = brain.Active; if (pr != null && pr.To == day) { var fin = U.Text(Lang.T("Termina ", "Ends: ") + Label(pr), 14, ink, true); fin.ToolTip = fin.Text; right.Children.Add(U.Cols("auto *").M(-4, 0, 0, 1).With(U.Icon("flag", 16, i == 0 ? "OnYellow" : "Pink", 2), fin.At(1).M(6, 0, 0, 0))); }
-                else if (evs.Count == 0) right.Children.Add(U.Text(Lang.T("Libre", "Free"), 14, soft));
+                var left = U.Col(new BubbleText(day.Day.ToString(), 22, i == 0 ? "Now" : "Ink"), U.Text(i == 0 ? Lang.T("Hoy", "Today") : i == 1 ? Lang.T("Mañana", "Tomorrow") : Cap(day.ToString("dddd", Es)), 12, "Soft")); left.Width = 78;
+                var right = new StackPanel { VerticalAlignment = VerticalAlignment.Top }.M(0, 3, 0, 0);
+                var pr = brain.Active; if (pr != null && pr.To == day) { var fin = U.Text(Lang.T("Termina ", "Ends: ") + Label(pr), 14); fin.ToolTip = fin.Text; right.Children.Add(U.Cols("50 *").M(0, 0, 0, 1).With(new Border { Child = U.Icon("flag", 14, "Now", 1), HorizontalAlignment = HorizontalAlignment.Left }, fin.At(1))); }
+                else if (evs.Count == 0) right.Children.Add(U.Text(Lang.T("Libre", "Free"), 14, "Soft"));
                 foreach (var e in evs.Take(5))
                 {
-                    bool past = !e.AllDay && e.End <= now;
-                    var chip = new Border { Width = 8, Height = 18, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 1, 8, 1) }.Res(Border.BackgroundProperty, new[] { "Pink", "TealEdge", "YellowEdge", "Hint" }[e.Cal % 4]);
-                    var name = U.Text(e.Title, 14, ink); name.ToolTip = e.Title + (e.Place == "" ? "" : "\n" + e.Place);
-                    var r = U.Cols("auto 50 *").With(chip, U.Text(e.AllDay ? Lang.T("día", "all day") : e.Start < day ? Lang.T("sigue", "cont.") : e.Start.ToString("HH:mm"), 13, soft).At(1), name.At(2)); if (past) r.Opacity = .55;
+                    bool past = !e.AllDay && e.End <= now; var name = U.Text(e.Title, 14); name.ToolTip = e.Title + (e.Place == "" ? "" : "\n" + e.Place);
+                    var r = U.Cols("50 *").M(0, 0, 0, 4).With(U.Text(e.AllDay ? Lang.T("día", "all day") : e.Start < day ? Lang.T("sigue", "cont.") : e.Start.ToString("HH:mm"), 13, "Soft"), name.At(1)); if (past) r.Opacity = .55;
                     right.Children.Add(r);
                 }
-                if (evs.Count > 5) right.Children.Add(U.Text(Lang.En ? evs.Count - 5 + " more" : "y " + (evs.Count - 5) + " más", 12, soft).M(16, 2, 0, 0));
-                // Barra de carga: que tan lleno viene el dia (8 h = llena).
-                var load = new Grid { Height = 4, Margin = new Thickness(0, 6, 0, 0), ToolTip = Brain.Ago(busy * 60) + Lang.T(" ocupadas", " busy") }.With(
-                    new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, i == 0 ? "YellowEdge" : "Well"),
-                    Share(busy / 8, new Border { CornerRadius = new CornerRadius(3) }.Res(Border.BackgroundProperty, i == 0 ? "OnYellow" : "Accent")));
-                var block = U.Block(U.Col(U.Cols("auto *").With(left, right.At(1)), load), bg, edge, 18, new Thickness(12, 6, 12, 8), 5).M(0, 0, 0, 7);
-                col.Children.Add(block);
+                if (evs.Count > 5) right.Children.Add(U.Text(Lang.En ? evs.Count - 5 + " more" : "y " + (evs.Count - 5) + " más", 12, "Soft").M(50, 0, 0, 0));
+                // La linea que separa los dias tambien mide: el tramo grueso es lo ocupado (8 h = toda).
+                var load = new Grid { Height = 3, ToolTip = Brain.Ago(busy * 60) + Lang.T(" ocupadas", " busy") }.With(new Border { Height = i == 0 ? 0 : 1, VerticalAlignment = VerticalAlignment.Top }.Res(Border.BackgroundProperty, "Line"), Share(busy / 8, new Border().Res(Border.BackgroundProperty, "Plan")));
+                col.Children.Add(U.Col(load, U.Cols("auto *").M(0, 7, 0, evs.Count > 1 ? 8 : 12).With(left, right.At(1))));
             }
             var sc = U.Scroll(col); week.Children.Add(sc); if (at > 0) { sc.UpdateLayout(); sc.ScrollToVerticalOffset(at); }
         }
@@ -455,8 +456,8 @@ namespace QueHacemosHoy
         public Func<string, bool> SetShortcut = x => true; public bool ShortcutOk = true;
         Grid Section(string t, params UIElement[] kids)
         {
-            var c = U.Col(U.Text(t, 15.5, "Ink", true).M(0, 0, 0, 5)).With(kids);
-            return U.Block(c, "Card", "CardEdge", 18, new Thickness(12, 9, 12, 11), 5).M(0, 0, 0, 8);
+            var c = U.Col(U.Text(t, 15, "Ink", true).M(0, 0, 0, 7)).With(kids);
+            return U.Block(c, "Card", "CardEdge", 18, new Thickness(12, 9, 12, 11), 5).M(0, 0, 0, 6);
         }
         public Action LangChanged = () => { };
         FrameworkElement LangSection()
@@ -478,13 +479,13 @@ namespace QueHacemosHoy
                 if (err == "") { url.Clear(); calAdd.Tag = null; PaintCalendars(); msg.Text = Lang.T("Calendario conectado.", "Calendar connected."); confetti.Burst(go.TranslatePoint(new Point(50, 10), confetti), 40, 1.2); Sound.Play("listo", D.S.Tone, D.S.Volume); }
                 else { msg.Text = err; U.Bump(msg, 1.05); }
             };
-            go = U.TextBtn(Lang.T("Conectar", "Connect"), "Pink", "PinkEdge", "OnPink", connect, 40); go.HorizontalAlignment = HorizontalAlignment.Left; go.M(0, 8, 0, 0);
+            go = U.TextBtn(Lang.T("Conectar", "Connect"), "Act", "ActEdge", "OnAct", connect, 40); go.HorizontalAlignment = HorizontalAlignment.Left; go.M(0, 8, 0, 0);
             url.KeyDown += (s, e) => { if (e.Key == Key.Enter) connect(); };
             var how = U.Col(
                 U.Wrap(Lang.T("1. Abre la configuración de Google Calendar.", "1. Open Google Calendar settings."), 13),
                 U.Wrap(Lang.T("2. A la izquierda, elige tu calendario.", "2. On the left, choose your calendar."), 13),
                 U.Wrap(Lang.T("3. Baja hasta \"Dirección secreta en formato iCal\", cópiala y pégala aquí.", "3. Scroll down to \"Secret address in iCal format\", copy it and paste it here."), 13)).M(0, 0, 0, 7);
-            var open = U.TextBtn(Lang.T("Abrir Google Calendar", "Open Google Calendar"), "Well", "CardEdge", "Ink", () => brain.OpenLink("https://calendar.google.com/calendar/u/0/r/settings"), 36, 13); open.HorizontalAlignment = HorizontalAlignment.Left;
+            var open = U.TextBtn(Lang.T("Abrir Google Calendar", "Open Google Calendar"), "Card", "CardEdge", "Ink", () => brain.OpenLink("https://calendar.google.com/calendar/u/0/r/settings"), 36, 13); open.HorizontalAlignment = HorizontalAlignment.Left;
 
             Action save = () => { Store.Save(D); OnTick(); };
             var leads = new[] { 60, 30, 15, 10, 5, 0 };
@@ -494,7 +495,7 @@ namespace QueHacemosHoy
             vol.LostKeyboardFocus += (s, e) => save();
 
             calAdd = U.Col(how, open, U.Input(url, Lang.T("Dirección secreta", "Secret address")).M(0, 8, 0, 0), go); calAdd.Tag = null;
-            calMore = U.TextBtn(Lang.T("Agregar otro calendario", "Add another calendar"), "Well", "CardEdge", "Ink", () => { calAdd.Tag = "abierto"; PaintCalendars(); url.Focus(); }, 36, 13); calMore.HorizontalAlignment = HorizontalAlignment.Left;
+            calMore = U.TextBtn(Lang.T("Agregar otro calendario", "Add another calendar"), "Card", "CardEdge", "Ink", () => { calAdd.Tag = "abierto"; PaintCalendars(); url.Focus(); }, 36, 13); calMore.HorizontalAlignment = HorizontalAlignment.Left;
             var hotMsg = U.Wrap("", 12); Action hotSay = () => hotMsg.Text = ShortcutOk ? Lang.T("Abre una ventana para agregar una tarea sin cambiar de programa.", "Opens a window to add a task without switching apps.") : Lang.T("Otro programa ya usa esa combinación. Elige otra.", "Another app already uses that shortcut. Choose another one."); hotSay();
 
             var col = new Masonry().With(
@@ -532,7 +533,7 @@ namespace QueHacemosHoy
             Button moreBtn = null; Action showMore = () => { more.Visibility = More ? Visibility.Visible : Visibility.Collapsed; var t = More ? Lang.T("Menos opciones", "Fewer options") : Lang.T("Más opciones", "More options"); ((TextBlock)moreBtn.Content).Text = t; moreBtn.Named(t); };
             moreBtn = U.TextBtn(Lang.T("Más opciones", "More options"), "Card", "CardEdge", "Ink", () => { More = !More; showMore(); if (More) U.SlideIn(more, 0, 40); }, 36); showMore(); moreBtn.Wide();
             col.Children.Add(moreBtn.M(0, 0, 0, 9)); col.Children.Add(more);
-            if (InstallMe != null) col.Children.Add(Section(Lang.T("Instalar", "Install"), U.Wrap(Lang.T("Copia la app a tu usuario y crea accesos en el escritorio y el menú Inicio.", "Copies the app to your user folder and adds shortcuts to the desktop and the Start menu."), 13).M(0, 0, 0, 8), Left_(U.TextBtn(Lang.T("Instalar en esta PC", "Install on this PC"), "Yellow", "YellowEdge", "OnYellow", () => InstallMe(), 40))));
+            if (InstallMe != null) col.Children.Add(Section(Lang.T("Instalar", "Install"), U.Wrap(Lang.T("Copia la app a tu usuario y crea accesos en el escritorio y el menú Inicio.", "Copies the app to your user folder and adds shortcuts to the desktop and the Start menu."), 13).M(0, 0, 0, 8), Left_(U.TextBtn(Lang.T("Instalar en esta PC", "Install on this PC"), "Act", "ActEdge", "OnAct", () => InstallMe(), 40))));
             col.Children.Add(UpdateSection());
             settings.Children.Add(settingsScroll = U.Scroll(col));
             PaintCalendars();
@@ -545,8 +546,8 @@ namespace QueHacemosHoy
             foreach (var c in D.S.Calendars.ToList())
             {
                 var cc = c;
-                cals.Children.Add(new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 5, 6, 5), Margin = new Thickness(0, 0, 0, 6),
-                    Child = U.Cols("* auto").With(U.Text(c.Name, 14), U.Bare(U.Icon("x", 16, "Ink"), Lang.T("Desconectar ", "Disconnect ") + c.Name, () => brain.Agenda.Remove(cc)).At(1)) }.Res(Border.BackgroundProperty, "Well"));
+                cals.Children.Add(new Border { Margin = new Thickness(0, 0, 0, 4),
+                    Child = U.Cols("* auto").With(U.Text(c.Name, 14), U.Bare(U.Icon("x", 16, "Ink"), Lang.T("Desconectar ", "Disconnect ") + c.Name, () => brain.Agenda.Remove(cc)).At(1)) });
             }
             if (ag.Connected)
                 cals.Children.Add(U.Cols("* auto").M(0, 0, 0, 8).With(U.Wrap(ag.Error != "" ? ag.Error : ag.LastSync == null ? Lang.T("Cargando...", "Loading...") : Lang.T("Actualizado a las ", "Updated at ") + ag.LastSync.Value.ToString("HH:mm"), 12),

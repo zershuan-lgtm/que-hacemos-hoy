@@ -7,7 +7,7 @@ using System.Windows.Shapes;
 
 namespace QueHacemosHoy
 {
-    /// Dibujos a color de prendas y clima, con borde blanco de sticker. Caja de 64.
+    /// Prendas y clima dibujados con una sola linea, en la tinta del panel. Caja de 64.
     static class Art
     {
         const string Cloud = "M18,46 a11,11 0 0 1 0,-22 a15,15 0 0 1 28,-3 a12.5,12.5 0 0 1 1,25 Z", HighCloud = "M18,38 a11,11 0 0 1 0,-22 a15,15 0 0 1 28,-3 a12.5,12.5 0 0 1 1,25 Z";
@@ -36,17 +36,25 @@ namespace QueHacemosHoy
         public static readonly Dictionary<string, string[]> Names = new Dictionary<string, string[]> { { "camiseta", new[] { "Camiseta", "T-shirt" } }, { "shorts", new[] { "Shorts", "Shorts" } }, { "sueter", new[] { "Suéter", "Sweater" } }, { "chaqueta", new[] { "Chaqueta", "Jacket" } }, { "abrigo", new[] { "Abrigo", "Coat" } }, { "bufanda", new[] { "Bufanda", "Scarf" } }, { "gorro", new[] { "Gorro", "Hat" } }, { "guantes", new[] { "Guantes", "Gloves" } }, { "paraguas", new[] { "Paraguas", "Umbrella" } }, { "lentes", new[] { "Lentes", "Sunglasses" } }, { "botas", new[] { "Botas", "Boots" } } };
         public static string Name(string id) { return Names[id][Lang.En ? 1 : 0]; }
 
-        public static FrameworkElement Draw(string name, double size)
+        static readonly Dictionary<string, Geometry[]> lines = new Dictionary<string, Geometry[]>();
+        /// De cada dibujo: contornos y detalles. Lo que esta detras se recorta y lo grueso se vuelve contorno.
+        static Geometry[] Lines(string name)
         {
-            var back = new Canvas(); var front = new Canvas(); var all = new Canvas { Width = 64, Height = 64 }; all.Children.Add(back); all.Children.Add(front);
+            Geometry[] g; if (lines.TryGetValue(name, out g)) return g; var shape = new List<Geometry>(); var fine = new GeometryGroup();
             foreach (var s in D[name])
             {
-                var q = s.Split('|'); double w = double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture); var g = Geometry.Parse(q[2]); var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(q[0]));
-                back.Children.Add(P(g, w > 0 ? null : Brushes.White, Brushes.White, w + 5)); front.Children.Add(P(g, w > 0 ? null : b, w > 0 ? b : null, w));
+                var q = s.Split('|'); double w = double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture); var x = Geometry.Parse(q[2]);
+                if (w > 0 && w < 8) { fine.Children.Add(x); continue; }
+                if (w > 0) x = x.GetWidenedPathGeometry(new Pen(Brushes.Black, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }).GetOutlinedPathGeometry();
+                for (int i = 0; i < shape.Count; i++) shape[i] = Geometry.Combine(shape[i], x, GeometryCombineMode.Exclude, null); shape.Add(x);
             }
+            var all = new GeometryGroup(); foreach (var x in shape) all.Children.Add(x); all.Freeze(); fine.Freeze(); return lines[name] = new Geometry[] { all, fine };
+        }
+        public static FrameworkElement Draw(string name, double size)
+        {
+            var g = Lines(name); double w = Math.Max(2.2, 1.5 * 64 / size); var all = new Canvas { Width = 64, Height = 64 }; foreach (var x in g) all.Children.Add(new Path { Data = x, StrokeThickness = w, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }.Res(Shape.StrokeProperty, "Ink"));
             if (Names.ContainsKey(name)) all.ToolTip = Name(name);
             return new Viewbox { Width = size, Height = size, Child = all, VerticalAlignment = VerticalAlignment.Center };
         }
-        static Path P(Geometry g, Brush fill, Brush line, double w) { return new Path { Data = g, Fill = fill, Stroke = line, StrokeThickness = w, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }; }
     }
 }
