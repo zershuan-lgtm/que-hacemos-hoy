@@ -157,17 +157,17 @@ namespace QueHacemosHoy
         // ---------- Cabecera: en ancho, todo en un renglon ----------
         void LayHead()
         {
-            double w = root.ActualWidth; if (w < 1) return; bool wide = w >= WideAt + 30;
-            Grid.SetRow(tabs, wide ? 0 : 1); Grid.SetColumn(tabs, wide ? 1 : 0); Grid.SetColumnSpan(tabs, wide ? 1 : 3); tabs.Width = wide ? 330 : double.NaN; tabs.Margin = new Thickness(wide ? 8 : 0, wide ? 0 : 7, wide ? 10 : 0, 0);
+            double w = root.ActualWidth; if (w < 1) return; bool wide = w >= WideAt + 90;
+            Grid.SetRow(tabs, wide ? 0 : 1); Grid.SetColumn(tabs, wide ? 1 : 0); Grid.SetColumnSpan(tabs, wide ? 1 : 3); tabs.Width = wide ? 390 : double.NaN; tabs.Margin = new Thickness(wide ? 8 : 0, wide ? 0 : 7, wide ? 10 : 0, 0);
             bool small = w < 310; themeBtn.Visibility = small ? Visibility.Collapsed : Visibility.Visible; levelBtn.Visibility = small || !D.S.Game ? Visibility.Collapsed : Visibility.Visible;
-            foreach (var b in TabBtns) ((TextBlock)b.Content).FontSize = w < 300 ? 11 : 13; PaintDate();
+            foreach (var b in TabBtns) ((TextBlock)b.Content).FontSize = w < 290 ? 10 : w < 380 ? 12 : 13; PaintDate();
         }
-        IEnumerable<Button> TabBtns { get { return new[] { tabToday, tabWeek, tabStreaks, tabProjects }; } }
-        void PaintDate() { var t = root.ActualWidth < 350 ? Short(Clock.Now) : Cap(Clock.Now.ToString("dddd d 'de' MMMM", Es)); date.Text = t; }
+        IEnumerable<Button> TabBtns { get { return new[] { tabToday, tabWeek, tabStreaks, tabProjects, tabActivity }; } }
+        void PaintDate() { double w = root.ActualWidth; var t = w < 350 || w >= WideAt + 90 && w < 860 ? Short(Clock.Now) : Cap(Clock.Now.ToString("dddd d 'de' MMMM", Es)); date.Text = t; }
         static string Short(DateTime d) { return Cap(d.ToString("dddd", Es).Substring(0, 3)) + " " + d.ToString("d MMM", Es).Replace(".", ""); }
         void MoveBlob(bool anim)
         {
-            double step = tabGrid.ActualWidth / 4; int i = Index(page); var t = (TranslateTransform)tabBlob.RenderTransform; double to = i * step;
+            int i = Index(page); if (i < 0) return; var cols = tabGrid.ColumnDefinitions; double to = cols.Take(i).Sum(c => c.ActualWidth); var t = (TranslateTransform)tabBlob.RenderTransform; tabBlob.Width = cols[i].ActualWidth;
             if (anim && U.Motion && tabBlob.IsVisible) t.BeginAnimation(TranslateTransform.XProperty, U.Anim(t.X, to, 240, U.Soft)); else { t.BeginAnimation(TranslateTransform.XProperty, null); t.X = to; }
         }
 
@@ -217,13 +217,13 @@ namespace QueHacemosHoy
 
         // ================= MODO COMPACTO =================
         Strip miniRow; Border miniTools; string miniKey = "", miniSkyKey = "", miniEvKey = "", miniTimeKey = ""; public Action QuickAdd;
-        ContentControl mSky, mTasks; BubbleText mTime, mDigits; TextBlock mDay, mEv, mEvWhat, mOn; Button mPlay; ContentControl mBar; Ev mShown;
+        ContentControl mSky, mTasks; BubbleText mTime, mDigits, mUse; TextBlock mUseSay, mDay, mEv, mEvWhat, mOn; Button mPlay; ContentControl mBar; Ev mShown;
         public void SetCompact(bool on) { Go(on ? mini : today); }
         public bool IsCompact { get { return D.S.Compact; } }
 
         void FillMini()
         {
-            var on = Mods.MiniOn(D.S); mini.Children.Clear(); miniKey = miniSkyKey = miniEvKey = miniTimeKey = ""; miniRow = new Strip(); mTime = mDigits = null; mSky = mTasks = null; mEv = null;
+            var on = Mods.MiniOn(D.S); mini.Children.Clear(); miniKey = miniSkyKey = miniEvKey = miniTimeKey = ""; miniRow = new Strip(); mTime = mDigits = mUse = null; mSky = mTasks = null; mEv = null;
             foreach (var id in on)
             {
                 FrameworkElement c;
@@ -235,6 +235,7 @@ namespace QueHacemosHoy
                     mDigits = new BubbleText("25:00", 25, "Ink") { VerticalAlignment = VerticalAlignment.Center }; mOn = U.Text("", 12, "Soft"); mBar = new ContentControl { Focusable = false };
                     mPlay = U.Btn(U.Icon("play", 17, "OnYellow", 4), "Yellow", "YellowEdge", () => brain.PlayPause(), 13, 34, 40); c = U.Cols("auto *").With(mPlay, U.Col(U.Cols("auto *").With(mDigits.M(0, 3, 0, 0), mOn.At(1).M(8, 3, 0, 0)), mBar).At(1).M(10, 0, 0, 0)); c.MinWidth = 180;
                 }
+                else if (id == "actividad") { mUse = new BubbleText("0 min", 25, "Ink"); mUseSay = U.Text("", 12.5, "Soft"); c = U.Col(mUse, mUseSay.M(1, 0, 0, 0)); c.MinWidth = 130; c.Cursor = Cursors.Hand; c.MouseLeftButtonUp += (s, e) => Go(activity); }
                 else { mTasks = new ContentControl { Focusable = false }; c = mTasks; c.MinWidth = 200; }
                 c.VerticalAlignment = VerticalAlignment.Center; miniRow.Children.Add(c);
             }
@@ -261,6 +262,7 @@ namespace QueHacemosHoy
         {
             if (page != mini || miniRow == null) return;
             var k = now.ToString("dHHmm"); if (mTime != null && k != miniKey) { miniKey = k; mTime.Set(now.ToString("HH:mm")); mDay.Text = Short(now); string p, a; double d; mDay.ToolTip = DayContext(now, D.S.DayFrom, D.S.DayTo, out p, out a, out d); }
+            if (mUse != null) { var ut = D.Track ? Total(Act.Day(now).Total) : "Apagado"; if (ut != mUse.Text || mUseSay.Text == "") { mUse.Set(ut, false); mUseSay.Text = UseSays(now); mUseSay.ToolTip = mUseSay.Text; } }
             if (mSky != null)
             {
                 var s = Sky; var sk = D.S.City + s.Error + (s.Ready ? s.LastSync.Value.Ticks : 0);

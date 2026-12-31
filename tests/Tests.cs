@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 namespace QueHacemosHoy {
-static class Tests {
+static partial class Tests {
     static int bad = 0;
     static void Is(string name, object got, object want) {
         bool ok = Equals(got, want); if (!ok) bad++; if (ok && Environment.GetEnvironmentVariable("CORTO") != null) return;
@@ -139,7 +139,7 @@ static class Tests {
         Press(w, "Color de Principal"); w.UpdateLayout(); var tb = All<System.Windows.Controls.TextBox>(w).First(x => Nm(x) == "Código del color"); tb.Text = "#123456"; Is("color propio", (d.S.Dark ? d.S.Custom.Dark : d.S.Custom.Light)["Pink"], "#123456");
         System.Windows.Media.Color c = Theme.On(System.Windows.Media.Colors.Black); double H, S, V; U.ToHsv(System.Windows.Media.Color.FromRgb(18, 52, 86), out H, out S, out V); Is("matiz ida y vuelta", Theme.Hex(U.FromHsv(H, S, V)), "#123456");
         d.S.Modules = Mods.Ids.ToList(); d.S.ModOrder.Clear(); b.AddTask("tarea nueva"); w.ShowPage("hoy"); w.UpdateLayout(); Is("hay clima", Press(w, "Elegir ciudad"), true); Pump(.3);
-        w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima y abrigo"), true); Press(w, "Subir Para hoy"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
+        w.ShowPage("ajustes"); Is("apaga el clima", Press(w, "Clima y abrigo"), true); Press(w, "Subir Para hoy"); Is("orden", string.Join(",", Mods.On(d.S)), "reloj,agenda,tareas,pomodoro,actividad"); w.ShowPage("hoy"); Pump(.4); Is("ya no esta", Press(w, "Elegir ciudad"), false); Is("la lista sigue", Press(w, "Completar tarea nueva"), true);
         Pump(.6);
         // llegan cambios mientras editas: no se pierde lo escrito
         var ed = b.AddTask("a medio escribir"); w.UpdateLayout(); var nm0 = All<System.Windows.Controls.TextBlock>(w).First(x => x.Text == "a medio escribir");
@@ -182,13 +182,14 @@ static class Tests {
         foreach (var c in new[] { 0, 1, 2, 3, 45, 51, 61, 71, 80, 86, 95 }) foreach (var sun in new[] { true, false }) Art.Draw(Weather.Icon(c, sun), 30); foreach (var n in Art.Names.Keys) Art.Draw(n, 30);
         string part, art; double done; Func<int, int, string> C = (h, m) => { var x = WidgetWindow.DayContext(new DateTime(2026, 12, 29, h, m, 0), 8, 23, out part, out art, out done); return part + ": " + x + " " + Math.Round(done, 2).ToString(System.Globalization.CultureInfo.InvariantCulture); };
         Is("antes de empezar", C(7, 30), "Mañana: Tu día empieza en 30 min 0"); Is("cierre", C(22, 30), "Noche: Ve cerrando: 30 min 0.97"); Is("tarde", C(15, 30).StartsWith("Tarde: Quedan 7") && C(15, 30).EndsWith(" 0.5"), true); Is("noche", C(23, 10), "Noche: Hora de descansar 1"); Is("madrugada", C(2, 0), "Madrugada: Hora de dormir 1");
-        d.S.Modules = new List<string> { "tareas", "reloj" }; d.S.ModOrder = new List<string> { "tareas", "algo raro" }; d.S.City = "Paris"; Store.Save(d); var e = Store.Load(); Is("guarda las partes", string.Join(",", Mods.On(e.S)) + e.S.City, "tareas,relojParis"); Is("orden completo", string.Join(",", Mods.Order(e.S)), "tareas,reloj,clima,agenda,pomodoro");
+        d.S.Modules = new List<string> { "tareas", "reloj" }; d.S.ModOrder = new List<string> { "tareas", "algo raro" }; d.S.City = "Paris"; Store.Save(d); var e = Store.Load(); Is("guarda las partes", string.Join(",", Mods.On(e.S)) + e.S.City, "tareas,relojParis"); Is("orden completo", string.Join(",", Mods.Order(e.S)), "tareas,reloj,clima,agenda,pomodoro,actividad");
         File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
     }
 
     [STAThread] static int Main(string[] a) {
-        var part = a.Length > 0 ? a[0] : "";      // "motor" o "panel" corren a la vez; sin nada, todo
+        var part = a.Length > 0 ? a[0] : "";      // "motor", "panel" y "actividad" corren a la vez; sin nada, todo
         Store.Dir = Path.Combine(Path.GetTempPath(), "qhh-test-" + Guid.NewGuid().ToString("N"));
+        if (part == "actividad") { Clock.Source = () => now; new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; ActivityRules(); ActivityClicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         if (part == "panel") { now = new DateTime(2026, 12, 29, 14, 0, 0); Clock.Source = () => now; Clicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         // --- calendario ---
         var l = R(E("UID:1|DTSTART;TZID=America/New_York:20260706T090000|DTEND;TZID=America/New_York:20260706T100000|SUMMARY:Hola\\, mun\r\n do"), "2026-07-01", "2026-07-20");
@@ -296,7 +297,7 @@ static class Tests {
         Is("tonos viejos", Sound.Pick("Cajita de música") + Sound.Pick("Campanitas") + Sound.Pick("Tambor zen") + Sound.Pick("nada"), "ArpaCampanas de manoMarimbaArpa");
         foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo", "listo2" }) if (Sound.Load(Sound.File_(tn) + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
-        if (part != "motor") Clicks();
+        if (part != "motor") { Clicks(); ActivityRules(); ActivityClicks(); }
         now = new DateTime(2026, 12, 30, 10, 0, 0); File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
         // --- guardado ---
         d.S.X = -12.5; Store.Save(d); Store.Save(d); var d2 = Store.Load(); Is("guarda", d2.Tasks[0].Title + d2.S.X, "Mail" + (-12.5));

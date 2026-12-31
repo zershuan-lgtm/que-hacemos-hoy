@@ -11,8 +11,8 @@ namespace QueHacemosHoy
     /// Las partes del panel de Hoy: se apagan y se reordenan desde Ajustes. Aqui viven tambien el reloj, el clima y las actualizaciones.
     static class Mods
     {
-        public static readonly string[] Ids = { "reloj", "clima", "agenda", "pomodoro", "tareas" };
-        static readonly string[] Names = { "Reloj", "Clima y abrigo", "Lo que se viene", "Pomodoro", "Para hoy" };
+        public static readonly string[] Ids = { "reloj", "clima", "agenda", "pomodoro", "tareas", "actividad" };
+        static readonly string[] Names = { "Reloj", "Clima y abrigo", "Lo que se viene", "Pomodoro", "Para hoy", "Actividad" };
         public static string Name(string id) { return Names[Array.IndexOf(Ids, id)]; }
         /// Orden completo, prendidos o no; lo desconocido se descarta y lo nuevo va al final.
         public static List<string> Order(Settings s) { return s.ModOrder.Concat(Ids).Where(Ids.Contains).Distinct().ToList(); }

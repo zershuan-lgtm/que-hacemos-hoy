@@ -22,7 +22,7 @@ namespace QueHacemosHoy
         readonly TextBlock date = U.Text("", 14, "Ink");
         readonly Grid pageHost = new Grid();
         readonly Grid today, week, streaks, settings;
-        readonly Button tabToday, tabWeek, tabStreaks, tabProjects, tuneBtn, themeBtn;
+        readonly Button tabToday, tabWeek, tabStreaks, tabProjects, tabActivity, tuneBtn, themeBtn;
         readonly Border tabBlob; readonly Grid tabs, tabGrid, head, body;
         Border themeIcon;
         Grid page;
@@ -47,10 +47,10 @@ namespace QueHacemosHoy
             date.FontFamily = U.Fat; date.FontWeight = U.FatW;
 
             // Pestanas
-            tabBlob = new Border { CornerRadius = new CornerRadius(11 * Theme.Round), Margin = new Thickness(0, 3, 0, 3), RenderTransform = new TranslateTransform() }.Res(Border.BackgroundProperty, "Yellow");
-            tabToday = U.Bare(U.Text("Hoy", 13, "OnYellow", true), "Hoy", () => Go(today)); tabWeek = U.Bare(U.Text("Semana", 13, "Ink", true), "Semana", () => Go(week)); tabStreaks = U.Bare(U.Text("Rachas", 13, "Ink", true), "Rachas", () => Go(streaks)); tabProjects = U.Bare(U.Text("Proyectos", 13, "Ink", true), "Proyectos", () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); });
+            tabBlob = new Border { CornerRadius = new CornerRadius(11 * Theme.Round), Margin = new Thickness(0, 3, 0, 3), HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() }.Res(Border.BackgroundProperty, "Yellow");
+            tabToday = U.Bare(U.Text("Hoy", 13, "OnYellow", true), "Hoy", () => Go(today)); tabWeek = U.Bare(U.Text("Semana", 13, "Ink", true), "Semana", () => Go(week)); tabStreaks = U.Bare(U.Text("Rachas", 13, "Ink", true), "Rachas", () => Go(streaks)); tabProjects = U.Bare(U.Text("Proyectos", 13, "Ink", true), "Proyectos", () => { if (page == projects && projView != "") ShowProj(""); else Go(projects); }); tabActivity = U.Bare(U.Text("Actividad", 13, "Ink", true), "Actividad", () => Go(activity));
             foreach (var t in TabBtns) { t.Width = double.NaN; t.Height = 34; t.ToolTip = null; }
-            tabGrid = U.Cols("* * * *").M(3, 0, 3, 0).With(tabBlob, tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3)); tabGrid.SizeChanged += (s, e) => { if (page != null) MoveBlob(false); };
+            tabGrid = U.Cols("35* 56* 54* 72* 68*").M(3, 0, 3, 0).With(tabBlob, tabToday, tabWeek.At(1), tabStreaks.At(2), tabProjects.At(3), tabActivity.At(4)); Grid.SetColumnSpan(tabBlob, 5); tabGrid.SizeChanged += (s, e) => { if (page != null) MoveBlob(false); };
             tabs = new Grid { Height = 34 }.With(new Border { CornerRadius = new CornerRadius(14 * Theme.Round) }.Res(Border.BackgroundProperty, "Card"), tabGrid);
 
             head = U.Cols("* auto auto").M(0, 0, 0, 10).With(date, tabs, buttons.At(2)); head.Background = Brushes.Transparent; head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -98,7 +98,7 @@ namespace QueHacemosHoy
         public void Reveal() { Show(); Topmost = true; Topmost = D.S.OnTop; Activate(); Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle); }
         public void OpenSettings() { Reveal(); Go(settings); }
         public void OpenToday() { Reveal(); Go(today); entry.Focus(); }
-        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "proyectos" ? projects : p == "clima" ? forecast : p == "ajustes" ? settings : p == "solo" ? solo : p == "compacto" ? mini : today, false); }
+        public void ShowPage(string p) { Go(p == "semana" ? week : p == "rachas" ? streaks : p == "proyectos" ? projects : p == "actividad" ? activity : p == "clima" ? forecast : p == "ajustes" ? settings : p == "solo" ? solo : p == "compacto" ? mini : today, false); }
         public Grid Root { get { return root; } }
 
         void Go(Grid p, bool anim = true)
@@ -111,7 +111,7 @@ namespace QueHacemosHoy
             body.Margin = c ? new Thickness(15, 11, 15, 12) : new Thickness(15, 10, 15, 14); foreach (Border g in grips.Children) { var id = (string)g.Tag; g.Visibility = (c || p == solo) && (id == "T" || id == "B") ? Visibility.Collapsed : Visibility.Visible; }
             Fit(); pageHost.Children.Add(p);
             if (p == solo) FillSolo(); if (p == mini) FillMini();
-            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == projects) FillProjects(); if (p == settings) FillSettings(); if (p == forecast) FillForecast(); if (p == today) Reflow();
+            if (p == week) FillWeek(); if (p == streaks) FillStreaks(); if (p == projects) FillProjects(); if (p == activity) FillActivity(); if (p == settings) FillSettings(); if (p == forecast) FillForecast(); if (p == today) Reflow();
             if (jump && Desktop && IsLoaded) { UpdateLayout(); var x = c ? D.S.MiniX : D.S.X; var y = c ? D.S.MiniY : D.S.Y; if (x.HasValue && y.HasValue && !double.IsNaN(x.Value) && !double.IsNaN(y.Value)) Inside(x.Value, y.Value, new Size(ActualWidth, ActualHeight)); }
             if (anim) U.SlideIn(p, dir * 26, dir == 0 ? 12 : 0);
             bool on = Index(p) >= 0; bool blobWas = tabBlob.Visibility == Visibility.Visible; tabBlob.Visibility = on ? Visibility.Visible : Visibility.Hidden; if (on) MoveBlob(anim && blobWas && side);
@@ -119,7 +119,7 @@ namespace QueHacemosHoy
             tuneBtn.Content = U.Icon(p == settings ? "x" : "tune", 18, "Ink", 2.6);
         }
 
-        int Index(Grid p) { return p == today ? 0 : p == week ? 1 : p == streaks ? 2 : p == projects ? 3 : -1; }
+        int Index(Grid p) { return p == today ? 0 : p == week ? 1 : p == streaks ? 2 : p == projects ? 3 : p == activity ? 4 : -1; }
 
         void FlipTheme()
         {
@@ -183,14 +183,14 @@ namespace QueHacemosHoy
             var one = U.Bare(U.Icon("one", 18, "Ink", 2.4), "Una sola cosa", () => Go(solo), 30); one.ToolTip = "Una sola cosa: esconde todo menos lo de ahora.";
             var todoHead = U.Cols("auto * auto auto").M(2, 0, 0, 0).With(U.Text("Para hoy", 16, "Ink", true), count.At(1).M(8, 1, 0, 0), diceBtn.At(2), one.At(3));
             var top = U.Col(todoHead, addRow);
-            parts["reloj"] = clockHost; parts["clima"] = skyHost; parts["agenda"] = nextHost; parts["pomodoro"] = timer; todoTop = top; todoScroll = U.Scroll(list);
+            parts["reloj"] = clockHost; parts["clima"] = skyHost; parts["agenda"] = nextHost; parts["pomodoro"] = timer; parts["actividad"] = useHost; todoTop = top; todoScroll = U.Scroll(list);
             return g;
         }
 
         void OnChanged()
         {
             PaintTheme(); PaintLevel(); LayoutToday(); if (!renaming) FillTasks(); OnTick();
-            if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks(); OnProjects();
+            if (page == week) FillWeek(); if (page == streaks && editing == null) FillStreaks(); OnProjects(); OnActivity();
             if (page == settings) PaintCalendars(); if (page == solo) FillSolo(); if (page == mini) { FillMiniTasks(); TickMini(Clock.Now); }
         }
 
@@ -202,7 +202,7 @@ namespace QueHacemosHoy
         {
             var now = Clock.Now;
             PaintDate();
-            TickClock(now); TickSky(); TickNext(now); TickTimer(now); TickSolo(now); TickProjects(); TickMini(now);
+            TickClock(now); TickSky(); TickNext(now); TickTimer(now); TickSolo(now); TickProjects(); TickActivity(now); TickMini(now);
         }
 
         void TickNext(DateTime now)
@@ -300,7 +300,7 @@ namespace QueHacemosHoy
         {
             bool typing = stepBox != null && stepBox.IsKeyboardFocused; int caret = typing ? stepBox.CaretIndex : 0; stepBox = null;
             var was = new Dictionary<object, double>(); if (U.Motion && IsLoaded && page == today && list.IsVisible) foreach (FrameworkElement r in list.Children) if (r.Tag != null) was[r.Tag] = r.TranslatePoint(new Point(), list).Y;
-            var all = brain.Visible(); list.Children.Clear(); if (all.All(t => t.Id != openTask)) openTask = "";
+            var all = brain.Visible(); list.Children.Clear(); foreach (var t in rowsKept.Keys.Where(t => !all.Contains(t)).ToList()) rowsKept.Remove(t); if (all.All(t => t.Id != openTask)) openTask = "";
             int done = all.Count(t => t.Done);
             count.Text = all.Count == 0 ? "" : done == all.Count ? "¡Todo listo!" : done + " de " + all.Count;
             if (all.Count == 0 && D.Habits.Count == 0 && !ProjectToday) list.Children.Add(U.Wrap("Vacío por ahora. Con una o dos cosas ya es un buen día.", 14).M(4, 4, 4, 0));
@@ -310,7 +310,7 @@ namespace QueHacemosHoy
             foreach (var h in habits.Where(h => !h.Full(Clock.Now))) list.Children.Add(HabitRow(h));
             foreach (var t in all)
             {
-                var row = TaskRow(t); list.Children.Add(row);
+                var row = SameRow(t); list.Children.Add(row);
                 if (justAdded == "?" && t == D.Tasks.Last()) { U.PopIn(row, 0, .7); justAdded = ""; var r = row; Dispatcher.BeginInvoke(new Action(() => r.BringIntoView()), DispatcherPriority.Loaded); }
             }
             foreach (var h in habits.Where(h => h.Full(Clock.Now))) list.Children.Add(HabitRow(h));
@@ -320,6 +320,14 @@ namespace QueHacemosHoy
             if (typing) FocusStep(Math.Min(caret, stepDraft.Length));       // llego un cambio mientras escribias
         }
 
+        /// El renglon que no cambio se vuelve a usar: rehacerlo es lo caro de la lista.
+        readonly Dictionary<TaskItem, KeyValuePair<string, FrameworkElement>> rowsKept = new Dictionary<TaskItem, KeyValuePair<string, FrameworkElement>>();
+        FrameworkElement SameRow(TaskItem t)
+        {
+            if (openTask == t.Id) { rowsKept.Remove(t); return TaskRow(t); }
+            var k = string.Join("\n", t.Title, t.Done, t.At, t.Pomos, t.Day, Clock.Today, t.Id == D.FocusTask, brain.Focusing, string.Join("\n", t.Steps.Select(s => s.Done + s.Title))); KeyValuePair<string, FrameworkElement> was;
+            if (rowsKept.TryGetValue(t, out was) && was.Key == k) return was.Value; var row = TaskRow(t); rowsKept[t] = new KeyValuePair<string, FrameworkElement>(k, row); return row;
+        }
         FrameworkElement TaskRow(TaskItem t)
         {
             bool isFocus = t.Id == D.FocusTask && !t.Done;
@@ -351,7 +359,7 @@ namespace QueHacemosHoy
             {
                 if (e.ClickCount != 2) return;
                 var tb = new TextBox { Text = t.Title, FontSize = 14, FontFamily = U.Body, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center }.Res(TextBox.ForegroundProperty, ink).Res(TextBox.CaretBrushProperty, ink).Named("Editar tarea");
-                bool closed = false; Action<bool> end = ok => { if (closed) return; closed = true; renaming = false; if (ok) brain.Rename(t, tb.Text); else FillTasks(); };
+                bool closed = false; Action<bool> end = ok => { if (closed) return; closed = true; renaming = false; rowsKept.Remove(t); if (ok) brain.Rename(t, tb.Text); else FillTasks(); };
                 tb.KeyDown += (a, k) => { if (k.Key == Key.Enter) end(true); if (k.Key == Key.Escape) { k.Handled = true; end(false); } };
                 tb.LostKeyboardFocus += (a, k) => end(true);
                 renaming = true; g.Children.Remove(name); g.Children.Add(tb.At(1)); tb.Focus(); tb.SelectAll(); e.Handled = true;

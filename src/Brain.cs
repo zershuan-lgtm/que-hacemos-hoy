@@ -44,10 +44,10 @@ namespace QueHacemosHoy
         bool breakWarned;
         string day = Clock.Today;
 
-        public readonly Weather Sky;
+        public readonly Weather Sky; public readonly Activity Act; public Action<string, DateTime> OpenActivity = (v, d) => { };
         public Brain(Data d, Agenda a)
         {
-            D = d; Agenda = a; Sky = new Weather(d);
+            D = d; Agenda = a; Sky = new Weather(d); Act = new Activity(this);
             RollDay();
         }
 
@@ -544,7 +544,7 @@ namespace QueHacemosHoy
             }
             Remind(); RemindMine(); RemindProject();
             Wake();
-            Greet(); Nag(); Escalate();
+            Act.Tick(); Greet(); Act.Summaries(); Nag(); Escalate();
             Agenda.Poll(); Sky.Poll();
             Fire(Ticked);
         }

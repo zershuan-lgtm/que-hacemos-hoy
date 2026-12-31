@@ -110,6 +110,9 @@ namespace QueHacemosHoy
         public List<Habit> Habits = new List<Habit>();
         public List<Project> Projects = new List<Project>(); public Project Draft;    // el borrador no se pierde al cerrar
         public Dictionary<string, long> Snoozes = new Dictionary<string, long>();    // avisos pospuestos: clave -> cuando vuelven
+        public bool Track;                 // registrar el uso: apagado hasta que lo prendas
+        public List<Limit> Limits = new List<Limit>(); public Dictionary<string, string> Marks = new Dictionary<string, string>();     // clave -> sirve, distrae o nada
+        public int WorkFrom = 9, WorkTo = 18; public List<int> WorkDays = new List<int> { 1, 2, 3, 4, 5 }; public string DaySaid = "", WeekSaid = "";
         public string FocusTask = "", FocusHabit = "", FocusPart = "";
         public int Xp, WinsToday; public string WinsDay = "", TipDay = "";
         public bool Welcomed;
@@ -129,7 +132,7 @@ namespace QueHacemosHoy
         static string File_ { get { return Path.Combine(Dir, "datos.json"); } }
 
         class Dto { public Data D; public string X, Y; }
-        public static bool Failed;        // el ultimo guardado no pudo: se reintenta
+        public static volatile bool Failed;        // el ultimo guardado no pudo: se reintenta
 
         /// Un antivirus o una copia de seguridad pueden tener el archivo tomado un instante.
         static string Read(string f)
@@ -152,6 +155,7 @@ namespace QueHacemosHoy
                     if (d.Tasks == null) d.Tasks = new List<TaskItem>();
                     if (d.Habits == null) d.Habits = new List<Habit>();
                     if (d.Projects == null) d.Projects = new List<Project>(); if (d.Snoozes == null) d.Snoozes = new Dictionary<string, long>();
+                    if (d.Limits == null) d.Limits = new List<Limit>(); if (d.Marks == null) d.Marks = new Dictionary<string, string>(); if (d.WorkDays == null) d.WorkDays = new List<int>();
                     if (d.S.Custom == null) d.S.Custom = new Scheme();
                     if (d.S.Modules == null) d.S.Modules = Mods.Ids.ToList(); if (d.S.ModOrder == null) d.S.ModOrder = new List<string>(); if (d.S.City == null) d.S.City = ""; if (d.S.MiniMods == null) d.S.MiniMods = new Settings().MiniMods; if (d.S.MiniOrder == null) d.S.MiniOrder = new List<string>();
                     if (d.S.Leads == null) d.S.Leads = new List<int>();
@@ -185,18 +189,43 @@ namespace QueHacemosHoy
             string json;
             try { d.S.X = 0; d.S.Y = 0; json = new JavaScriptSerializer().Serialize(dto); } // JSON no tiene NaN
             finally { d.S.X = x; d.S.Y = y; }
-            for (int i = Failed ? 3 : 0; ; i++)
+            if (Async) Put(File_, json, true); else Failed = !Write(File_, json, true, Failed ? 1 : 4);
+        }
+
+        // ---------- Guardar en otro hilo: un clic no espera al disco. Si llegan varios seguidos, vale el ultimo. ----------
+        public static bool Async; static readonly object gate = new object(); static readonly Dictionary<string, KeyValuePair<string, bool>> waiting = new Dictionary<string, KeyValuePair<string, bool>>(); static bool writing;
+        public static void Put(string file, string text, bool bak)
+        {
+            if (!Async) { Write(file, text, bak); return; }
+            lock (gate) { waiting[file] = new KeyValuePair<string, bool>(text, bak); if (writing) return; writing = true; }
+            System.Threading.ThreadPool.QueueUserWorkItem(o =>
+            {
+                while (true)
+                {
+                    KeyValuePair<string, KeyValuePair<string, bool>> next; lock (gate) { if (waiting.Count == 0) { writing = false; System.Threading.Monitor.PulseAll(gate); return; } next = waiting.First(); waiting.Remove(next.Key); }
+                    bool ok = false; try { ok = Write(next.Key, next.Value.Key, next.Value.Value, 4); } catch (Exception) { /* se avisa como disco con problemas y se reintenta */ }
+                    if (next.Value.Value) Failed = !ok;
+                }
+            });
+        }
+        /// Antes de cerrar: espera a que todo este en el disco.
+        public static void Flush() { var end = DateTime.UtcNow.AddSeconds(5); lock (gate) while (writing && DateTime.UtcNow < end) System.Threading.Monitor.Wait(gate, 200); }
+
+        /// Escribe entero o no escribe: nunca deja un archivo por la mitad.
+        public static bool Write(string file, string text, bool bak, int tries = 1)
+        {
+            for (int i = 1; ; i++)
                 try
                 {
-                    var tmp = File_ + ".tmp";
-                    using (var s = File.Create(tmp)) { var b = Encoding.UTF8.GetBytes(json); s.Write(b, 0, b.Length); s.Flush(true); }   // en el disco, no solo en memoria
-                    if (File.Exists(File_)) File.Replace(tmp, File_, File_ + ".bak"); else File.Move(tmp, File_);
-                    Failed = false; return;
+                    var tmp = file + ".tmp"; Directory.CreateDirectory(Dir);
+                    using (var s = File.Create(tmp)) { var b = Encoding.UTF8.GetBytes(text); s.Write(b, 0, b.Length); s.Flush(true); }   // en el disco, no solo en memoria
+                    if (File.Exists(file)) File.Replace(tmp, file, bak ? file + ".bak" : null); else File.Move(tmp, file);
+                    return true;
                 }
                 catch (Exception bad)
                 {
                     if (!(bad is IOException || bad is UnauthorizedAccessException)) throw;
-                    if (i >= 3) { Failed = true; return; }
+                    if (i >= tries) return false;
                     System.Threading.Thread.Sleep(40);
                 }
         }

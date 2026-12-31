@@ -43,12 +43,28 @@ namespace QueHacemosHoy
         public static Box Bounds(Window w) { RECT r; GetWindowRect(H(w), out r); return new Box { L = r.L, T = r.T, W = r.R - r.L, H = r.B - r.T }; }
         public static void Move(Window w, int l, int t, int cx, int cy) { SetWindowPos(H(w), IntPtr.Zero, l, t, cx, cy, NOZ | NOACT); }
 
+        // ---------- Ventanas de otros programas ----------
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", EntryPoint = "ShowWindowAsync")] static extern bool ShowLater(IntPtr h, int cmd);
+        [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int GetEdges(IntPtr h, int a, out RECT r, int size);
+        /// Lo que se ve de una ventana, sin su sombra.
+        public static Box Edges(IntPtr h) { RECT r; if (GetEdges(h, 9, out r, 16) != 0) GetWindowRect(h, out r); return new Box { L = r.L, T = r.T, W = r.R - r.L, H = r.B - r.T }; }
+        public static bool OnScreen(IntPtr h) { return IsWindowVisible(h) && !IsIconic(h); }
+        public static IntPtr Front() { return GetForegroundWindow(); }
+        public static void Minimize(IntPtr h) { ShowLater(h, 6); }
+        public static bool Overlaps(IntPtr h, Box b, IntPtr self)
+        {
+            if (h == IntPtr.Zero || h == self) return false; var a = Edges(h); return a.L < b.L + b.W && b.L < a.L + a.W && a.T < b.T + b.H && b.T < a.T + a.H;
+        }
+
         // ---------- Vidrio: ventana aparte, detras del panel, que desenfoca lo que haya debajo ----------
         [StructLayout(LayoutKind.Sequential)] struct Accent { public int State, Flags, Color, Anim; }
         [StructLayout(LayoutKind.Sequential)] struct AttrData { public int Attr; public IntPtr Data; public int Size; }
         [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref AttrData d);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
-        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 

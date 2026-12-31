@@ -20,7 +20,7 @@ namespace QueHacemosHoy
     class App : Application
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "QueHacemosHoy";
-        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
+        Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; CoverWindow cover; Watch watch; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
         static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
         static string dest;     // --destino: instalar en otra carpeta (pruebas)
         static string InstallDir { get { return dest ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "QueHacemosHoy"); } }
@@ -65,15 +65,16 @@ namespace QueHacemosHoy
             DispatcherUnhandledException += (s, x) => { Log(x.Exception); x.Handled = true; };
             try { data = Store.Load(); }
             catch (IOException x) { Log(x); MessageBox.Show("Otro programa tiene ocupado el archivo con tus tareas. No abro la app para no pisarlas: prueba de nuevo en un momento.\n\n" + Store.Dir, "¿Qué hacemos hoy?"); Environment.Exit(1); }
-            Theme.Apply(data.S);
+            Store.Async = true; Theme.Apply(data.S);
             agenda = new Agenda(data); brain = new Brain(data, agenda);
             brain.Sound += w => Sound.Play(w, data.S.Tone, data.S.Volume);
             brain.OpenLink = u => { Uri x; if (Uri.TryCreate(u, UriKind.Absolute, out x) && x.Scheme == "https") Process.Start(x.AbsoluteUri); };
-            brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject();
+            brain.OpenWidget = () => widget.OpenToday(); brain.OpenSettings = () => widget.OpenSettings(); brain.OpenProjects = () => widget.OpenProject(); brain.OpenActivity = (v, d) => widget.OpenActivity(v, d);
             hot = new HotKey(Quick); hotOk = hot.Set(data.S.Shortcut); BuildMenu(); NewWidget(); NewToast();
+            watch = new Watch(s => { brain.Act.Now = s; }) { Cover = () => cover == null ? IntPtr.Zero : cover.Handle }; SystemEvents.SessionEnding += (s, x) => Dispatcher.Invoke(new Action(() => { brain.Act.Save(); Store.Save(data); Store.Flush(); }));
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            tick.Tick += (s, x) => { brain.UserAway = Native.IdleSeconds > 180; brain.FullScreen = Native.FullScreen; brain.Tick(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
+            tick.Tick += (s, x) => { brain.Act.Idle = Native.IdleSeconds; brain.UserAway = brain.Act.Idle > 180; brain.FullScreen = Native.FullScreen; if (data.Track) watch.Look(); else brain.Act.Now = null; brain.Tick(); Pause(); var ms = data.Running ? 500 : 1000; if (tick.Interval.TotalMilliseconds != ms) tick.Interval = TimeSpan.FromMilliseconds(ms); };
             tick.Start(); Later(3, () => Updater.Clean(Exe));
             if (widget.InstallMe != null && File.Exists(InstalledExe) && Version.Parse(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion) < Assembly.GetExecutingAssembly().GetName().Version)
                 brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = "¡Versión nueva!", Body = "¿Actualizo la que tienes instalada? Tus datos se conservan.", MaxLevel = 1 }.Add("Actualizar", Install).Add("Ahora no", () => { }));
@@ -93,6 +94,8 @@ namespace QueHacemosHoy
             me.Closed += (s, e) => { if (!quitting && !swap) Later(2, NewWidget); };
             me.Show();
         }
+        /// La ventana de pausa se crea la primera vez que hace falta.
+        void Pause() { if (cover == null) { if (brain.Act.Block == null) return; cover = new CoverWindow(brain); cover.Closed += (s, e) => cover = null; } cover.Sync(); }
         void Quick() { if (quick != null) { quick.Grab(); return; } quick = new QuickWindow(brain); quick.Closed += (s, e) => quick = null; quick.Show(); }
         void NewToast()
         {
@@ -124,7 +127,7 @@ namespace QueHacemosHoy
             add("Buscar actualizaciones", () => widget.OpenUpdates());
             add("Salir", Quit);
         }
-        void Quit() { quitting = true; hot.Dispose(); Store.Save(data); tray.Visible = false; tray.Dispose(); Shutdown(); }
+        void Quit() { quitting = true; hot.Dispose(); brain.Act.Save(); Store.Save(data); Store.Flush(); tray.Visible = false; tray.Dispose(); Shutdown(); }
 
         static bool AutoRun
         {

@@ -4,6 +4,17 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+### Nuevo
+- Sección Actividad: cuánto tiempo pasas en cada programa y página, por día y por semana. Viene apagada y todo queda en tu PC.
+- Límites para programas y páginas: por día, durante el foco o en tu horario de trabajo. Tres maneras: solo avisa, pausa o firme.
+- La pausa tapa la ventana sin cerrarla. Avisa 5 minutos y 1 minuto antes.
+- Resumen al final del día y al empezar la semana.
+- Actividad también puede estar en Hoy y en el modo compacto.
+
+### Cambiado
+- Guardar ya no frena la app: se hace en segundo plano.
+- La lista de tareas solo rehace los renglones que cambiaron.
+
 ## [3.4.0] - 2026-12-30
 
 ### Nuevo

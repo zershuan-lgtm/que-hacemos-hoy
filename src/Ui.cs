@@ -90,6 +90,7 @@ namespace QueHacemosHoy
         public static T Named<T>(this T e, string name) where T : FrameworkElement { System.Windows.Automation.AutomationProperties.SetName(e, name); return e; }
         public static T With<T>(this T p, params UIElement[] kids) where T : Panel { foreach (var k in kids) p.Children.Add(k); return p; }
 
+        public static UIElement Pad(this UIElement e, double top) { var f = (FrameworkElement)e; f.Margin = new Thickness(f.Margin.Left, f.Margin.Top + top, f.Margin.Right, f.Margin.Bottom); return e; }
         public static T Wide<T>(this T e) where T : FrameworkElement { e.SetValue(Masonry.WideProperty, true); return e; }
         public static void Named_(this UIElement e, string name) { System.Windows.Automation.AutomationProperties.SetName(e, name); }
 
@@ -198,10 +199,12 @@ namespace QueHacemosHoy
             { "flag", "F1 M7,3.5 V21 M7,4.5 C11,2 13,7.5 18.5,4.5 V13 C13,16 11,10.5 7,13 Z" }, { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
             { "mini", "M10,4.5 V10 H4.5 M14,19.5 V14 H19.5 M10,10 L4,4 M14,14 L20,20" }, { "grow", "M14,4.5 H19.5 V10 M10,19.5 H4.5 V14 M19.5,4.5 L13.5,10.5 M4.5,19.5 L10.5,13.5" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
+        static readonly Dictionary<string, Geometry> shapes = new Dictionary<string, Geometry>();
+        static Geometry Shape_(string name) { Geometry g; if (!shapes.TryGetValue(name, out g)) { g = Geometry.Parse(Icons[name]); g.Freeze(); shapes[name] = g; } return g; }
         public static Path Icon(string name, double size, string color, double weight = 3)
         {
             var g = Icons[name]; bool solid = g.StartsWith("F1");
-            var p = new Path { Data = Geometry.Parse(g), Width = 24, Height = 24, StrokeThickness = solid ? Math.Min(weight, 2.6) : weight, StrokeLineJoin = PenLineJoin.Round,
+            var p = new Path { Data = Shape_(name), Width = 24, Height = 24, StrokeThickness = solid ? Math.Min(weight, 2.6) : weight, StrokeLineJoin = PenLineJoin.Round,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, LayoutTransform = new ScaleTransform(size / 24, size / 24) };
             p.Res(Shape.StrokeProperty, color); if (solid) p.Res(Shape.FillProperty, color);
             return p;
@@ -338,6 +341,15 @@ namespace QueHacemosHoy
     /// Letras infladas: contorno redondo del mismo color, y cada letra rebota por su cuenta.
     class BubbleText : Canvas
     {
+        // Cada letra se calcula una sola vez por tamano y fuente.
+        class Glyph { public Geometry G; public double W; }
+        static readonly Dictionary<string, Glyph> glyphs = new Dictionary<string, Glyph>();
+        static Glyph Draw(char c, double size)
+        {
+            var k = c + "|" + size + "|" + U.Fat.Source + "|" + U.FatW.ToOpenTypeWeight(); Glyph g; if (glyphs.TryGetValue(k, out g)) return g; if (glyphs.Count > 600) glyphs.Clear();
+            var ft = new FormattedText(c.ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(U.Fat, FontStyles.Normal, U.FatW, FontStretches.Normal), size, Brushes.Black, 1.0);
+            g = new Glyph { G = ft.BuildGeometry(new Point(0, -size * .1)), W = ft.WidthIncludingTrailingWhitespace }; g.G.Freeze(); return glyphs[k] = g;
+        }
         readonly double size; readonly string color; string text = "";
         public BubbleText(string t, double sz, string clr) { size = sz; color = clr; Height = sz * 1.18; HorizontalAlignment = HorizontalAlignment.Left; Set(t, false); }
         public string Text { get { return text; } }
@@ -350,16 +362,15 @@ namespace QueHacemosHoy
             double x = size * .05;
             for (int i = 0; i < t.Length; i++)
             {
-                var ft = new FormattedText(t[i].ToString(), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                    new Typeface(U.Fat, FontStyles.Normal, U.FatW, FontStretches.Normal), size, Brushes.Black, 1.0);
+                var ft = Draw(t[i], size);
                 if (!same || old[i] != t[i])
                 {
-                    var p = new Path { Data = ft.BuildGeometry(new Point(0, -size * .1)), StrokeThickness = U.Puff ? size * .075 : 0, StrokeLineJoin = PenLineJoin.Round, Height = size * 1.2, Width = Math.Max(1, ft.WidthIncludingTrailingWhitespace) };
+                    var p = new Path { Data = ft.G, StrokeThickness = U.Puff ? size * .075 : 0, StrokeLineJoin = PenLineJoin.Round, Height = size * 1.2, Width = Math.Max(1, ft.W) };
                     p.Res(Shape.FillProperty, color).Res(Shape.StrokeProperty, color); Canvas.SetLeft(p, x);
                     if (same) { Children.RemoveAt(i); Children.Insert(i, p); if (bounce) U.Bump(p, 1.3); } else Children.Add(p);
                 }
                 else Canvas.SetLeft(Children[i], x);
-                x += ft.WidthIncludingTrailingWhitespace + (U.Puff ? size * .035 : 0);
+                x += ft.W + (U.Puff ? size * .035 : 0);
             }
             Width = x;
         }
