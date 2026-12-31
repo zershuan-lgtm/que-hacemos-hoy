@@ -4,6 +4,19 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.4.0] - 2026-12-30
+
+### Nuevo
+- El panel cambia de tamaño arrastrando cualquier borde. Ancho, pasa a dos columnas; bajo, se desliza entero. Semana, Rachas, Clima, Proyectos y Ajustes también se reparten en columnas.
+- Escala de 60 a 180 %: Ctrl y la rueda del ratón, Ctrl con más, menos o cero, o desde Ajustes.
+- Modo compacto con las partes que elijas y en tu orden: hora, clima, agenda, pomodoro o tareas. Tiene tamaño, escala y posición propios.
+
+### Cambiado
+- El panel ocupa menos: sin título y con tarjetas, botones y renglones más bajos.
+- El aspecto de fábrica es Papel oscuro, letra Técnica y forma Recta.
+- Animaciones más cortas y sin rebotes largos. Las tareas se deslizan a su nuevo lugar.
+- Barras, flechas e interruptores se distinguen en todas las paletas.
+
 ## [3.3.0] - 2026-12-30
 
 ### Cambiado

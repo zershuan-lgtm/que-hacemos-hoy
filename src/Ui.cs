@@ -54,6 +54,7 @@ namespace QueHacemosHoy
             r["WaterEdge"] = Blend(water, dark ? Colors.Black : ink, dark ? .55 : .27); r["CardEdge"] = Blend(Blend(card, water, .6), dark ? Colors.Black : ink, dark ? .45 : .17);
             r["Well"] = Blend(card, water, .45); r["Soft"] = Blend(ink, card, .2); r["Hint"] = Blend(ink, card, .3);
             foreach (var k in new[] { "Pink", "Yellow", "Teal" }) { r[k + "Edge"] = Blend(r[k], Colors.Black, .32); r["On" + k] = On(r[k]); }
+            r["Accent"] = Contrast(r["Pink"], card) >= 2.6 ? r["Pink"] : Contrast(r["Yellow"], card) >= 2.6 ? r["Yellow"] : r["Soft"];      // sobre una tarjeta siempre se distingue
             r["TealDeep"] = Blend(r["Teal"], Colors.Black, .5); r["OnEdge"] = On(r["TealEdge"]);
             r["Dark"] = Night; r["White"] = Colors.White; r["Rose"] = Blend(r["Pink"], Colors.White, .82);
             return r;
@@ -88,6 +89,9 @@ namespace QueHacemosHoy
         public static T At<T>(this T e, int col, int row = 0) where T : UIElement { Grid.SetColumn(e, col); Grid.SetRow(e, row); return e; }
         public static T Named<T>(this T e, string name) where T : FrameworkElement { System.Windows.Automation.AutomationProperties.SetName(e, name); return e; }
         public static T With<T>(this T p, params UIElement[] kids) where T : Panel { foreach (var k in kids) p.Children.Add(k); return p; }
+
+        public static T Wide<T>(this T e) where T : FrameworkElement { e.SetValue(Masonry.WideProperty, true); return e; }
+        public static void Named_(this UIElement e, string name) { System.Windows.Automation.AutomationProperties.SetName(e, name); }
 
         public static TextBlock Text(string s, double size, string color = "Ink", bool fat = false)
         {
@@ -129,24 +133,24 @@ namespace QueHacemosHoy
  <ControlTemplate.Triggers>
   <Trigger Property='IsMouseOver' Value='True'>
    <Trigger.EnterActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1.06' Duration='0:0:.35'><DoubleAnimation.EasingFunction><BackEase Amplitude='1.4' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1.06' Duration='0:0:.35'><DoubleAnimation.EasingFunction><BackEase Amplitude='1.4' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1.03' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1.03' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.EnterActions>
    <Trigger.ExitActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.2'/>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.2'/>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.ExitActions>
   </Trigger>
   <Trigger Property='IsPressed' Value='True'>
    <Trigger.EnterActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='4' Duration='0:0:.05'/>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='.94' Duration='0:0:.06'/>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='.9' Duration='0:0:.06'/>
+     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='2' Duration='0:0:.05'></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='.96' Duration='0:0:.05'></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='.96' Duration='0:0:.05'></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.EnterActions>
    <Trigger.ExitActions><BeginStoryboard><Storyboard>
-     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='0' Duration='0:0:.5'><DoubleAnimation.EasingFunction><ElasticEase Oscillations='2' Springiness='4'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.55'><DoubleAnimation.EasingFunction><ElasticEase Oscillations='2' Springiness='4'/></DoubleAnimation.EasingFunction></DoubleAnimation>
-     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.65'><DoubleAnimation.EasingFunction><ElasticEase Oscillations='2' Springiness='3'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='T' Storyboard.TargetProperty='Y' To='0' Duration='0:0:.16'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleX' To='1' Duration='0:0:.22'><DoubleAnimation.EasingFunction><BackEase Amplitude='.5' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
+     <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.22'><DoubleAnimation.EasingFunction><BackEase Amplitude='.5' EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.ExitActions>
   </Trigger>
   <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger>
@@ -154,9 +158,9 @@ namespace QueHacemosHoy
  </ControlTemplate.Triggers>
 </ControlTemplate>");
         static readonly ControlTemplate BareT = (ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><Border x:Name='H' Background='{DynamicResource Ink}' CornerRadius='8' Opacity='0'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
 <Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='9' Visibility='Collapsed'/></Grid>
-<ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='.09' Duration='0:0:.1'/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:.16'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
 
         /// Sin adornos: el contenido ocupa todo (tarjetas que se tocan).
         public static readonly ControlTemplate PlainT = (ControlTemplate)XamlReader.Parse(@"
@@ -192,6 +196,7 @@ namespace QueHacemosHoy
             { "up", "M5,15 L12,8 L19,15" }, { "down", "M5,9 L12,16 L19,9" },
             { "tune", "M4,8 H20 M4,16 H20 M9,5.5 V10.5 M15,13.5 V18.5" },
             { "flag", "F1 M7,3.5 V21 M7,4.5 C11,2 13,7.5 18.5,4.5 V13 C13,16 11,10.5 7,13 Z" }, { "one", "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1" }, { "steps", "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19" },
+            { "mini", "M10,4.5 V10 H4.5 M14,19.5 V14 H19.5 M10,10 L4,4 M14,14 L20,20" }, { "grow", "M14,4.5 H19.5 V10 M10,19.5 H4.5 V14 M19.5,4.5 L13.5,10.5 M4.5,19.5 L10.5,13.5" },
             { "sync", "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5" } };
         public static Path Icon(string name, double size, string color, double weight = 3)
         {
@@ -208,46 +213,51 @@ namespace QueHacemosHoy
         {
             return new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(delay) };
         }
-        static readonly IEasingFunction Elastic = new ElasticEase { Oscillations = 2, Springiness = 4 };
-        static readonly IEasingFunction Back = new BackEase { Amplitude = .7, EasingMode = EasingMode.EaseOut };
+        public static readonly IEasingFunction Soft = Ice(new CubicEase { EasingMode = EasingMode.EaseOut }), Back = Ice(new BackEase { Amplitude = .45, EasingMode = EasingMode.EaseOut });
+        static EasingFunctionBase Ice(EasingFunctionBase e) { e.Freeze(); return e; }      // congelada se comparte y no cuesta
 
-        /// Aparece inflandose.
-        public static void PopIn(UIElement e, double delay = 0, double from = .5)
+        /// Aparece creciendo apenas.
+        public static void PopIn(UIElement e, double delay = 0, double from = .9)
         {
-            if (!Motion) return;
-            var s = new ScaleTransform(from, from); e.RenderTransform = s; e.RenderTransformOrigin = new Point(.5, .5); e.Opacity = 0;
-            s.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(from, 1, 650, Elastic, delay));
-            s.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(from, 1, 780, Elastic, delay));
+            if (!Motion) return; from = Math.Max(.86, from);
+            var s = new ScaleTransform(from, from); e.RenderTransform = s; e.RenderTransformOrigin = new Point(.5, .5);
+            var a = Anim(from, 1, 230, Back, delay); s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
             e.BeginAnimation(UIElement.OpacityProperty, Anim(0, 1, 120, null, delay));
         }
-        /// Rebote en el lugar.
+        /// Latido en el lugar.
         public static void Bump(UIElement e, double k = 1.25)
         {
-            if (!Motion) return;
+            if (!Motion) return; k = 1 + (k - 1) * .6;
             var s = new ScaleTransform(1, 1); e.RenderTransform = s; e.RenderTransformOrigin = new Point(.5, .5);
-            s.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(k, 1, 600, Elastic));
-            s.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(2 - k, 1, 700, Elastic));
+            var a = Anim(k, 1, 280, Back); s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
+        /// Entra desde un costado. Mientras viaja es una imagen: no se vuelve a dibujar en cada cuadro.
         public static void SlideIn(UIElement e, double dx, double dy)
         {
-            if (!Motion) return;
-            var t = new TranslateTransform(); e.RenderTransform = t;
-            t.BeginAnimation(TranslateTransform.XProperty, Anim(dx, 0, 420, Back)); t.BeginAnimation(TranslateTransform.YProperty, Anim(dy, 0, 420, Back));
-            e.BeginAnimation(UIElement.OpacityProperty, Anim(0, 1, 160, null));
+            if (!Motion) return; dx = Math.Max(-26, Math.Min(26, dx)); dy = Math.Max(-14, Math.Min(14, dy));
+            var t = new TranslateTransform(); e.RenderTransform = t; var src = PresentationSource.FromVisual(e); var cache = new BitmapCache(src == null || src.CompositionTarget == null ? 1.5 : src.CompositionTarget.TransformToDevice.M11 * 1.25); e.CacheMode = cache;
+            if (dx != 0) t.BeginAnimation(TranslateTransform.XProperty, Anim(dx, 0, 210, Soft)); if (dy != 0) t.BeginAnimation(TranslateTransform.YProperty, Anim(dy, 0, 210, Soft));
+            var o = Anim(0, 1, 150, null); e.BeginAnimation(UIElement.OpacityProperty, o);
+            var end = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) }; end.Tick += (s, a) => { end.Stop(); if (e.CacheMode == cache) e.CacheMode = null; }; end.Start();
+        }
+        /// Viene deslizandose desde donde estaba.
+        public static void Glide(UIElement e, double dy)
+        {
+            var t = new TranslateTransform(); e.RenderTransform = t; t.BeginAnimation(TranslateTransform.YProperty, Anim(dy, 0, 260, Soft));
         }
 
         // ---------- Controles chicos ----------
         public static UIElement Toggle(string label, string help, bool on, Action<bool> set)
         {
-            var knob = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, "White");
+            var knob = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left }.Res(Border.BackgroundProperty, on ? "Card" : "Hint");
             var tt = new TranslateTransform(on ? 24 : 4, 0); knob.RenderTransform = tt;
-            var track = new Border { Width = 48, Height = 28, CornerRadius = new CornerRadius(14), Child = knob }.Res(Border.BackgroundProperty, on ? "TealEdge" : "Hint");
+            var track = new Border { Width = 48, Height = 28, CornerRadius = new CornerRadius(14), Child = knob }.Res(Border.BackgroundProperty, on ? "Accent" : "Well");
             var b = new ToggleButton { IsChecked = on, Template = BareT, Content = track, Cursor = Cursors.Hand, FocusVisualStyle = null, Height = 34, Width = 54 }.Named(label);
             b.Click += (s, e) =>
             {
                 bool v = b.IsChecked == true;
-                track.Res(Border.BackgroundProperty, v ? "TealEdge" : "Hint");
-                tt.BeginAnimation(TranslateTransform.XProperty, Anim(tt.X, v ? 24 : 4, 350, Back));
+                track.Res(Border.BackgroundProperty, v ? "Accent" : "Well"); knob.Res(Border.BackgroundProperty, v ? "Card" : "Hint");
+                tt.BeginAnimation(TranslateTransform.XProperty, Anim(tt.X, v ? 24 : 4, Motion ? 170 : 0, Soft));
                 set(v);
             };
             var text = Col(Text(label, 14)); if (help != "") text.Children.Add(Wrap(help, 12)); text.VerticalAlignment = VerticalAlignment.Center;
@@ -285,7 +295,7 @@ namespace QueHacemosHoy
             Action push = () => { place(); mine = true; tb.Text = Theme.Hex(FromHsv(h, sat, v)); mine = false; set(tb.Text); };
             Drag(sq, p => { sat = Clamp(p.X / W); v = 1 - Clamp(p.Y / H); push(); }); Drag(bar, p => { h = Math.Min(359.9, Clamp((p.X - 10) / (W - 20)) * 360); push(); });
             tb.TextChanged += (s, e) => { Color c; if (mine || !Theme.TryHex(tb.Text, out c)) return; ToHsv(c, out h, out sat, out v); place(); set(Theme.Hex(c)); };
-            place(); return Col(sq, bar, box).M(0, 4, 0, 6);
+            place(); return Col(new Viewbox { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Child = Col(sq, bar) }, box).M(0, 4, 0, 6);
         }
         static double Clamp(double x) { return Math.Max(0, Math.Min(1, x)); }
         static void Drag(FrameworkElement e, Action<Point> at)
