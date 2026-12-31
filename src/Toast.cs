@@ -50,7 +50,7 @@ namespace QueHacemosHoy
             // Reunion y temporizador piden atencion: van con relleno. El resto usa el fondo del panel.
             bool loud = n.Kind == Kind.Meeting || n.Kind == Kind.Timer; string bg = loud ? "Pink" : "Water", edge = loud ? "PinkEdge" : "WaterEdge", on = loud ? "OnPink" : "Ink";
             buttons = n.Actions; head = U.Text(n.Title, 20, on, true); head.TextWrapping = TextWrapping.Wrap; head.M(0, 0, 26, 2);
-            var txt = U.Text(n.Body, 14, on); txt.TextWrapping = TextWrapping.Wrap; txt.MaxHeight = 76; txt.ToolTip = n.Body;
+            var txt = U.Text(n.Body, 14, on); txt.TextWrapping = TextWrapping.Wrap; txt.MaxHeight = 76; txt.ToolTip = n.Body; if (n.Body == "") txt.Visibility = Visibility.Collapsed;
             var c = U.Col(head, txt);
             if (n.Actions.Count > 0)
             {

@@ -162,11 +162,11 @@ namespace QueHacemosHoy
             bool small = w < 310; themeBtn.Visibility = small ? Visibility.Collapsed : Visibility.Visible; levelBtn.Visibility = small || !D.S.Game ? Visibility.Collapsed : Visibility.Visible;
             foreach (var b in TabBtns) ((TextBlock)b.Content).FontSize = w < 290 ? 11 : 13; TabGap(w); PaintDate();
         }
-        /// Las pestanas arrancan en el margen y se reparten el aire que sobra.
+        /// El texto de la primera arranca en el margen; el aire se reparte por igual a los dos lados de cada una.
         void TabGap(double w)
         {
             double free = Math.Min(w - 30, 390), text = 0; var all = TabBtns.ToList(); foreach (var b in all) { var t = (TextBlock)b.Content; t.Margin = new Thickness(); t.Measure(new Size(999, 99)); text += t.DesiredSize.Width; }
-            double gap = Math.Max(3, Math.Min(20, (free - text) / 4 - .5)); for (int i = 0; i < all.Count - 1; i++) ((TextBlock)all[i].Content).Margin = new Thickness(0, 0, gap, 0);
+            double gap = Math.Max(3, Math.Min(20, (free - text) / 4 - .5)); foreach (var b in all) ((TextBlock)b.Content).Margin = new Thickness(gap / 2, 0, gap / 2, 0); tabGrid.Margin = new Thickness(-gap / 2, 0, -gap / 2, 0);
         }
         IEnumerable<Button> TabBtns { get { return new[] { tabToday, tabWeek, tabStreaks, tabProjects, tabActivity }; } }
         void PaintDate() { double w = root.ActualWidth; var t = w < 350 || w >= WideAt + 90 && w < 860 ? Short(Clock.Now) : Cap(Lang.LongDay(Clock.Now)); date.Text = t; }
@@ -199,11 +199,11 @@ namespace QueHacemosHoy
             int fit = Math.Max(1, Math.Min(4, (int)((side - 150) / 46))); if (fit != wear) { wear = fit; skyKey = ""; }
             var key = string.Join(",", others.Select(r => string.Join("+", r))) + wide + flow; if (key == modKey) { TickSky(); return; } modKey = key;
             foreach (var p in parts.Values.Concat(new FrameworkElement[] { todoTop, list, undoHost, todoScroll })) { var g = p.Parent as Panel; if (g != null) g.Children.Remove(p); }
-            todoScroll.Content = null; today.Children.Clear(); today.RowDefinitions.Clear(); today.ColumnDefinitions.Clear();
+            ((Border)todoScroll.Content).Child = null; today.Children.Clear(); today.RowDefinitions.Clear(); today.ColumnDefinitions.Clear();
 
             half = others.Any(r => r.Length == 2); clockKey = skyKey = ""; var col = new Grid(); bool first = true; int row = 0;
             Action<Grid, UIElement, bool> add = (g, e, star) => { g.RowDefinitions.Add(new RowDefinition { Height = star ? new GridLength(1, GridUnitType.Star) : GridLength.Auto }); g.Children.Add(e.At(0, row++)); };
-            Action<Grid, bool> tasks = (g, own) => { add(g, todoTop.M(0, first ? 0 : 10, 0, 0), false); if (own) { todoScroll.Content = list; add(g, todoScroll, true); } else add(g, list, false); add(g, undoHost, false); };
+            Action<Grid, bool> tasks = (g, own) => { add(g, todoTop.M(0, first ? 0 : 10, 0, 0), false); if (own) { ((Border)todoScroll.Content).Child = list; add(g, todoScroll, true); } else add(g, list, false); add(g, undoHost, false); };
             foreach (var r in others)
             {
                 double gap = first ? 0 : 6; foreach (var x in r) { var p = x == "tareas" ? null : parts[x] as Panel; if (p != null) foreach (UIElement c in p.Children) U.Top(c, first); }
@@ -292,7 +292,7 @@ namespace QueHacemosHoy
                 var tk = D.Phase + "" + D.Running + D.FocusTask + D.FocusHabit + D.FocusPart + (idle ? 0 : s / 15);
                 if (tk != miniTimeKey)
                 {
-                    miniTimeKey = tk; mPlay.Content = U.Icon(D.Running ? "pause" : "play", 15, "OnAct", 2.4); mPlay.Named(D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar", "Start")); mPlay.ToolTip = D.Running ? Lang.T("Pausar", "Pause") : Lang.T("Empezar foco", "Start focus");
+                    miniTimeKey = tk; mPlay.Content = U.Icon(D.Running ? "pause" : "play", 15, "OnAct", 2.4); mPlay.Named(D.Running ? Lang.T("Pausar", "Pause") : idle ? Lang.T("Empezar", "Start") : Lang.T("Continuar", "Resume")); mPlay.ToolTip = D.Running ? Lang.T("Pausar", "Pause") : idle ? Lang.T("Empezar foco", "Start focus") : Lang.T("Continuar", "Resume");
                     mOn.Text = idle ? "" : D.Phase != Phase.Focus ? Lang.T("Descanso", "Break") : brain.FocusPart != null ? brain.FocusPart.Title : brain.FocusHabit != null ? brain.FocusHabit.Title : brain.FocusTask != null ? brain.FocusTask.Title : D.Running ? Lang.T("Foco", "Focus") : Lang.T("En pausa", "Paused"); mOn.ToolTip = mOn.Text == "" ? null : mOn.Text;
                     mBar.Content = idle || D.TotalSec <= 0 ? null : Meter(1 - s / D.TotalSec, "Well", "Accent", 3).M(1, 3, 0, 0);
                 }

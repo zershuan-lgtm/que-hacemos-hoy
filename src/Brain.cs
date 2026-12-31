@@ -71,12 +71,20 @@ namespace QueHacemosHoy
             title = (title ?? "").Trim();
             if (title == "") return null;
             var t = new TaskItem { Title = title, Day = Clock.Today };
-            // "llamar a Ana 18:30" o "... a las 18:30" ya trae su recordatorio
-            var m = System.Text.RegularExpressions.Regex.Match(title, @"^(.+?)\s+(?:a\s+las?\s+|at\s+)?([01]?\d|2[0-3]):([0-5]\d)$");
-            if (m.Success) { t.Title = m.Groups[1].Value; t.At = m.Groups[2].Value.PadLeft(2, '0') + ":" + m.Groups[3].Value; }
+            string name, at; if (SplitAt(title, out name, out at)) { t.Title = name; SetAt(t, at); }
             D.Tasks.Add(t); Touch(); Save();
             return t;
         }
+        /// "llamar a Ana 18:30" o "... a las 18:30" ya trae su recordatorio. "plano 1:50" es una escala: a la 1 hay que decirle "a la 1:50".
+        static bool SplitAt(string s, out string name, out string at)
+        {
+            name = s; at = ""; var m = System.Text.RegularExpressions.Regex.Match(s, @"^(.+?)\s+(a\s+las?\s+|at\s+)?([01]?\d|2[0-3]):([0-5]\d)$");
+            if (!m.Success || m.Groups[3].Value == "1" && !m.Groups[2].Success) return false;
+            name = m.Groups[1].Value; at = m.Groups[3].Value.PadLeft(2, '0') + ":" + m.Groups[4].Value; return true;
+        }
+        /// Una hora que hoy ya paso avisa desde manana.
+        static void SetAt(TaskItem t, string at) { t.At = at; TimeSpan h; t.Reminded = at != "" && TimeSpan.TryParse(at, out h) && (Clock.Now.TimeOfDay - h).TotalMinutes >= 1 ? Clock.Today : ""; }
+        public static string WithAt(TaskItem t) { return t.At == "" ? t.Title : t.Title + (t.At.StartsWith("01") ? Lang.T(" a la ", " at ") : " ") + t.At; }
         public void Toggle(TaskItem t)
         {
             t.Done = !t.Done; t.DoneDay = t.Done ? Clock.Today : "";
@@ -96,7 +104,12 @@ namespace QueHacemosHoy
         public void RemoveStep(TaskItem t, Step s) { t.Steps.Remove(s); Touch(); Save(); }
         public void Delete(TaskItem t) { D.Tasks.Remove(t); if (D.FocusTask == t.Id) D.FocusTask = ""; Dismiss("t:" + t.Id); Touch(); Save(); }
         public void Restore(TaskItem t, int index) { D.Tasks.Insert(Math.Min(index, D.Tasks.Count), t); Save(); }
-        public void Rename(TaskItem t, string s) { if (!string.IsNullOrWhiteSpace(s)) t.Title = s.Trim(); Touch(); Save(); }
+        /// Lo escrito manda: con otra hora cambia el aviso, sin hora lo quita.
+        public void Rename(TaskItem t, string s)
+        {
+            s = (s ?? "").Trim(); if (s != "" && s != WithAt(t)) { string name, at; SplitAt(s, out name, out at); t.Title = name; if (at != t.At) { SetAt(t, at); D.Snoozes.Remove("t:" + t.Id); Dismiss("t:" + t.Id); } }
+            Touch(); Save();
+        }
         public void FocusOn(TaskItem t, double minutes = 0)
         {
             Credit(); D.FocusHabit = D.FocusPart = ""; D.FocusTask = t.Id; Touch();
@@ -150,7 +163,7 @@ namespace QueHacemosHoy
                 if (streak == 3 || streak % 7 == 0)
                     Show(new Notice { Key = "racha", Title = streak + Lang.T(" seguidas", " in a row"), Body = h.Title + (h.ShieldDay == key ? Lang.T(". Ganaste un escudo: cubre un día sin hacerla.", ". You earned a shield: it covers one missed day.") : "."), MaxLevel = 0, AutoCloseSec = 20 });
             }
-            else if (kept && !h.Kept(now) && h.ShieldDay == key) { h.ShieldDay = ""; h.Shields = Math.Max(0, h.Shields - 1); }
+            else if (kept && !h.Kept(now)) { Dismiss("racha"); if (h.ShieldDay == key) { h.ShieldDay = ""; h.Shields = Math.Max(0, h.Shields - 1); } }
         }
         /// Suma a la rutina los minutos de foco ya hechos, aunque cortes antes.
         void Credit()
@@ -212,9 +225,10 @@ namespace QueHacemosHoy
         public bool Focusing { get { return D.Phase == Phase.Focus && D.Running; } }
         public bool Resting { get { return (D.Phase == Phase.Short || D.Phase == Phase.Long) && D.Running; } }
 
+        bool extra;      // los "5 min mas" de un foco ya contado
         public void StartPhase(Phase p, double minutes = 0)
         {
-            Credit(); if (minutes <= 0) minutes = Minutes(p);
+            extra = false; Credit(); if (minutes <= 0) minutes = Minutes(p);
             D.Phase = p; D.Running = true; D.TotalSec = Math.Round(minutes * 60);
             D.EndTicks = Clock.Now.AddMinutes(minutes).Ticks;
             breakWarned = minutes <= 2;
@@ -267,15 +281,14 @@ namespace QueHacemosHoy
         {
             if (D.Phase == Phase.Focus && Clock.DayKey(end) == Clock.Today)
             {
-                Credit(); D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10);
-                var t = FocusTask; if (t != null) t.Pomos++;
+                Credit(); if (!extra) { D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10); var t = FocusTask; if (t != null) t.Pomos++; }
             }
             D.FocusHabit = D.FocusPart = ""; D.Phase = Phase.Idle; D.Running = false; D.LeftSec = 0; Save();
         }
         void PhaseEnded()
         {
-            var was = D.Phase;
-            bool tiny = was == Phase.Focus && D.TotalSec <= 330 && D.S.FocusMin > 5;   // antes de Credit, que descuenta
+            var was = D.Phase; bool again = extra; extra = false; bool chain = D.S.AutoStart && Act.Idle < 7200;     // sin nadie hace dos horas, no sigue solo
+            bool tiny = !again && was == Phase.Focus && D.TotalSec <= 330 && D.S.FocusMin > 5;   // antes de Credit, que descuenta
             D.Running = false; D.LeftSec = 0; Credit();
             var part = FocusPart; var hb = FocusHabit; if (hb != null && was == Phase.Focus && hb.Full(Clock.Now)) { D.FocusHabit = D.FocusPart = ""; hb = null; }
             if (tiny)
@@ -288,24 +301,23 @@ namespace QueHacemosHoy
             }
             if (was == Phase.Focus)
             {
-                D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10);
-                var t = FocusTask; if (t != null) t.Pomos++;
+                if (!again) { D.Cycle++; D.PomosToday++; if (FocusHabit == null) Gain(10); var t = FocusTask; if (t != null) t.Pomos++; }
                 var next = D.Cycle % Math.Max(1, D.S.LongEvery) == 0 ? Phase.Long : Phase.Short;
                 var mins = (int)Minutes(next);
                 D.Phase = Phase.Idle;
-                if (D.S.AutoStart) StartPhase(next);
+                if (chain) StartPhase(next);
                 var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = Lang.T("Fin del foco", "Focus finished"),
                     Body = (next == Phase.Long ? Lang.T("Descanso largo: ", "Long break: ") : Lang.T("Descanso: ", "Break: ")) + mins + " min." };
-                if (D.S.AutoStart) n.Add(Lang.T("Entendido", "OK"), () => { }); else n.Add(Lang.T("Descansar", "Start break"), () => StartPhase(next)).Add(Lang.T("5 min más", "5 more min"), () => StartPhase(Phase.Focus, 5));
+                if (chain) n.Add(Lang.T("Entendido", "OK"), () => { }); else n.Add(Lang.T("Descansar", "Start break"), () => StartPhase(next)).Add(Lang.T("5 min más", "5 more min"), () => { StartPhase(Phase.Focus, 5); extra = true; });
                 Show(n);
             }
             else
             {
                 D.Phase = Phase.Idle;
                 var t = hb != null || part != null ? null : TopTask;
-                if (D.S.AutoStart) StartPhase(Phase.Focus);
+                if (chain) { if (t != null) D.FocusTask = t.Id; StartPhase(Phase.Focus); }
                 var n = new Notice { Key = "timer", Kind = Kind.Timer, Title = Lang.T("Fin del descanso", "Break finished"), Body = part != null ? Lang.T("Sigue: ", "Next: ") + part.Title : hb != null ? Lang.T("Sigue: ", "Next: ") + hb.Title : t == null ? Lang.T("No quedan tareas pendientes.", "No pending tasks.") : Lang.T("Sigue: ", "Next: ") + Say(t) };
-                if (D.S.AutoStart) n.Add(Lang.T("Entendido", "OK"), () => { });
+                if (chain) n.Add(Lang.T("Entendido", "OK"), () => { });
                 else n.Add(Lang.T("Empezar", "Start"), () => { if (part != null && !part.Done) { StartPart(part); return; } if (hb != null) { StartHabit(hb); return; } if (t != null && !t.Done) D.FocusTask = t.Id; StartPhase(Phase.Focus); }).Add(Lang.T("5 min más", "5 more min"), () => StartPhase(Phase.Short, 5));
                 Show(n);
             }
@@ -453,7 +465,7 @@ namespace QueHacemosHoy
                 {
                     h.Reminded = day; Store.Save(D); ShowHabit(h);
                 }
-                else if (s >= 2 && h.Rescued != day && now.Hour >= 20 && now.Hour < 23 && Current == null && !Calm && !D.Running)
+                else if (s >= 2 && h.Rescued != day && now.Hour >= Math.Min(20, D.S.DayTo - 2) && now.Hour < Math.Min(23, D.S.DayTo) && Current == null && !Calm && !D.Running)
                 {
                     h.Rescued = day; Store.Save(D);
                     var n = new Notice { Key = "h:" + h.Id, Title = Lang.T("Racha: ", "Streak: ") + s, Body = h.Title + (h.Shields > 0 ? Lang.T(". Puedes hacerla hoy o dejar que la cubra un escudo.", ". Do it today or let a shield cover it.") : h.Minutes > 5 ? Lang.T(". Con 5 min se mantiene.", ". 5 min keeps it going.") : Lang.T(". Falta hacerla hoy.", ". Not done yet today.")), MaxLevel = 1, AutoCloseSec = 180 };
@@ -464,7 +476,7 @@ namespace QueHacemosHoy
         }
         void ShowTask(TaskItem t)
         {
-            Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = (Clock.Now.Hour % 12 == 1 ? Lang.T("Es la ", "It's ") : Lang.T("Son las ", "It's ")) + Clock.Now.ToString("HH:mm"), Body = Say(t), Expires = Clock.Now.AddHours(2) }
+            Show(new Notice { Key = "t:" + t.Id, Kind = Kind.Timer, Title = (Clock.Now.Hour == 1 ? Lang.T("Es la ", "It's ") : Lang.T("Son las ", "It's ")) + Clock.Now.ToString("HH:mm"), Body = Say(t), Expires = Clock.Now.AddHours(2) }
                 .Add(Lang.T("Empezar", "Start"), () => FocusOn(t)).Add(Lang.T("Avisar en 10 min", "Remind in 10 min"), () => Snooze("t:" + t.Id, 10)));
         }
         void ShowHabit(Habit h)
@@ -499,7 +511,7 @@ namespace QueHacemosHoy
                 says.Add(pend == 0 ? Lang.T("Sin tareas pendientes.", "No pending tasks.") : Lang.N(pend, "tarea pendiente", "tareas pendientes", "pending task", "pending tasks") + "."); var body = string.Join(" ", says);
                 Show(new Notice { Key = "hola", Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Abrir", "Open"), () => OpenWidget()));
             }
-            if (D.TomorrowDay != day && now.Hour >= 18 && now.Hour < 23 && !UserAway && Current == null && !Calm)
+            if (D.TomorrowDay != day && now.Hour >= Math.Min(18, D.S.DayTo - 2) && now.Hour < Math.Min(23, D.S.DayTo) && !UserAway && Current == null && !Calm)
             {
                 D.TomorrowDay = day; Store.Save(D);
                 var tm = Agenda.Day(now.Date.AddDays(1));
@@ -512,15 +524,18 @@ namespace QueHacemosHoy
             }
         }
 
+        /// Una hora antes de que termine "Tu dia" ya no se propone empezar nada.
+        int NightFrom { get { return Math.Min(22, D.S.DayTo - 1); } }
+        public Action AddNow = () => { };
         bool warned;
         void Nag()
         {
             var h = Clock.Now.Hour;
-            if (Current != null || Calm || UserAway || D.Running || h < 8 || h >= 22 || Boredom < 1) return;
+            if (Current != null || Calm || UserAway || D.Running || h < D.S.DayFrom || h >= NightFrom || Boredom < 1) return;
             var t = TopTask;
             var n = new Notice { Key = "nag", Title = t == null ? Lang.T("Sin tareas para hoy", "No tasks for today") : Lang.T("Siguiente tarea", "Next task"), MaxLevel = 3, AutoCloseSec = 180 };
             if (t != null) { n.Body = Say(t); n.Add(Lang.T("Empezar 5 min", "Start 5 min"), () => FocusOn(t, 5)); }
-            else { n.Body = Lang.T("Puedes agregar una desde el panel.", "You can add one from the panel."); n.Add(Lang.T("Abrir", "Open"), () => OpenWidget()); }
+            else n.Add(Lang.T("Agregar tarea", "Add task"), () => AddNow());
             n.Add(Lang.T("Ahora no", "Not now"), () => nagBackoff = Math.Min(4, nagBackoff * 2));
             Show(n);
         }

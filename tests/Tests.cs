@@ -70,7 +70,7 @@ static partial class Tests {
         Bx(w, "Idea nueva").Text = "Otra idea"; KeyOn(Bx(w, "Idea nueva"), en); Is("cambiar", Press(w, "Intercambiar") && Press(w, "Quitar Boceto") && p.Parts.Any(x => x.Title == "Otra idea"), true);
         Press(w, "Abrir Marco"); Press(w, "Achicar a 30 min"); Is("simple", p.Parts.Last().Size, 30); Press(w, "Quitar"); Is("sacada", p.Parts.Count, 2);
         w.ShowPage("hoy"); Is("en hoy", Press(w, "Ver proyecto Retrato de Ana") && Has(w, "Partes"), true); w.ShowPage("hoy"); Press(w, "Empezar: Otra idea"); w.ShowPage("solo"); Is("en una sola cosa", Has(w, "Otra idea"), true); Press(w, "Hecho"); Pump(.8); Is("completo", p.Complete, true); w.ShowPage("proyectos");
-        Is("cerrar", Press(w, "Cerrar proyecto") && Press(w, "Terminado") && p.State == "listo", true); Pump(.1); Is("version 2", Press(w, "Planear versión 2") && d.Draft.Version == 2, true); Press(w, "Cerrar y guardar el borrador"); Is("descarta", Press(w, "Descartar borrador") && d.Draft == null, true); w.Close();
+        Is("cerrar", Press(w, "Cerrar proyecto") && Press(w, "Terminado") && p.State == "listo", true); Pump(.1); Is("version 2", Press(w, "Planear versión 2") && d.Draft.Version == 2, true); Press(w, "Cerrar y guardar el borrador"); Is("descarta", Press(w, "Descartar borrador") && d.Draft != null && Sure(w, "Descartar borrador") && d.Draft == null, true); w.Close();
     }
     /// En inglés no queda nada en español, y lo guardado no cambia.
     static void Languages() {
@@ -209,6 +209,7 @@ static partial class Tests {
         var part = a.Length > 0 ? a[0] : "";      // "motor", "panel" y "actividad" corren a la vez; sin nada, todo
         Store.Dir = Path.Combine(Path.GetTempPath(), "qhh-test-" + Guid.NewGuid().ToString("N"));
         if (part == "actividad") { Clock.Source = () => now; new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; ActivityRules(); ActivityClicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
+        if (part == "repaso") { Clock.Source = () => now; new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; ReviewRules(); ReviewClicks(); Boxes_(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         if (part == "panel") { now = new DateTime(2026, 12, 29, 14, 0, 0); Clock.Source = () => now; Clicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         // --- calendario ---
         var l = R(E("UID:1|DTSTART;TZID=America/New_York:20260706T090000|DTEND;TZID=America/New_York:20260706T100000|SUMMARY:Hola\\, mun\r\n do"), "2026-07-01", "2026-07-20");
@@ -317,7 +318,7 @@ static partial class Tests {
         foreach (var tn in Sound.Tones) foreach (var w in new[] { "aviso", "alarma", "listo", "listo2" }) if (Sound.Load(Sound.File_(tn) + "-" + w).Length < 20000) Is("sonido " + tn + w, "falta", "");
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var par in new[] { "Ink Card", "Ink Water", "Soft Card", "Hint Card", "OnPink Pink", "OnYellow Yellow", "OnTeal Teal", "Soft Water", "Hint Water", "OnAct Act", "Ink Sel" }) { var x = par.Split(' '); var k = Theme.Contrast(c[x[0]], c[x[1]]); if (k < (x[0] == "OnPink" ? 4 : 4.5)) Is("contraste " + pn + dk + " " + par, Math.Round(k, 2), "4.5"); } }
         foreach (var pn in Theme.Palettes) foreach (var dk in new[] { false, true }) { var c = Theme.All(new Settings { Palette = pn }, dk); foreach (var x in new[] { "Act", "Plan", "Now" }) if (Theme.Contrast(c[x], c["Water"]) < 2.55) Is("se distingue " + pn + dk + x, Math.Round(Theme.Contrast(c[x], c["Water"]), 2), "2.6 o mas"); }
-        if (part != "motor") { Clicks(); ActivityRules(); ActivityClicks(); }
+        if (part != "motor") { Clicks(); ActivityRules(); ActivityClicks(); ReviewRules(); ReviewClicks(); Boxes_(); }
         now = new DateTime(2026, 12, 30, 10, 0, 0); File.Delete(Path.Combine(Store.Dir, "datos.json")); File.Delete(Path.Combine(Store.Dir, "datos.json.bak"));
         // --- guardado ---
         d.S.X = -12.5; Store.Save(d); Store.Save(d); var d2 = Store.Load(); Is("guarda", d2.Tasks[0].Title + d2.S.X, "Mail" + (-12.5));

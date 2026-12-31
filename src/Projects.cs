@@ -116,6 +116,12 @@ namespace QueHacemosHoy
             p.Limit = Math.Min(MaxDays, p.Limit); p.State = "activo"; p.Start = Clock.Today; p.End = Clock.DayKey(Clock.Now.Date.AddDays(p.Limit - 1)); p.Review = Clock.Today; p.Crunched = false;
             Touch(); Save(); return true;
         }
+        /// Vuelve a planear uno en espera. Si habia un borrador, pasa a la espera: no se pierde.
+        public void Replan(Project p)
+        {
+            D.Projects.Remove(p); var old = D.Draft; if (old != null && old != p && (old.Title.Trim() != "" || old.Goal.Trim() != "" || old.Parts.Count > 0)) { old.State = "espera"; D.Projects.Add(old); }
+            p.State = "borrador"; D.Draft = p; Touch(); Store.Save(D);
+        }
         public void Discard(Project p) { D.Projects.Remove(p); if (D.Draft == p) D.Draft = null; Touch(); Save(); }
 
         // ---------- Avanzar ----------
@@ -190,7 +196,7 @@ namespace QueHacemosHoy
         void RemindProject()
         {
             var p = Active; if (p == null || UserAway) return;
-            var now = Clock.Now; bool free = Current == null && !Calm && !D.Running && now.Hour >= 9 && now.Hour < 22;
+            var now = Clock.Now; bool free = Current == null && !Calm && !D.Running && now.Hour >= Math.Max(9, D.S.DayFrom) && now.Hour < NightFrom;
             if (p.Over)
             {
                 if (p.EndDay == day || !free) return; p.EndDay = day; Store.Save(D);

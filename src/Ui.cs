@@ -66,7 +66,7 @@ namespace QueHacemosHoy
             foreach (var kv in All(s, s.Dark)) { var b = new SolidColorBrush(kv.Value); b.Freeze(); Application.Current.Resources[kv.Key] = b; }
             // Forma: cuanto canto y cuanta curva
             Depth = s.Shape == "Juguete" ? 1 : 0; Round = s.Shape == "Recta" ? .3 : 1;
-            Application.Current.Resources["BtnFace"] = new Thickness(0, 0, 0, 4 * Depth);
+            U.WatchKeys(); Application.Current.Resources["BtnFace"] = new Thickness(0, 0, 0, 4 * Depth);
             var f = Fonts.ContainsKey(s.Font) ? Fonts[s.Font] : new[] { s.Font + ", Segoe UI", s.Font + ", Segoe UI", "700", "0" };
             U.Fat = new FontFamily(f[0]); U.Body = new FontFamily(f[1]); U.FatW = FontWeight.FromOpenTypeWeight(int.Parse(f[2])); U.Puff = f[3] == "1";
         }
@@ -145,7 +145,7 @@ namespace QueHacemosHoy
   </Border>
   <Border BorderBrush='{TemplateBinding Foreground}' BorderThickness='1' Opacity='.3' IsHitTestVisible='False' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='{DynamicResource BtnFace}'/>
   <Border x:Name='H' Background='{DynamicResource Ink}' Opacity='0' IsHitTestVisible='False' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='{DynamicResource BtnFace}'/>
-  <Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='-4' Visibility='Collapsed'/>
+  <Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}' Margin='-2' Opacity='0' IsHitTestVisible='False'/>
  </Grid>
  <ControlTemplate.Triggers>
   <Trigger Property='IsMouseOver' Value='True'>
@@ -164,19 +164,36 @@ namespace QueHacemosHoy
      <DoubleAnimation Storyboard.TargetName='S' Storyboard.TargetProperty='ScaleY' To='1' Duration='0:0:.14'><DoubleAnimation.EasingFunction><CubicEase EasingMode='EaseOut'/></DoubleAnimation.EasingFunction></DoubleAnimation>
    </Storyboard></BeginStoryboard></Trigger.ExitActions>
   </Trigger>
-  <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger>
+  <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Opacity' Value='{DynamicResource Ring}'/></Trigger>
   <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.5'/></Trigger>
  </ControlTemplate.Triggers>
 </ControlTemplate>");
         static readonly ControlTemplate BareT = (ControlTemplate)XamlReader.Parse(@"
 <ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><Border x:Name='H' Background='{DynamicResource Ink}' CornerRadius='5' Opacity='0'/><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
-<Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='5' Visibility='Collapsed'/></Grid>
-<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='.09' Duration='0:0:.1'/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:.16'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+<Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='5' Opacity='0' IsHitTestVisible='False'/></Grid>
+<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='.09' Duration='0:0:.1'/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName='H' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:.16'/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Opacity' Value='{DynamicResource Ring}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+
+        /// Pestanas: solo texto. El cursor las oscurece; el recuadro sale con el teclado y deja aire a los dos lados.
+        public static readonly ControlTemplate TabT = (ControlTemplate)XamlReader.Parse(@"
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/><Border x:Name='R' BorderThickness='1.5' BorderBrush='{DynamicResource Ink}' CornerRadius='5' Margin='-2,1' Opacity='0' IsHitTestVisible='False'/></Grid>
+<ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Opacity' Value='{DynamicResource Ring}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+        static bool hooked;
+        /// El recuadro de foco es para quien se mueve con Tab o las flechas: un clic lo esconde.
+        public static void WatchKeys()
+        {
+            if (hooked) return; hooked = true; Rings(false);
+            InputManager.Current.PreProcessInput += (s, e) =>
+            {
+                var k = e.StagingItem.Input as KeyEventArgs; if (k != null && k.RoutedEvent == Keyboard.PreviewKeyDownEvent) { if (k.Key == Key.Tab || k.Key >= Key.Left && k.Key <= Key.Down) Rings(true); return; }
+                var m = e.StagingItem.Input as MouseButtonEventArgs; if (m != null && m.RoutedEvent == Mouse.PreviewMouseDownEvent) Rings(false);
+            };
+        }
+        public static void Rings(bool on) { double v = on ? 1 : 0; if (!Equals(Application.Current.Resources["Ring"], v)) Application.Current.Resources["Ring"] = v; }
 
         /// Sin adornos: el contenido ocupa todo (tarjetas que se tocan).
         public static readonly ControlTemplate PlainT = (ControlTemplate)XamlReader.Parse(@"
-<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid x:Name='G' Background='Transparent'><ContentPresenter/><Border x:Name='R' BorderThickness='3' BorderBrush='{DynamicResource Ink}' CornerRadius='6' Visibility='Collapsed'/></Grid>
-<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='G' Property='Opacity' Value='.8'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+<ControlTemplate " + X + @" TargetType='ButtonBase'><Grid x:Name='G' Background='Transparent'><ContentPresenter/><Border x:Name='R' BorderThickness='2' BorderBrush='{DynamicResource Ink}' CornerRadius='6' Margin='-6,-4' Opacity='0' IsHitTestVisible='False'/></Grid>
+<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='G' Property='Opacity' Value='.8'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='R' Property='Opacity' Value='{DynamicResource Ring}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
         public static Button Btn(object content, string color, string edge, Action click, double radius = 14, double h = 40, double w = double.NaN, string line = "Ink")
         {
             var b = new Button { Content = content, Template = ButtonT, Tag = new CornerRadius(radius * Theme.Round), Height = h, Width = w, Cursor = Cursors.Hand,
@@ -196,7 +213,7 @@ namespace QueHacemosHoy
         public static Button Bare(UIElement content, string name, Action click, double size = 28)
         {
             var b = new Button { Content = content, Template = BareT, Width = size, Height = size, Cursor = Cursors.Hand, FocusVisualStyle = null, ToolTip = name }.Named(name);
-            if (click != null) if (click != null) b.Click += (s, e) => click();
+            if (click != null) b.Click += (s, e) => click();
             return b;
         }
 
@@ -345,7 +362,8 @@ namespace QueHacemosHoy
         }
         public static ScrollViewer Scroll(UIElement c)
         {
-            var s = new ScrollViewer { Content = c, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FocusVisualStyle = null, Focusable = false };
+            // Lo que se ve sobra 6 a cada lado y 4 arriba: asi el borde no corta las casillas ni los recuadros pegados al margen.
+            var s = new ScrollViewer { Content = new Border { Child = c, Padding = new Thickness(6, 4, 6, 0) }, Margin = new Thickness(-6, -4, -6, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FocusVisualStyle = null, Focusable = false };
             s.Resources.Add(typeof(ScrollBar), BarStyle); return s;
         }
         static readonly Style BarStyle = (Style)XamlReader.Parse(@"

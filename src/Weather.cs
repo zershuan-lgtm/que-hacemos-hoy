@@ -49,7 +49,7 @@ namespace QueHacemosHoy
         public DateTime? LastSync; public string Error = ""; DateTime nextTry = DateTime.MinValue; bool busy; int turn;
         public Weather(Data d) { data = d; }
         public bool Ready { get { return Now != null && LastSync.HasValue && (Clock.Now - LastSync.Value).TotalHours < 3; } }
-        public void Poll() { if (data.S.City != "" && !busy && Clock.Now >= nextTry && data.S.Modules.Contains("clima")) { var _ = Sync(); } }
+        public void Poll() { if (data.S.City != "" && !busy && Clock.Now >= nextTry && (data.S.Modules.Contains("clima") || data.S.Compact && data.S.MiniMods.Contains("clima"))) { var _ = Sync(); } }
         void Fire() { if (Changed != null) Changed(); }
 
         static string N(double d) { return d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); }
