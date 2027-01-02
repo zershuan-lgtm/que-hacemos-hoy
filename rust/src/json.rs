@@ -97,6 +97,6 @@ fn json() {
     let j = J::parse(r#" {"a":"x\u00e1\/\"","b":[1,-2.5e1,true,null],"c":{"d":false}} "#).unwrap();
     assert_eq!(j.str("a"), Some("xá/\""));
     assert_eq!(j.get("b"), Some(&J::Arr(vec![J::Num(1.0), J::Num(-25.0), J::Bool(true), J::Null])));
-    assert_eq!(j.get("c").unwrap().bool("d"), Some(false));
+    assert!(matches!(j.get("c").unwrap().get("d"), Some(J::Bool(false))));
     assert!(J::parse("{\"a\":").is_none());
 }
