@@ -2,7 +2,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Solid es el fondo cuando no puede haber nada detrás; Card, un botón; Panel, un recuadro; Well, el hueco de una barra.
+/// Solid es el fondo cuando no puede haber nada detrás; Card, un botón; Panel, un recuadro; Well, el hueco de una barra; Now, el naranja del ícono.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(usize)]
 pub enum C { Water, Solid, Panel, Card, Line, Well, Soft, Hint, Ink, Act, OnAct, Rest, Now, None }
@@ -25,7 +25,7 @@ pub fn make(light: bool, accent: u32) -> Theme {
     let full = if light { 0.9 } else { 1.0 };
     let (mut pal, mut al) = ([BLACK; N], [1.0; N]);
     for (c, v, a) in [(C::Water, if light { WHITE } else { BLACK }, if light { 0.75 } else { 0.35 }), (C::Solid, pick(0xF3F4F7, 0x202226), 1.0), (C::Panel, ink, 0.06), (C::Card, ink, 0.08), (C::Line, ink, 0.08), (C::Well, ink, 0.12),
-        (C::Soft, ink, 0.62), (C::Hint, ink, 0.6), (C::Ink, ink, full), (C::Act, act, 1.0), (C::OnAct, if contrast(WHITE, act) >= 4.5 { WHITE } else { BLACK }, 1.0), (C::Rest, pick(0x0F7B0F, 0x6CCB5F), 1.0), (C::Now, pick(0xC42B1C, 0xFF99A4), 1.0)] {
+        (C::Soft, ink, 0.62), (C::Hint, ink, 0.6), (C::Ink, ink, full), (C::Act, act, 1.0), (C::OnAct, if contrast(WHITE, act) >= 4.5 { WHITE } else { BLACK }, 1.0), (C::Rest, pick(0x0F7B0F, 0x6CCB5F), 1.0), (C::Now, pick(0xC5411D, 0xFF7A5C), 1.0)] {
         (pal[c as usize], al[c as usize]) = (v, a);
     }
     Theme { light, accent, pal, al }

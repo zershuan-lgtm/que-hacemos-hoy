@@ -25,7 +25,7 @@ pub fn week(a: &App) -> El {
         let day = n.date().add_days(i);
         let evs = ag.day(day);
         let hours = busy(&evs, day);
-        let left = col(vec![bubble(day.ymd().2.to_string(), 20.0, C::Ink), text(match i { 0 => t("Hoy", "Today").into(), 1 => t("Mañana", "Tomorrow").into(), _ => cap(lang::weekday(day)) }, 12.0, C::Soft)]).w(78.0);
+        let left = col(vec![bubble(day.ymd().2.to_string(), 20.0, if i == 0 { C::Now } else { C::Ink }), text(match i { 0 => t("Hoy", "Today").into(), 1 => t("Mañana", "Tomorrow").into(), _ => cap(lang::weekday(day)) }, 12.0, C::Soft)]).w(78.0);
         let mut r = vec![];
         if let Some(p) = a.b.active().filter(|p| p.to() == day) { r.push(cols("50 *", vec![icon("flag", 14.0, C::Now).left(), text(format!("{}{}", t("Termina ", "Ends: "), crate::projects_ui::label(p)), 14.0, C::Ink)]).m(0.0, 0.0, 0.0, 1.0)); } else if evs.is_empty() { r.push(text(t("Libre", "Free"), 14.0, C::Soft)); }
         for e in evs.iter().take(5) {

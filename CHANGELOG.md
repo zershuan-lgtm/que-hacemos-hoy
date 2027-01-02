@@ -8,6 +8,7 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ### Cambiado
 - Aspecto nuevo en todas las pantallas. Sigue el modo claro u oscuro y el color de énfasis de Windows, con fondo translúcido y esquinas redondeadas.
+- El naranja del ícono marca el día y la hora actuales, y las distracciones.
 - El tiempo que falta del foco se ve en un anillo, con una marca donde empieza el próximo evento.
 - En la lista de tareas, los botones para empezar, dividir y borrar aparecen al pasar el cursor o con el teclado.
 - El tamaño original del panel es un poco más grande. El tuyo no cambia.
