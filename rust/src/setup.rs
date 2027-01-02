@@ -115,6 +115,7 @@ pub fn begin() -> bool {
 }
 /// Abrieron una copia nueva con otra andando: ofrece reemplazarla.
 fn upgrade() {
+    if opt().own && opt().dest.is_none() { return; } // una prueba nunca toca la instalada
     let l: Vec<(u32, PathBuf)> = running().into_iter().filter(|p| p.0 != std::process::id() && (opt().dest.is_none() || same(&p.1, &installed()) || same(&p.1, &old_exe()))).collect();
     if l.is_empty() || l.iter().any(|p| same(&p.1, &exe())) { return; }
     if !message(t("Hay otra versión abierta. ¿Reemplazarla por esta?\n\nTus tareas, tu calendario y tus ajustes se conservan.", "Another version is open. Replace it with this one?\n\nYour tasks, calendar and settings are kept."), true) { return; }

@@ -120,3 +120,17 @@ fn cities(s: &str) -> Option<Vec<City>> {
         Some(City { name: parts.join(", "), lat: x.num("latitude")?, lon: x.num("longitude")? })
     }).collect())
 }
+#[cfg(test)]
+mod tests {
+    /// Con internet: cargo test red -- --ignored
+    #[test]
+    #[ignore]
+    fn red() {
+        let u = "https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,uv_index,is_day,wind_gusts_10m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,weather_code&forecast_days=4&timezone=auto";
+        let s = crate::net::text(u, 2 << 20).unwrap();
+        println!("{}", &s[..900]);
+        let mut w = super::Weather::default();
+        w.read(&s).unwrap();
+        assert!(w.hours.len() == 96 && w.days.len() == 4 && w.hours.iter().any(|h| h.uv > 0.0));
+    }
+}

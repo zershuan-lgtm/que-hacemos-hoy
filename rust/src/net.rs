@@ -21,7 +21,8 @@ pub fn get_with(url: &str, max: usize, part: &mut dyn FnMut(f64)) -> std::result
     unsafe {
         let s = some(WinHttpOpen(w!("Enfoca"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         let _ = WinHttpSetTimeouts(s.0, 10_000, 10_000, 15_000, 20_000);
-        let _ = WinHttpSetOption(Some(s.0), WINHTTP_OPTION_DECOMPRESSION, Some(&(WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE).to_ne_bytes()));
+        // Solo gzip: hay servidores (el del clima) cuyo "deflate" Windows no entiende.
+        let _ = WinHttpSetOption(Some(s.0), WINHTTP_OPTION_DECOMPRESSION, Some(&WINHTTP_DECOMPRESSION_FLAG_GZIP.to_ne_bytes()));
         let c = some(WinHttpConnect(s.0, PCWSTR(wide(host).as_ptr()), port, 0))?;
         // Siempre cifrado, y Windows no sigue redirecciones que dejen de estarlo.
         let r = some(WinHttpOpenRequest(c.0, w!("GET"), PCWSTR(wide(path).as_ptr()), None, None, std::ptr::null(), WINHTTP_FLAG_SECURE | WINHTTP_FLAG_REFRESH))?;
