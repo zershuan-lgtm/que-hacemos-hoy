@@ -1,0 +1,20 @@
+[package]
+name = "enfoca"
+version = "4.0.0"
+edition = "2021"
+description = "Agenda, tareas del día, pomodoro, rachas y avisos"
+publish = false
+
+[dependencies.windows]
+version = "0.58"
+features = [
+  "Foundation_Numerics", "Win32_Foundation", "Win32_Globalization", "Win32_Networking_WinHttp", "Win32_Security_Cryptography", "Win32_System_Com",
+  "Win32_System_SystemInformation", "Win32_System_Time",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
