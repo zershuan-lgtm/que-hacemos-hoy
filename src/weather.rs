@@ -81,7 +81,7 @@ impl Weather {
         *self = Weather::default(); // lo que estuviera en camino era de la otra ciudad
     }
 
-    /// Mira ahora y las próximas 10 horas: te vestís para salir y también para volver.
+    /// Mira ahora y las próximas 10 horas: te vistes para salir y también para volver.
     pub fn advice(&self) -> Outfit {
         let Some(c) = &self.now else { return Outfit::default() };
         let next: Vec<&Hour> = self.hours.iter().filter(|h| h.t > c.t && h.t <= c.t + 10 * HOUR).collect();

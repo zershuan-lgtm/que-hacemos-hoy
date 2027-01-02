@@ -22,7 +22,7 @@ impl Brain {
     pub fn next_part(&self) -> Option<&Part> { self.focus_part().or_else(|| self.active()?.next()) }
     fn part_mut(&mut self, id: &str) -> Option<(&mut Project, usize)> { self.d.projects.iter_mut().find_map(|p| { let i = p.parts.iter().position(|x| x.id == id)?; Some((p, i)) }) }
 
-    /// Cuánto tardás de verdad por cada hora que calculás, según lo ya cerrado. 0 = todavía no se sabe.
+    /// Cuánto tardas de verdad por cada hora que calculas, según lo ya cerrado. 0 = todavía no se sabe.
     pub fn habitual(&self) -> f64 {
         let l: Vec<&Part> = self.d.projects.iter().filter(|p| !p.closed.is_empty()).flat_map(|p| &p.parts).filter(|p| p.done && p.spent >= 10.0).collect();
         if l.len() < 3 { 0.0 } else { (l.iter().map(|p| p.spent).sum::<f64>() / l.iter().map(|p| p.size as f64).sum::<f64>()).clamp(0.5, 3.0) }
