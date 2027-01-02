@@ -4,6 +4,17 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [4.0.0] - 2027-01-02
+
+### Cambiado
+- Enfoca está escrita de nuevo en Rust, con las mismas pantallas y funciones. El programa pesa 2,6 MB en lugar de 10,2 y usa mucha menos memoria.
+- Tus datos siguen en el mismo archivo y la 3.7.0 también los puede abrir.
+- Los sonidos están comprimidos.
+- Las barras de volumen y transparencia usan los colores del tema.
+
+### Falta
+- Los lectores de pantalla todavía no leen esta versión. Si usas uno, quédate en la 3.7.0.
+
 ## [3.7.0] - 2027-01-01
 
 ### Cambiado
