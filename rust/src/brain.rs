@@ -16,11 +16,11 @@ pub enum Kind { #[default] Info, Timer, Meeting }
 pub enum Act {
     Ok, OpenWidget, OpenSettings, OpenProjects, AddNow, OpenLink(String), OpenActivity(&'static str, Time),
     Phase(Phase, f64), Extra, DropFocus, Resume { part: String, habit: String, task: String },
-    Task(String, f64), Habit(String, f64), HabitDone(String), Part(String, f64), Snooze(String, i32), CutExtras(String), NotNow,
+    Task(String, f64), Habit(String, f64), HabitDone(String), Part(String, f64), Snooze(String, i32), CutExtras(String), NotNow, Install,
 }
 /// Lo que se le pide a la ventana.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Out { Changed, Notice, Gained(i32), Sound(&'static str), Widget, Settings, Projects, AddNow, Link(String), Activity(&'static str, Time) }
+pub enum Out { Changed, Notice, Gained(i32), Sound(&'static str), Widget, Settings, Projects, AddNow, Link(String), Activity(&'static str, Time), Install }
 
 #[derive(Clone, Debug, Default)]
 pub struct Notice {
@@ -461,6 +461,7 @@ impl Brain {
             Act::Snooze(k, m) => { self.d.snoozes.insert(k, now().add_min(m as f64).0); self.store(); }
             Act::CutExtras(id) => self.cut_extras(&id),
             Act::NotNow => self.nag_backoff = (self.nag_backoff * 2).min(4),
+            Act::Install => self.out.push(Out::Install),
         }
     }
     pub fn hush(&mut self, minutes: i32) { self.quiet_until = if minutes > 0 { now().add_min(minutes as f64) } else { Time(0) }; self.touch(); self.out.push(Out::Notice); }

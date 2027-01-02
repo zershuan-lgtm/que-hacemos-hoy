@@ -8,6 +8,8 @@ pub fn en() -> bool { EN.load(Relaxed) }
 pub fn t(es: &'static str, english: &'static str) -> &'static str { if en() { english } else { es } }
 /// "" sigue el idioma de Windows; los que no son español ven inglés.
 pub fn set(id: &str) { EN.store(if id.is_empty() { (unsafe { GetUserDefaultUILanguage() } & 0x3FF) != 0x0A } else { id == "en" }, Relaxed); }
+/// El idioma guardado, para los mensajes de antes de abrir los datos.
+pub fn peek(dir: &std::path::Path) { let s = std::fs::read_to_string(dir.join("datos.json")).unwrap_or_default(); set(crate::json::J::parse(&s).as_ref().and_then(|j| j.get("D")).and_then(|d| d.get("S")).and_then(|s| s.str("Lang")).unwrap_or("")); }
 pub fn id() -> &'static str { if en() { "en" } else { "es" } }
 
 /// Cantidad con su palabra: "1 día", "3 días".
