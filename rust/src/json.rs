@@ -12,7 +12,6 @@ impl J {
     }
     pub fn str(&self, k: &str) -> Option<&str> { if let Some(J::Str(s)) = self.get(k) { Some(s) } else { None } }
     pub fn num(&self, k: &str) -> Option<f64> { if let Some(J::Num(n)) = self.get(k) { Some(*n) } else { None } }
-    pub fn bool(&self, k: &str) -> Option<bool> { if let Some(J::Bool(b)) = self.get(k) { Some(*b) } else { None } }
 }
 
 struct P<'a> { s: &'a [u8], i: usize }

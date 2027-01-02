@@ -55,7 +55,6 @@ impl Agenda {
     /// Evento con hora que está pasando ahora.
     pub fn current(&self, n: Time) -> Option<&Ev> { self.events.iter().filter(|e| !e.all_day && e.start <= n && e.end > n).max_by_key(|e| e.start) }
     pub fn next(&self, n: Time) -> Option<&Ev> { self.events.iter().filter(|e| !e.all_day && e.start > n).min_by_key(|e| e.start) }
-    pub fn busy(&self) -> bool { self.busy.is_some() || self.adding.is_some() }
     pub fn sync_now(&mut self) { self.next_try = Time(0); }
 
     /// Recoge lo que haya llegado y pide de nuevo cuando toca. Dice si cambió algo.

@@ -653,5 +653,7 @@ pub fn main_loop(a: App) {
         with(|a| a.finish());
         let _ = UnregisterHotKey(c, 1);
         tray(false);
+        // Ya está todo guardado. Salir de golpe: Direct3D falla si se libera junto con el hilo.
+        let _ = windows::Win32::System::Threading::TerminateProcess(windows::Win32::System::Threading::GetCurrentProcess(), 0);
     }
 }

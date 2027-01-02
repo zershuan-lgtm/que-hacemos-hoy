@@ -114,8 +114,10 @@ pub fn begin() -> bool {
     true
 }
 /// Abrieron una copia nueva con otra andando: ofrece reemplazarla.
+/// Con otros datos y sin destino: no instala, no reemplaza y no toca el inicio de Windows.
+fn trial() -> bool { let o = opt(); o.own && o.dest.is_none() }
 fn upgrade() {
-    if opt().own && opt().dest.is_none() { return; } // una prueba nunca toca la instalada
+    if trial() { return; }
     let l: Vec<(u32, PathBuf)> = running().into_iter().filter(|p| p.0 != std::process::id() && (opt().dest.is_none() || same(&p.1, &installed()) || same(&p.1, &old_exe()))).collect();
     if l.is_empty() || l.iter().any(|p| same(&p.1, &exe())) { return; }
     if !message(t("Hay otra versión abierta. ¿Reemplazarla por esta?\n\nTus tareas, tu calendario y tus ajustes se conservan.", "Another version is open. Replace it with this one?\n\nYour tasks, calendar and settings are kept."), true) { return; }
@@ -180,7 +182,7 @@ fn reg_get(k: &str, n: &str) -> Option<(u32, Vec<u8>)> {
 fn reg_set(k: &str, n: &str, ty: u32, v: &[u8]) { unsafe { let _ = RegSetKeyValueW(HKEY_CURRENT_USER, PCWSTR(wide(k).as_ptr()), PCWSTR(wide(n).as_ptr()), ty, Some(v.as_ptr() as _), v.len() as u32); } }
 fn reg_del(k: &str, n: &str) { unsafe { let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(wide(k).as_ptr()), PCWSTR(wide(n).as_ptr())); } }
 pub fn auto_run() -> bool { reg_get(RUN, NAME).is_some() }
-pub fn set_auto_run(on: bool) {
+pub fn set_auto_run(on: bool) { if trial() { return; }
     if !on { return reg_del(RUN, NAME); }
     let f = if installed().exists() { installed() } else { exe() };
     let s: Vec<u8> = wide(&format!("\"{}\"", f.display())).iter().flat_map(|c| c.to_le_bytes()).collect();
@@ -189,7 +191,7 @@ pub fn set_auto_run(on: bool) {
 /// Ya abierta: acomoda accesos y limpia lo anterior.
 pub fn opened(a: &mut App) {
     let o = opt();
-    a.installable = !same(&exe(), &installed());
+    a.installable = !trial() && !same(&exe(), &installed());
     if a.installable {
         let mine = if installed().exists() { installed() } else { old_exe() };
         let n = |s: &str| s.split('.').filter_map(|x| x.parse().ok()).collect::<Vec<u32>>();
@@ -250,6 +252,7 @@ fn tidy() {
     let _ = std::fs::remove_dir(old_home()); // solo si quedó vacía
 }
 pub fn install(a: &mut App) {
+    if trial() { return; }
     let r = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(home())?;
         std::fs::copy(exe(), installed())?;

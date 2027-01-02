@@ -114,7 +114,6 @@ impl El {
     pub fn plus(mut self, e: El) -> El { self.kids.push(e); self }
     /// Sin la línea de arriba: es la primera de su página.
     pub fn top(mut self) -> El { self.line_off = true; self }
-    pub fn wants(&self) -> (f32, f32) { self.want }
 
     // ---------- Medir ----------
     pub fn measure(&mut self, aw: f32, ah: f32) -> (f32, f32) {

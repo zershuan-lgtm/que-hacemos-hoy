@@ -7,7 +7,7 @@ use crate::draw::R;
 use crate::el::*;
 use crate::ics::Ev;
 use crate::lang::{self, t};
-use crate::theme::{th, C};
+use crate::theme::C;
 use crate::time::{mins, now, today as day_key, Time, HOUR};
 use crate::{projects, weather};
 
