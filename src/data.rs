@@ -1,5 +1,5 @@
 //! Los datos y cómo se guardan. El archivo es el mismo de siempre: %APPDATA%\Enfoca\datos.json.
-use crate::json::J;
+use base::json::J;
 use crate::time::{self, Time};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -38,8 +38,8 @@ macro_rules! record { ($(#[$m:meta])* $n:ident { $($f:ident $k:literal : $t:ty =
     $(#[$m])* #[derive(Clone, Debug, PartialEq)] pub struct $n { $(pub $f: $t),* }
     impl Default for $n { fn default() -> Self { $n { $($f: $d),* } } }
     impl crate::data::Js for $n {
-        fn read(j: &crate::json::J) -> Option<Self> {
-            if !matches!(j, crate::json::J::Obj(_)) { return None; }
+        fn read(j: &base::json::J) -> Option<Self> {
+            if !matches!(j, base::json::J::Obj(_)) { return None; }
             let mut r = Self::default();
             $(if let Some(v) = j.get($k).and_then(<$t as crate::data::Js>::read) { r.$f = v; })*
             Some(r)

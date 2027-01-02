@@ -3,9 +3,18 @@
 version = 4
 
 [[package]]
+name = "base"
+version = "0.2.0"
+source = "git+https://github.com/zershuan-lgtm/base?tag=v0.2.0#fa27315a7de898ba59bc8db315dafd6c7c53d551"
+dependencies = [
+ "windows",
+]
+
+[[package]]
 name = "enfoca"
 version = "4.0.0"
 dependencies = [
+ "base",
  "windows",
 ]
 

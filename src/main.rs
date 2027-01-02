@@ -10,7 +10,6 @@ mod brain;
 mod draw;
 mod el;
 mod ics;
-mod json;
 mod lang;
 mod net;
 mod pages;
@@ -35,7 +34,7 @@ mod watch;
 mod weather;
 mod win;
 
-pub fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
+pub use base::wide;
 /// Un número al azar menor que `n`.
 pub fn dice(n: usize) -> usize { (windows::core::GUID::new().map_or(0, |g| g.to_u128()) % n.max(1) as u128) as usize }
 /// Llegó algo de otro hilo: que la ventana mire.

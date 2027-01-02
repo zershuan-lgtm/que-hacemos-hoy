@@ -1,6 +1,6 @@
 //! Clima de Open-Meteo.com (sin cuenta ni clave). Solo se le manda la ubicación aproximada de la ciudad elegida.
 use crate::data::*;
-use crate::json::J;
+use base::json::J;
 use crate::lang::{self, t};
 use crate::net;
 use crate::time::{now, Time, HOUR, MIN};

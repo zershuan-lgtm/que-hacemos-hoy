@@ -1,14 +1,13 @@
 //! Busca la última versión publicada en GitHub, comprueba que llegó entera y reemplaza el programa.
 use crate::app::{section, App};
 use crate::el::*;
-use crate::json::J;
+use base::json::J;
 use crate::lang::{self, t};
 use crate::net::{self, Fail};
 use crate::setup;
 use crate::theme::C;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, Sender};
-use windows::Win32::Security::Cryptography::*;
 
 const API: &str = "https://api.github.com/repos/zershuan-lgtm/enfoca/releases/latest";
 const FROM: &str = "https://github.com/zershuan-lgtm/enfoca/releases/download/";
@@ -44,11 +43,10 @@ fn check_() -> Result<Option<Release>, String> {
     }.to_string())?;
     read(&s, MINE)
 }
-fn sha256(d: &[u8]) -> Option<String> { let mut h = [0u8; 32]; unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, d, &mut h) }.is_ok().then(|| h.iter().map(|b| format!("{b:02x}")).collect()) }
 fn with_ext(exe: &Path, e: &str) -> std::path::PathBuf { let mut s = exe.as_os_str().to_owned(); s.push(e); s.into() }
 fn fetch(r: &Release, exe: &Path, tell: &Sender<News>) -> Result<(), String> {
     let d = net::get_with(&r.url, 60 << 20, &mut |p| { let _ = tell.send(News::Part(p)); crate::wake(); }).map_err(|_| t("Se cortó la descarga. Prueba de nuevo.", "The download was interrupted. Try again.").to_string())?;
-    if !sha256(&d).is_some_and(|s| s.eq_ignore_ascii_case(&r.sha)) { return Err(t("La descarga no coincide con la versión publicada y no se instaló.", "The download doesn't match the published version and wasn't installed.").into()); }
+    if !base::hash::sha256(&d).is_some_and(|s| s.eq_ignore_ascii_case(&r.sha)) { return Err(t("La descarga no coincide con la versión publicada y no se instaló.", "The download doesn't match the published version and wasn't installed.").into()); }
     swap(&d, &r.v, exe)
 }
 fn swap(d: &[u8], v: &str, exe: &Path) -> Result<(), String> {

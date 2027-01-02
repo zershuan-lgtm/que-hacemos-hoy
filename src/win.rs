@@ -16,9 +16,7 @@ use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
-use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::LibraryLoader::*;
-use windows::Win32::System::Memory::*;
 use windows::Win32::UI::Controls::Dialogs::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::HiDpi::*;
@@ -333,38 +331,6 @@ pub fn ask_font(now: String) -> Modal {
         let n = n.trim_end_matches('\0').split('\0').next().unwrap_or("").to_string();
         Box::new(move |a: &mut App| if ok && !n.is_empty() { a.b.d.s.font = n; a.restyle(); })
     })
-}
-pub fn copy(w: HWND, s: &str) -> bool {
-    let d = wide(s);
-    unsafe {
-        if OpenClipboard(w).is_err() { return false; }
-        let _ = EmptyClipboard();
-        let ok = GlobalAlloc(GMEM_MOVEABLE, d.len() * 2).is_ok_and(|g| {
-            let p = GlobalLock(g) as *mut u16;
-            if p.is_null() { return false; }
-            std::ptr::copy_nonoverlapping(d.as_ptr(), p, d.len());
-            let _ = GlobalUnlock(g);
-            SetClipboardData(13, HANDLE(g.0)).is_ok()
-        });
-        let _ = CloseClipboard();
-        ok
-    }
-}
-pub fn paste(w: HWND) -> Option<String> {
-    unsafe {
-        OpenClipboard(w).ok()?;
-        let s = GetClipboardData(13).ok().and_then(|g| {
-            let g = HGLOBAL(g.0);
-            let p = GlobalLock(g) as *const u16;
-            if p.is_null() { return None; }
-            let v = std::slice::from_raw_parts(p, GlobalSize(g) / 2);
-            let s = String::from_utf16_lossy(&v[..v.iter().position(|c| *c == 0).unwrap_or(v.len())]);
-            let _ = GlobalUnlock(g);
-            Some(s)
-        });
-        let _ = CloseClipboard();
-        s
-    }
 }
 
 // ---------- Explicación al dejar el cursor quieto ----------

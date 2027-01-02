@@ -4,9 +4,11 @@ use crate::data::{dir, set_dir};
 use crate::lang::t;
 use crate::win::message;
 use crate::{updater, wide};
+use base::folder::known;
+use base::registry::{delete_value, write};
+use base::wpath;
 use std::cell::RefCell;
 use std::io::{Error, ErrorKind};
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -38,7 +40,6 @@ fn home() -> PathBuf { opt().dest.unwrap_or_else(|| env("LOCALAPPDATA").join("Pr
 fn old_home() -> PathBuf { opt().dest.map_or_else(|| env("LOCALAPPDATA").join("Programs"), |d| d).join(OLD) }
 fn installed() -> PathBuf { home().join("Enfoca.exe") }
 fn old_exe() -> PathBuf { old_home().join(OLD_EXE) }
-fn wpath(p: &Path) -> Vec<u16> { p.as_os_str().encode_wide().chain(Some(0)).collect() }
 pub fn log(s: &str) {
     use std::io::Write;
     let f = dir().join("errores.log");
@@ -169,6 +170,7 @@ fn move_data() {
 }
 
 // ---------- Abrir con Windows ----------
+/// El valor en crudo, con su tipo: la elección del Administrador de tareas no es un texto.
 fn reg_get(k: &str, n: &str) -> Option<(u32, Vec<u8>)> {
     unsafe {
         let (k, v, mut len, mut ty) = (wide(k), wide(n), 0u32, REG_VALUE_TYPE(0));
@@ -180,13 +182,11 @@ fn reg_get(k: &str, n: &str) -> Option<(u32, Vec<u8>)> {
     }
 }
 fn reg_set(k: &str, n: &str, ty: u32, v: &[u8]) { unsafe { let _ = RegSetKeyValueW(HKEY_CURRENT_USER, PCWSTR(wide(k).as_ptr()), PCWSTR(wide(n).as_ptr()), ty, Some(v.as_ptr() as _), v.len() as u32); } }
-fn reg_del(k: &str, n: &str) { unsafe { let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(wide(k).as_ptr()), PCWSTR(wide(n).as_ptr())); } }
 pub fn auto_run() -> bool { reg_get(RUN, NAME).is_some() }
 pub fn set_auto_run(on: bool) { if trial() { return; }
-    if !on { return reg_del(RUN, NAME); }
+    if !on { return delete_value(RUN, NAME); }
     let f = if installed().exists() { installed() } else { exe() };
-    let s: Vec<u8> = wide(&format!("\"{}\"", f.display())).iter().flat_map(|c| c.to_le_bytes()).collect();
-    reg_set(RUN, NAME, REG_SZ.0, &s);
+    let _ = write(RUN, NAME, &format!("\"{}\"", f.display()));
 }
 /// Ya abierta: acomoda accesos y limpia lo anterior.
 pub fn opened(a: &mut App) {
@@ -203,9 +203,9 @@ pub fn opened(a: &mut App) {
     if o.dest.is_none() && !o.own {
         if reg_get(RUN, OLD).is_some() {
             set_auto_run(true);
-            reg_del(RUN, OLD);
+            delete_value(RUN, OLD);
             // Con la elección del Administrador de tareas incluida.
-            if let Some((ty, v)) = reg_get(APPROVED, OLD) { reg_set(APPROVED, NAME, ty, &v); reg_del(APPROVED, OLD); }
+            if let Some((ty, v)) = reg_get(APPROVED, OLD) { reg_set(APPROVED, NAME, ty, &v); delete_value(APPROVED, OLD); }
         }
         if auto_run() { set_auto_run(true); } // refresca la ruta si se movió el programa
     }
@@ -213,7 +213,6 @@ pub fn opened(a: &mut App) {
 }
 
 // ---------- Accesos directos ----------
-fn folder(id: &GUID) -> Option<PathBuf> { unsafe { let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?; let s = std::ffi::OsString::from_wide(p.as_wide()); CoTaskMemFree(Some(p.0 as _)); Some(s.into()) } }
 fn link(lnk: &Path, to: &Path) -> Result<()> {
     unsafe {
         let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
@@ -240,7 +239,7 @@ fn tidy() {
     if opt().dest.is_none() {
         // Los anclados a la barra de tareas conservan su archivo: si no, Windows los suelta.
         let bar = env("APPDATA").join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar");
-        for (d, keep) in [(folder(&FOLDERID_Desktop), false), (folder(&FOLDERID_Programs), false), (Some(bar), true)] {
+        for (d, keep) in [(known(&FOLDERID_Desktop), false), (known(&FOLDERID_Programs), false), (Some(bar), true)] {
             for f in d.and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().filter_map(|e| e.ok().map(|e| e.path())).filter(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"))) {
                 if !target(&f).is_some_and(|t| same(&t, &old_exe())) { continue; }
                 if keep || f.file_name().is_none_or(|n| !n.eq_ignore_ascii_case("Que hacemos hoy.lnk")) { let _ = link(&f, &installed()); } else if link(&f.with_file_name("Enfoca.lnk"), &installed()).is_ok() { let _ = std::fs::remove_file(&f); }
@@ -257,7 +256,7 @@ pub fn install(a: &mut App) {
         std::fs::create_dir_all(home())?;
         std::fs::copy(exe(), installed())?;
         if opt().dest.is_none() {
-            for d in [&FOLDERID_Desktop, &FOLDERID_Programs] { if let Some(d) = folder(d) { link(&d.join("Enfoca.lnk"), &installed()).map_err(Error::other)?; } }
+            for d in [&FOLDERID_Desktop, &FOLDERID_Programs] { if let Some(d) = known(d) { link(&d.join("Enfoca.lnk"), &installed()).map_err(Error::other)?; } }
             if auto_run() { set_auto_run(true); }
         }
         start(&installed(), &again())

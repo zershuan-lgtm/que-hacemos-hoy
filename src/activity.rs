@@ -1,7 +1,7 @@
 //! Cuenta el tiempo de uso y decide cuándo toca parar. No mira Windows: eso lo hace `watch`.
 use crate::brain::{Act, Brain, Kind, Notice};
 use crate::data::*;
-use crate::json::J;
+use base::json::J;
 use crate::lang::{self, t};
 use crate::time::{now, secs, today, Time, MIN};
 use std::collections::{BTreeMap, HashMap, HashSet};

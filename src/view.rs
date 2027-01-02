@@ -287,8 +287,8 @@ impl View {
                 VK_END | VK_DOWN => { let n = f.t.len(); go(f, n); }
                 VK_BACK | VK_DELETE => { if a == b { let i = f.step(k == VK_BACK, ctrl); f.from = i; } if f.at == f.from { return Some(vec![]); } f.put("", max); return Some(self.edited()); }
                 VK_A if ctrl => { f.from = 0; f.at = f.t.len(); }
-                VK_C | VK_X if ctrl => { if a != b { crate::win::copy(hwnd, &String::from_utf16_lossy(&f.t[a..b])); if k == VK_X { f.put("", max); return Some(self.edited()); } } }
-                VK_V if ctrl => { if let Some(s) = crate::win::paste(hwnd) { f.put(&s.replace(['\r', '\n', '\t'], " ").trim().to_string(), max); return Some(self.edited()); } }
+                VK_C | VK_X if ctrl => { if a != b { base::clipboard::copy_text(hwnd, &String::from_utf16_lossy(&f.t[a..b])); if k == VK_X { f.put("", max); return Some(self.edited()); } } }
+                VK_V if ctrl => { if let Some(s) = base::clipboard::paste_text(hwnd, usize::MAX) { f.put(&s.replace(['\r', '\n', '\t'], " ").trim().to_string(), max); return Some(self.edited()); } }
                 VK_Z if ctrl => { if let Some((t, at)) = f.undo.pop() { f.t = t; f.at = at; f.from = at; return Some(self.edited()); } }
                 _ => return None,
             }
