@@ -35,9 +35,6 @@ pub fn letter(d: i32) -> &'static str { let d = d as usize; &t("DLMXJVS", "SMTWT
 /// Lo que se guarda en datos.json no cambia con el idioma; solo cambia cómo se muestra.
 pub fn show(id: &str) -> &str {
     let (es, e) = match id {
-        "Bosque" => ("Bosque", "Forest"), "Lavanda" => ("Lavanda", "Lavender"), "Papel" => ("Papel", "Paper"), "Propio" => ("Propio", "Custom"),
-        "Inflada" => ("Inflada", "Puffy"), "Minimalista" => ("Minimalista", "Minimal"), "Fina" => ("Fina", "Thin"), "Técnica" => ("Técnica", "Technical"), "A mano" => ("A mano", "Handwritten"),
-        "Juguete" => ("Juguete", "Toy"), "Suave" => ("Suave", "Soft"), "Recta" => ("Recta", "Square"),
         "Arpa" => ("Arpa", "Harp"), "Vibráfono" => ("Vibráfono", "Vibraphone"), "Campanas de mano" => ("Campanas de mano", "Handbells"),
         "Ctrl + Alt + Espacio" => ("Ctrl + Alt + Espacio", "Ctrl + Alt + Space"), "Ctrl + Shift + Espacio" => ("Ctrl + Shift + Espacio", "Ctrl + Shift + Space"), "Apagado" => ("Ninguno", "None"),
         _ => return id,

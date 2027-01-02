@@ -3,7 +3,7 @@ use crate::app::*;
 use crate::draw::{Canvas, Pen, R};
 use crate::el::{View, INF};
 use crate::lang::t;
-use crate::theme::{th, Rgb, N};
+use crate::theme::{th, Rgb};
 use crate::view::Call;
 use crate::{small, wide};
 use std::cell::RefCell;
@@ -17,7 +17,6 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::*;
-use windows::Win32::UI::Controls::Dialogs::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -45,7 +44,7 @@ const B: i32 = 8;
 #[derive(Default)]
 pub struct Win {
     pub v: View, hwnd: HWND, canvas: Option<Canvas>, /** Debe verse. */ pub want: bool, /** Al mostrarse, toma el teclado. */ pub front: bool, pub was_active: bool, /** Cambió entre completo y compacto: va a su otro lugar. */ pub jump: bool,
-    shown: bool, painted: Option<Instant>, next: Option<u32>, pos: (i32, i32), size: (i32, i32), grab: Grab, from: POINT, box0: RECT, tracking: bool, topped: Option<Instant>, blur: HWND, blurred: bool, eat: bool, high: u16,
+    shown: bool, painted: Option<Instant>, next: Option<u32>, pos: (i32, i32), size: (i32, i32), /** Dónde la puso Windows por última vez. */ placed: ((i32, i32), (i32, i32)), grab: Grab, from: POINT, box0: RECT, tracking: bool, topped: Option<Instant>, blur: HWND, blurred: bool, eat: bool, high: u16,
 }
 impl Win {
     pub fn id(&self) -> isize { self.hwnd.0 as isize }
@@ -54,7 +53,19 @@ impl Win {
     pub fn held(&self) -> bool { self.grab != Grab::No || !self.v.press.is_empty() }
     pub fn hide(&mut self) { self.want = false; self.was_active = false; if self.shown { self.shown = false; self.tracking = false; self.v.moved(None); unsafe { let _ = ShowWindow(self.hwnd, SW_HIDE); } } }
     pub fn to_top(&self) { unsafe { let _ = SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); } }
-    pub fn pixels(&self) -> Option<Vec<u32>> { self.canvas.as_ref().map(|c| c.pixels().to_vec()) }
+    /// Fondo translúcido, esquinas y borde de Windows. La pausa no lleva: tiene que tapar del todo.
+    pub fn dress(&self, i: usize) {
+        if self.hwnd.is_invalid() { return; }
+        if i != COVER { base::glass::dress(self.hwnd, th().light); }
+        unsafe { DefWindowProcW(self.hwnd, WM_NCACTIVATE, WPARAM(1), LPARAM(-1)); }
+    }
+    /// El fondo desenfocado de Windows, o nada.
+    pub fn back(&self, on: bool) {
+        if self.hwnd.is_invalid() { return; }
+        if on { base::glass::acrylic(self.hwnd); } else { unsafe { let _ = DwmSetWindowAttribute(self.hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &DWMSBT_NONE as *const _ as _, 4); } }
+    }
+    fn blit(&self, dc: HDC) { if let Some(c) = &self.canvas { unsafe { let _ = BitBlt(dc, 0, 0, c.w, c.h, c.dc, 0, 0, SRCCOPY); } } }
+    fn cloak(&self, on: bool) { unsafe { let on = BOOL(on as i32); let _ = DwmSetWindowAttribute(self.hwnd, DWMWA_CLOAK, &on as *const _ as _, 4); } }
     fn dpi(&self) -> f32 { if self.hwnd.is_invalid() { 1.5 } else { unsafe { GetDpiForWindow(self.hwnd) as f32 / 96.0 } } }
     fn area(&self) -> RECT { let (x, y) = (self.pos.0 + self.size.0 / 2, self.pos.1 + self.size.1 / 2); area_at(x, y) }
     /// Qué tan claro es el fondo de escritorio detrás, de 0 a 1.
@@ -83,15 +94,14 @@ impl Win {
             let _ = ShowWindow(self.blur, SW_SHOWNA);
         }
     }
-    /// Un pelo más chica que el panel: sus esquinas, que Windows redondea a 8, caen dentro de la curva.
+    /// Un píxel más chica que el panel, para que no asome.
     fn follow(&self) {
         if !self.blurred { return; }
         unsafe {
             let own = GetWindowLongPtrW(self.hwnd, GWLP_HWNDPARENT);
             if GetWindowLongPtrW(self.blur, GWLP_HWNDPARENT) != own { SetWindowLongPtrW(self.blur, GWLP_HWNDPARENT, own); } // mismo dueño: si no, quedaría detrás del escritorio
-            let s = self.v.k;
-            let m = (s * ((RAD * th().round - 8.0) * 0.3).max(1.0)).ceil() as i32;
-            let _ = SetWindowPos(self.blur, self.hwnd, self.pos.0 + m, self.pos.1 + m, self.size.0 - 2 * m, self.size.1 - 2 * m - (8.0 * th().depth * s) as i32, SWP_NOACTIVATE);
+            let m = self.v.k.ceil() as i32;
+            let _ = SetWindowPos(self.blur, self.hwnd, self.pos.0 + m, self.pos.1 + m, self.size.0 - 2 * m, self.size.1 - 2 * m, SWP_NOACTIVATE);
         }
     }
 }
@@ -155,7 +165,7 @@ pub fn build(a: &mut App) {
             let (x, y) = e.measure(INF, INF);
             w.size = ((x * k).round() as i32, (y * k).round() as i32);
             let r = area_at(0, 0);
-            w.pos = if i == TOAST { (r.right - w.size.0 - (6.0 * k) as i32, r.bottom - w.size.1 - (6.0 * k) as i32) } else { (r.left + (r.right - r.left - w.size.0) / 2, r.top + ((r.bottom - r.top) as f32 * 0.28) as i32) };
+            w.pos = if i == TOAST { (r.right - w.size.0 - (16.0 * k) as i32, r.bottom - w.size.1 - (16.0 * k) as i32) } else { (r.left + (r.right - r.left - w.size.0) / 2, r.top + ((r.bottom - r.top) as f32 * 0.28) as i32) };
             w.v.set(e, x, y);
         }
     }
@@ -236,8 +246,8 @@ fn over(a: f32) -> impl Fn(&Pen, &View) {
     move |p, v| {
         if a > 0.002 {
             // Filo de luz: brilla arriba a la izquierda y vuelve abajo a la derecha, como el borde de un vidrio grueso.
-            let r = R::new(0.0, 0.0, v.w, v.h - 8.0 * th().depth);
-            let (rad, w) = (RAD * th().round, [1.0; 3]);
+            let r = R::new(0.0, 0.0, v.w, v.h);
+            let (rad, w) = (RAD, [1.0; 3]);
             p.with(Matrix3x2::identity(), a, || {
                 p.fade(r, rad, (0.0, 0.0), (r.w * 0.35, r.h), &[(0.0, w, 0.149), (0.22, w, 0.0), (0.85, w, 0.0), (1.0, w, 0.11)]);
                 p.fade_border(r, rad, &[(0.0, 0.588), (0.32, 0.196), (0.68, 0.098), (1.0, 0.431)]);
@@ -249,7 +259,7 @@ fn over(a: f32) -> impl Fn(&Pen, &View) {
             let e = 1.0 - (u * u * u - u * (u * std::f32::consts::PI).sin());
             let (s, y) = (format!("+{}", v.fly), r.y + 40.0 + 26.0 - 40.0 * e);
             let _ = x;
-            p.with(Matrix3x2::translation(r.x + 12.0, y), (1.0 - (ms - 800.0) / 400.0).clamp(0.0, 1.0), || for (g, x) in crate::draw::spread(&s, 20.0).0 { p.with(Matrix3x2::translation(x, 0.0), 1.0, || p.glyph(&g, 20.0, crate::theme::C::Act)); });
+            p.with(Matrix3x2::translation(r.x + 12.0, y), (1.0 - (ms - 800.0) / 400.0).clamp(0.0, 1.0), || for (g, x) in crate::draw::spread(&s, 20.0).0 { p.with(Matrix3x2::translation(x, 0.0), 1.0, || p.glyph(&g, crate::theme::C::Act)); });
         }
     }
 }
@@ -257,7 +267,7 @@ fn over(a: f32) -> impl Fn(&Pen, &View) {
 pub fn paint(a: &mut App) -> u32 {
     let (pal, op, rim) = a.tint.now();
     let moving = a.tint.moving();
-    let flat = th().pal;
+    let (flat, glass) = (th(), a.glass);
     let mut wait = 1000;
     for (i, w) in a.wins.iter_mut().enumerate() {
         if !w.want || w.hwnd.is_invalid() || w.size.0 <= 0 || w.size.1 <= 0 { continue; }
@@ -268,18 +278,20 @@ pub fn paint(a: &mut App) -> u32 {
         if fresh { w.canvas = Canvas::new(w.size.0, w.size.1).ok(); }
         if w.v.dirty || due || fresh || !w.shown {
             let Some(c) = &w.canvas else { continue };
-            if main { w.v.draw(c, &pal, &op, &over(rim)); } else { w.v.draw(c, &flat, &[1.0; N], &|_, _| ()); }
+            if main { w.v.draw(c, &pal, &op, &over(rim)); } else { w.v.draw(c, &flat.pal, &flat.al, &|_, _| ()); }
             w.next = w.v.next_frame().map(|n| n.max(14));
             w.painted = Some(Instant::now());
             unsafe {
-                let b = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-                let _ = UpdateLayeredWindow(w.hwnd, None, Some(&POINT { x: w.pos.0, y: w.pos.1 }), Some(&SIZE { cx: w.size.0, cy: w.size.1 }), c.dc, Some(&POINT::default()), COLORREF(0), Some(&b), ULW_ALPHA);
+                if w.placed != (w.pos, w.size) { w.placed = (w.pos, w.size); let _ = SetWindowPos(w.hwnd, None, w.pos.0, w.pos.1, w.size.0, w.size.1, SWP_NOZORDER | SWP_NOACTIVATE); }
+                // Se muestra tapada hasta tener su dibujo, así no parpadea.
+                let fresh = !std::mem::replace(&mut w.shown, true);
+                if fresh { w.cloak(true); let _ = ShowWindow(w.hwnd, SW_SHOWNOACTIVATE); w.dress(i); if main && glass { w.back(false); } }
+                let dc = GetDC(w.hwnd);
+                w.blit(dc);
+                ReleaseDC(w.hwnd, dc);
+                if fresh { w.cloak(false); if !main { w.to_top(); } }
             }
             w.follow();
-        }
-        if !w.shown {
-            w.shown = true;
-            unsafe { let _ = ShowWindow(w.hwnd, SW_SHOWNOACTIVATE); if !main { w.to_top(); } }
         }
         if std::mem::take(&mut w.front) { unsafe { let _ = SetForegroundWindow(w.hwnd); } }
         if !main { w.was_active |= w.active(); if i == TOAST && w.topped.is_none_or(|t| t.elapsed().as_secs() >= 3) { w.topped = Some(Instant::now()); w.to_top(); } if i == COVER { wait = wait.min(150); } }
@@ -320,18 +332,6 @@ pub fn hot_key(name: &str) -> bool {
     }
 }
 pub fn message(s: &str, ask: bool) -> bool { unsafe { MessageBoxW(None, PCWSTR(wide(s).as_ptr()), w!("Enfoca"), if ask { MB_YESNO | MB_ICONQUESTION } else { MB_OK | MB_ICONWARNING }) == IDYES } }
-/// La ventana de Windows para elegir letra.
-pub fn ask_font(now: String) -> Modal {
-    Box::new(move || {
-        let mut f = LOGFONTW { lfHeight: -24, ..Default::default() };
-        for (a, b) in f.lfFaceName.iter_mut().zip(now.encode_utf16().take(31)) { *a = b; }
-        let mut c = CHOOSEFONTW { lStructSize: std::mem::size_of::<CHOOSEFONTW>() as u32, lpLogFont: &mut f, Flags: CF_SCREENFONTS | CF_NOVERTFONTS | CF_NOSIZESEL | CF_NOSTYLESEL | CF_NOSCRIPTSEL | if now.is_empty() { CF_NOFACESEL } else { CF_INITTOLOGFONTSTRUCT }, ..Default::default() };
-        let ok = unsafe { ChooseFontW(&mut c).as_bool() };
-        let n = String::from_utf16_lossy(&f.lfFaceName);
-        let n = n.trim_end_matches('\0').split('\0').next().unwrap_or("").to_string();
-        Box::new(move |a: &mut App| if ok && !n.is_empty() { a.b.d.s.font = n; a.restyle(); })
-    })
-}
 
 // ---------- Explicación al dejar el cursor quieto ----------
 #[derive(Default)]
@@ -393,7 +393,7 @@ fn pull(a: &mut App, w: usize) {
     let m = &mut a.wins[w];
     let (dx, dy, b) = (p.x - m.from.x, p.y - m.from.y, m.box0);
     match m.grab {
-        Grab::Move => { m.pos = (b.left + dx, b.top + dy); unsafe { let _ = SetWindowPos(m.hwnd, None, m.pos.0, m.pos.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } m.follow(); }
+        Grab::Move => { m.pos = (b.left + dx, b.top + dy); m.placed.0 = m.pos; unsafe { let _ = SetWindowPos(m.hwnd, None, m.pos.0, m.pos.1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } m.follow(); }
         Grab::Edge(d) => {
             let (mut nw, mut nh) = (b.right - b.left, b.bottom - b.top);
             if d & RI != 0 { nw += dx; } else if d & L != 0 { nw -= dx; }
@@ -441,6 +441,13 @@ unsafe extern "system" fn proc(hwnd: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
     let i = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as usize;
     let at = || ((l.0 & 0xFFFF) as i16 as i32, (l.0 >> 16 & 0xFFFF) as i16 as i32);
     let done = match m {
+        WM_PAINT => { let mut ps = PAINTSTRUCT::default(); let dc = BeginPaint(hwnd, &mut ps); with(|a| a.wins[i].blit(dc)); let _ = EndPaint(hwnd, &ps); return LRESULT(0); }
+        WM_ERASEBKGND => return LRESULT(1),
+        WM_NCCALCSIZE if w.0 != 0 => return LRESULT(0),
+        // Siempre como activa: si no, Windows cambia el fondo translúcido por uno liso.
+        WM_NCACTIVATE => return DefWindowProcW(hwnd, m, WPARAM(1), LPARAM(-1)),
+        // El color de énfasis se guarda un instante después del aviso.
+        WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED if i == MAIN => { with(|a| { a.after(300, App::recolor); }); None }
         WM_MOUSEMOVE => with(|a| {
             a.cur = i;
             if a.wins[i].grab != Grab::No { return pull(a, i); }
@@ -572,14 +579,14 @@ unsafe extern "system" fn plain(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESUL
 
 // ---------- Arranque ----------
 fn make(a: &mut App, i: usize) {
-    let ex = WS_EX_LAYERED | WS_EX_TOOLWINDOW | if i == MAIN { WINDOW_EX_STYLE(0) } else { WS_EX_TOPMOST } | if i == TOAST { WS_EX_NOACTIVATE } else { WINDOW_EX_STYLE(0) };
+    let ex = WS_EX_TOOLWINDOW | if i == MAIN { WINDOW_EX_STYLE(0) } else { WS_EX_TOPMOST } | if i == TOAST { WS_EX_NOACTIVATE } else { WINDOW_EX_STYLE(0) };
     let n = [t("Enfoca", "Enfoca"), t("Aviso", "Alert"), t("Agregar tarea", "Add task"), t("Pausa", "Pause")][i];
     unsafe {
         let Ok(w) = CreateWindowExW(ex, w!("Enfoca"), PCWSTR(wide(n).as_ptr()), WS_POPUP, 0, 0, 10, 10, None, None, GetModuleHandleW(None).unwrap_or_default(), None) else { return };
         SetWindowLongPtrW(w, GWLP_USERDATA, i as isize);
         a.wins[i].hwnd = w;
         a.wins[i].v.hwnd = w;
-        a.wins[i].size = (0, 0);
+        (a.wins[i].size, a.wins[i].placed) = Default::default();
         a.wins[i].want = i == MAIN;
         a.stale = true;
     }

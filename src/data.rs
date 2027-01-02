@@ -149,20 +149,17 @@ Limit {
     min "Min": i32 = 30, in_focus "InFocus": bool = true, in_work "InWork": bool = false,
     pass_until "PassUntil": i64 = 0, pass_day "PassDay": String = String::new(), free_day "FreeDay": String = String::new(), warned "Warned": String = String::new(), passes "Passes": i32 = 0,
 });
-record!(/// Colores propios: nombre del color -> #RRGGBB, uno para claro y otro para oscuro.
-Scheme { light "Light": BTreeMap<String, String> = BTreeMap::new(), dark "Dark": BTreeMap<String, String> = BTreeMap::new() });
 record!(CalLink { name "Name": String = String::new(), secret "Secret": String = String::new() });
 record!(Settings {
-    dark "Dark": bool = true, focus_min "FocusMin": i32 = 25, short_min "ShortMin": i32 = 5, long_min "LongMin": i32 = 15, long_every "LongEvery": i32 = 4, auto_start "AutoStart": bool = false,
+    focus_min "FocusMin": i32 = 25, short_min "ShortMin": i32 = 5, long_min "LongMin": i32 = 15, long_every "LongEvery": i32 = 4, auto_start "AutoStart": bool = false,
     leads "Leads": Vec<i32> = vec![15, 5, 0], lang "Lang": String = String::new(), tone "Tone": String = "Arpa".into(),
     modules "Modules": Vec<String> = strs(&["reloj", "clima", "agenda", "pomodoro", "tareas"]), mod_order "ModOrder": Vec<String> = vec![],
     day_from "DayFrom": i32 = 8, day_to "DayTo": i32 = 23, city "City": String = String::new(), lat "Lat": f64 = 0.0, lon "Lon": f64 = 0.0, game "Game": bool = true,
-    palette "Palette": String = "Papel".into(), font "Font": String = "Técnica".into(), shape "Shape": String = "Recta".into(), custom "Custom": Scheme = Scheme::default(),
     // Qué tan sólido queda sin el cursor: 0 es vidrio limpio. `frost`: desenfocar lo de atrás.
     glass "Glass": bool = true, glass_pct "GlassPct": i32 = 10, frost "Frost": bool = false, volume "Volume": i32 = 60,
-    // 0 tranqui, 1 normal, 2 intenso
+    // 0 tranquilo, 1 normal, 2 intenso
     intensity "Intensity": i32 = 1, on_top "OnTop": bool = false, solo "Solo": bool = false,
-    win_w "WinW": f64 = 340.0, win_h "WinH": f64 = 620.0, scale "Scale": i32 = 100,
+    win_w "WinW": f64 = 400.0, win_h "WinH": f64 = 728.0, scale "Scale": i32 = 100,
     compact "Compact": bool = false, mini_w "MiniW": f64 = 268.0, mini_scale "MiniScale": i32 = 100, mini_tasks "MiniTasks": i32 = 3, mini_x "MiniX": Option<f64> = None, mini_y "MiniY": Option<f64> = None,
     mini_mods "MiniMods": Vec<String> = strs(&["reloj", "clima"]), mini_order "MiniOrder": Vec<String> = vec![],
     shortcut "Shortcut": String = "Ctrl + Alt + Espacio".into(), calendars "Calendars": Vec<CalLink> = vec![],

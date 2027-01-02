@@ -36,7 +36,7 @@ pub struct App {
     // Actividad
     pub act_week: bool, pub act_day: Time, pub open_use: String, pub open_limit: String, pub limit_msg: String, pub all_use: bool, pub erase_ask: bool,
     // Ajustes y clima
-    pub more: bool, pub role: String, pub cal_open: bool, pub cal_msg: String, pub cal_busy: bool, pub sky_msg: String, pub sky_busy: bool, pub cities: Vec<crate::weather::City>, pub hot_ok: bool, pub up: crate::updater::State, pub pick: crate::sound::Player,
+    pub more: bool, pub cal_open: bool, pub cal_msg: String, pub cal_busy: bool, pub sky_msg: String, pub sky_busy: bool, pub cities: Vec<crate::weather::City>, pub hot_ok: bool, pub up: crate::updater::State, pub pick: crate::sound::Player,
     /// Se puede instalar desde acá: no es la copia instalada.
     pub installable: bool,
     // Vidrio
@@ -48,7 +48,7 @@ pub struct App {
 /// Los colores de la ventana yendo de unos a otros.
 pub struct Fade { from: (theme::Pal, [f32; N], f32), to: (theme::Pal, [f32; N], f32), at: Instant, ms: f32 }
 impl Fade {
-    fn still(p: theme::Pal) -> Fade { Fade { from: (p, [1.0; N], 0.0), to: (p, [1.0; N], 0.0), at: Instant::now(), ms: 0.0 } }
+    fn still() -> Fade { let t = theme::th(); let v = (t.pal, t.al, 0.0); Fade { from: v, to: v, at: Instant::now(), ms: 0.0 } }
     pub fn now(&self) -> (theme::Pal, [f32; N], f32) {
         let x = if self.ms <= 0.0 { 1.0 } else { (self.at.elapsed().as_secs_f32() * 1000.0 / self.ms).min(1.0) };
         let e = 1.0 - (1.0 - x).powi(3);
@@ -69,13 +69,13 @@ pub fn when(e: &Ev, n: Time) -> String {
 
 impl App {
     pub fn new(b: Brain, desk: bool) -> App {
-        theme::apply(&b.d.s);
+        if desk { theme::follow(); }
         let page = Self::home_of(&b.d.s);
         let long_ago = Instant::now();
         App {
-            tint: Fade::still(theme::th().pal), b, wins: Default::default(), cur: MAIN, page, stale: true, ticked: false, later: vec![], serial: 0, modal: None, next_tick: long_ago, quit: false, desk, open_task: String::new(), renaming: String::new(), party: HashSet::new(), undo: None, undo_n: 0, sure: None,
+            tint: Fade::still(), b, wins: Default::default(), cur: MAIN, page, stale: true, ticked: false, later: vec![], serial: 0, modal: None, next_tick: long_ago, quit: false, desk, open_task: String::new(), renaming: String::new(), party: HashSet::new(), undo: None, undo_n: 0, sure: None,
             edit: None, edit_msg: String::new(), edit_sure: false, proj_view: String::new(), open_part: String::new(), msg: String::new(), act_week: false, act_day: now().date(), open_use: String::new(), open_limit: String::new(), limit_msg: String::new(), all_use: false, erase_ask: false,
-            more: false, role: String::new(), cal_open: false, cal_msg: String::new(), cal_busy: false, sky_msg: String::new(), sky_busy: false, cities: vec![], hot_ok: true, up: Default::default(), pick: Default::default(), installable: false,
+            more: false, cal_open: false, cal_msg: String::new(), cal_busy: false, sky_msg: String::new(), sky_busy: false, cities: vec![], hot_ok: true, up: Default::default(), pick: Default::default(), installable: false,
             glass: false, left_at: long_ago, peek: long_ago, quick_done: String::new(), cover: Default::default(), toast_key: String::new(), toast_level: 0, save_n: 0,
         }
     }
@@ -166,51 +166,46 @@ impl App {
     pub fn twice(&self, size: f32, mark: f32, name: String, act: impl Fn(&mut App) + 'static) -> El {
         let sure = self.sure.as_ref().is_some_and(|s| s.0 == name);
         let key = name.clone();
-        let b = if sure { bare(text(name.split(' ').next().unwrap_or(""), 12.5, C::Ink).m(8.0, 0.0, 8.0, 0.0), format!("{}{name}", t("Confirmar: ", "Confirm: ")), size).w(f32::NAN) } else { bare(icon("x", mark, C::Ink, 3.0), name, size) };
+        let b = if sure { bare(text(name.split(' ').next().unwrap_or(""), 12.0, C::Ink).m(8.0, 0.0, 8.0, 0.0), format!("{}{name}", t("Confirmar: ", "Confirm: ")), size).w(f32::NAN) } else { bare(icon("x", mark, C::Ink), name, size) };
         b.on(move |a| match a.sure.take() {
             Some((k, at, n)) if k == key => { if at.elapsed().as_millis() > 350 { a.drop_later(n); act(a); } else { a.sure = Some((k, at, n)); } }
             other => { if let Some(o) = other { a.drop_later(o.2); } let n = a.after(4000, |a| a.sure = None); a.sure = Some((key.clone(), Instant::now(), n)); }
         })
     }
-    pub fn restyle(&mut self) { self.b.store(); self.repaint(); crate::draw::forget(); }
-    pub fn repaint(&mut self) { theme::apply(&self.b.d.s); self.tint = Fade::still(theme::th().pal); if self.glass { self.set_glass(true); } self.stale = true; for w in &mut self.wins { w.v.dirty = true; } }
-    pub fn flip_theme(&mut self) {
-        let old = self.wins[MAIN].pixels();
-        let (x, y) = self.main().hot.mid();
-        self.b.d.s.dark = !self.b.d.s.dark;
-        self.b.store();
-        self.repaint();
-        if let Some(o) = old { self.main().flip(o, x, y); }
-        self.main().anims.bump("theme", 1.5);
+    /// Cambió el modo o el color de Windows.
+    pub fn recolor(&mut self) {
+        if !theme::follow() { return; }
+        self.tint = Fade::still();
+        if self.glass { self.set_glass(true); }
+        self.stale = true;
+        for i in 0..self.wins.len() { self.wins[i].v.dirty = true; self.wins[i].dress(i); }
+        self.wins[MAIN].back(!self.glass);
     }
 
     // ---------- Vidrio ----------
     pub fn set_glass(&mut self, on: bool) {
         use C::*;
-        self.glass = on;
+        let was = std::mem::replace(&mut self.glass, on);
         let p = (self.s().glass_pct as f32 / 100.0).clamp(0.0, 1.0);
-        let mut op = [1.0; N];
-        let all = theme::all(self.s(), self.s().dark);
-        let mut pal = all;
+        let th = theme::th();
+        let (mut pal, mut op) = (th.pal, th.al);
+        let mut from = self.tint.now();
         if on {
-            // Todo baja junto hasta casi cero, y los bordes más rápido que las caras: son lo que más marca.
-            op[Water as usize] = (p * p).max(0.005);
-            op[Card as usize] = 0.03 + 0.97 * p;
-            op[White as usize] = 0.06 + 0.94 * p;
-            for k in [Well, Sel, Line, Hint] { op[k as usize] = 0.4 + 0.6 * p; }
-            for k in [WaterEdge, CardEdge] { op[k as usize] = p * p * p; }
-            for (k, e) in [(Pink, PinkEdge), (Yellow, YellowEdge), (Teal, TealEdge)] { op[k as usize] = 0.1 + 0.9 * p; op[e as usize] = 0.04 + 0.96 * p * p * p; }
             // Sobre un fondo de escritorio oscuro la letra va clara, y al revés, aunque el modo sea el otro.
-            let mut dark = self.s().dark;
-            if p < 0.75 { let l = self.wins[MAIN].behind(); if l < 0.4 { dark = true; } else if l > 0.6 { dark = false; } }
-            let g = theme::all(self.s(), dark);
-            for k in [Water, WaterEdge, Card, CardEdge, Well, Sel, Line, Ink, Act, ActEdge, OnAct, Plan, OnEdge, Now, Soft, Hint] { pal[k as usize] = g[k as usize]; }
-            // Sobre un relleno a medio desvanecer, la letra que mejor se lea de las dos.
-            for (k, o) in [(Pink, OnPink), (Yellow, OnYellow), (Teal, OnTeal)] { let under = theme::blend(g[Water as usize], all[k as usize], 0.1 + 0.9 * p); if theme::contrast(g[Ink as usize], under) > theme::contrast(all[o as usize], under) { pal[o as usize] = g[Ink as usize]; } }
-            pal[White as usize] = g[Card as usize];
+            let mut light = th.light;
+            if p < 0.75 { let l = self.wins[MAIN].behind(); if l < 0.4 { light = false; } else if l > 0.6 { light = true; } }
+            let g = theme::make(light, th.accent);
+            (pal, op) = (g.pal, g.al);
+            pal[Water as usize] = g.pal[Solid as usize];
+            op[Water as usize] = (p * p * 0.86).max(0.005);
+            // Sin nada detrás que los empareje, los textos suaves van más firmes.
+            for k in [Soft, Hint] { op[k as usize] = 0.8; }
+            // El fondo de Windows se apaga de golpe: se arranca de un color parecido.
+            if !was { from.0[Water as usize] = th.pal[Solid as usize]; from.1[Water as usize] = 0.86; }
         }
+        self.wins[MAIN].back(!on);
         let ms = if self.main().anims.still { 0.0 } else if on { 650.0 } else { 170.0 };
-        self.tint = Fade { from: self.tint.now(), to: (pal, op, if on { p * (1.0 - p) * 2.0 } else { 0.0 }), at: Instant::now(), ms };
+        self.tint = Fade { from, to: (pal, op, if on { p * (1.0 - p) * 2.0 } else { 0.0 }), at: Instant::now(), ms };
         self.main().dirty = true;
         let frost = self.s().frost;
         if on && frost { self.wins[MAIN].frost(Some((pal[Water as usize], p * 0.5))); } else if on { self.wins[MAIN].frost(Option::None); } else { self.after(230, |a| if !a.glass { a.wins[MAIN].frost(Option::None); }); }
@@ -285,8 +280,10 @@ impl App {
 }
 
 // ---------- La cabecera y el marco ----------
-pub const RAD: f32 = 26.0;
-pub fn section(title: &str, mut kids: Vec<El>) -> El { kids.insert(0, fat(title, 15.0, C::Ink).m(0.0, 0.0, 0.0, 7.0)); card(col(kids)).m(0.0, 0.0, 0.0, 6.0) }
+pub const RAD: f32 = 8.0;
+/// Aire a los lados, menos si la ventana es angosta.
+fn side(w: f32) -> f32 { if w < 320.0 { 14.0 } else { 20.0 } }
+pub fn section(title: &str, mut kids: Vec<El>) -> El { kids.insert(0, fat(title, 14.0, C::Ink).m(0.0, 0.0, 0.0, 8.0)); card(col(kids)).m(0.0, 0.0, 0.0, 6.0) }
 
 fn head(a: &App, w: f32) -> El {
     let (n, wide, small, solo) = (now(), w >= 690.0, w < 310.0, a.page == Page::Solo);
@@ -295,43 +292,44 @@ fn head(a: &App, w: f32) -> El {
     if !small && a.s().game {
         let (lv, part) = (format!("{}{}", t("Nivel ", "Level "), a.b.level()), a.b.level_part() as f32);
         let bar = paint(sig(part.to_bits()), move |p, r, v| { p.fill(r, 1.0, C::Well, 1.0); let k = v.anims.to("levelpart", part, 600.0); p.fill(crate::draw::R::new(r.x, r.y, r.w * k, r.h), 1.0, C::Act, 1.0); }).sz(44.0, 2.0).m(0.0, 3.0, 0.0, 0.0);
-        b.push(btn(col(vec![text(lv.clone(), 12.0, C::Soft).mid(), bar]), C::Card, C::None, 10.0, 30.0, 58.0).name("nivel").fx("level").tip(format!("{}. {}", lang::n(a.b.d.xp, "punto", "puntos", "point", "points"), a.b.points_left())).m(0.0, 0.0, 4.0, 0.0).on(|a| a.go(Page::Streaks)));
+        b.push(btn(col(vec![text(lv.clone(), 12.0, C::Soft).mid(), bar]), C::Card, C::None, 32.0, 58.0).name("nivel").fx("level").tip(format!("{}. {}", lang::n(a.b.d.xp, "punto", "puntos", "point", "points"), a.b.points_left())).m(0.0, 0.0, 2.0, 0.0).on(|a| a.go(Page::Streaks)));
     }
-    if !small { b.push(bare(icon(if a.s().dark { "sun" } else { "moon" }, 18.0, C::Ink, 2.2).fx("theme"), t("Modo claro u oscuro", "Light or dark mode"), 30.0).on(App::flip_theme)); }
-    b.push(bare(icon("mini", 18.0, C::Ink, 2.4), t("Modo compacto", "Compact mode"), 30.0).on(|a| a.go(Page::Mini)));
+    b.push(bare(icon("mini", 16.0, C::Ink), t("Modo compacto", "Compact mode"), 32.0).on(|a| a.go(Page::Mini)));
     let set = a.page == Page::Settings;
-    b.push(bare(icon(if set { "x" } else { "tune" }, 18.0, C::Ink, 2.6), t("Ajustes", "Settings"), 30.0).on(move |a| a.go(if set { a.home() } else { Page::Settings })));
-    let b = row(b).m(0.0, 0.0, -5.0, 0.0);
-    if solo { return cols("* auto", vec![date, b]).m(0.0, 0.0, 0.0, 14.0).fx("head"); }
-    // El texto de la primera arranca en el margen; el aire se reparte por igual a los dos lados de cada una.
+    b.push(bare(icon(if set { "x" } else { "tune" }, 16.0, C::Ink), t("Ajustes", "Settings"), 32.0).m(2.0, 0.0, 0.0, 0.0).on(move |a| a.go(if set { a.home() } else { Page::Settings })));
+    let (b, s) = (row(b).va(Al::Mid), side(w));
+    if solo { return cols("* auto", vec![date, b]).h(48.0).m(s, 0.0, s - 10.0, 0.0).fx("head"); }
     let names = [t("Hoy", "Today"), t("Semana", "Week"), t("Rachas", "Streaks"), t("Proyectos", "Projects"), t("Actividad", "Activity")];
-    let size = if w < 290.0 { 11.0 } else { 13.0 };
-    let wid: Vec<f32> = names.iter().map(|s| text(*s, size, C::Ink).measure(1e4, 1e4).0).collect();
-    let gap = (((w - 30.0).min(390.0) - wid.iter().sum::<f32>()) / 4.0 - 0.5).clamp(3.0, 20.0);
+    let size = if w < 290.0 { 12.0 } else { 14.0 };
     let on = PIPS.iter().position(|p| *p == a.page);
-    let tabs = row(names.iter().enumerate().map(|(i, s)| stack(vec![text(*s, size, if on == Some(i) { C::Ink } else { C::Soft }).m(gap / 2.0, 0.0, gap / 2.0, 0.0)]).h(29.0).va(Al::Start).look(Look::Tab).name(*s).on(move |a| {
+    let name = |i: usize| if on == Some(i) { fat(names[i], size, C::Ink) } else { text(names[i], size, C::Soft) };
+    let wid: Vec<f32> = (0..5).map(|i| name(i).measure(1e4, 1e4).0).collect();
+    // El texto de la primera arranca en el margen; el aire se reparte por igual a los dos lados de cada una.
+    let gap = (((w - 2.0 * s).min(390.0) - wid.iter().sum::<f32>()) / 4.0 - 0.5).clamp(3.0, 20.0);
+    let tabs = row((0..5).map(|i| stack(vec![name(i).m(gap / 2.0, 0.0, gap / 2.0, 0.0)]).look(Look::Tab).name(names[i]).on(move |a| {
         if a.page == Page::Streaks && i == 2 { a.edit = None; } else if a.page == Page::Projects && i == 3 && !a.proj_view.is_empty() { a.show_proj(""); } else { a.go(PIPS[i]); }
     })).collect());
-    let mut under = vec![paint(0, |p, r, _| p.fill(r, 0.0, C::Line, 1.0)).h(1.0).va(Al::End), tabs.m(-gap / 2.0, 0.0, 0.0, 0.0).left()];
+    let mut under = vec![tabs.m(-gap / 2.0, 0.0, 0.0, 0.0).left()];
     if let Some(i) = on {
         let (x, w) = (wid[..i].iter().sum::<f32>() + gap * i as f32, wid[i]);
-        under.push(paint(sig((x.to_bits(), w.to_bits())), move |p, r, v| { let x = v.anims.to("blob", x, 240.0); p.fill(crate::draw::R::new(r.x + x, r.y, w, r.h), 0.0, C::Ink, 1.0); }).h(2.0).va(Al::End));
+        under.push(paint(sig((x.to_bits(), w.to_bits())), move |p, r, v| { let x = v.anims.to("blob", x, 240.0); p.fill(crate::draw::R::new(r.x + x, r.y, w, r.h), 0.0, C::Act, 1.0); }).h(3.0).va(Al::End));
     }
-    let tabs = stack(under).h(34.0);
-    if wide { cols("* auto auto", vec![date, tabs.w(390.0).m(8.0, 0.0, 10.0, 0.0), b]) } else { col(vec![cols("* auto", vec![date, b]), tabs.m(0.0, 7.0, 0.0, 0.0)]) }.m(0.0, 0.0, 0.0, 14.0).fx("head")
+    let tabs = stack(under);
+    let line = paint(0, |p, r, _| p.fill(r, 0.0, C::Line, 1.0)).h(1.0).va(Al::End);
+    let all = if wide { cols("* auto auto", vec![date, tabs.w(390.0).m(8.0, 0.0, 10.0, 0.0), b]).h(48.0).m(s, 0.0, s - 10.0, 0.0) } else { col(vec![cols("* auto", vec![date, b]).h(48.0).m(s, 0.0, s - 10.0, 0.0), tabs.h(37.0).m(s, 0.0, s, 0.0)]) };
+    stack(vec![line, all]).fx("head")
 }
 /// El panel entero. El alto infinito es de las páginas que lo deciden solas.
 pub fn root(a: &App, w: f32, h: f32) -> El {
-    let (mini, auto) = (a.page == Page::Mini, a.auto());
-    let depth = 8.0 * theme::th().depth;
+    let (mini, auto, s) = (a.page == Page::Mini, a.auto(), side(w));
     let mut hd = head(a, w);
-    let inner = w - 30.0;
-    let hh = if mini { 0.0 } else { hd.measure(inner, 1e4).1 };
-    let ph = if auto { INF } else { h - 24.0 - depth - hh };
+    let pad = if mini { [16.0, 12.0, 16.0, 12.0] } else { [s, if a.page == Page::Solo { 0.0 } else { 8.0 }, s, 16.0] };
+    let (inner, hh) = (w - pad[0] - pad[2], if mini { 0.0 } else { hd.measure(w, 1e4).1 });
+    let ph = if auto { INF } else { h - pad[1] - pad[3] - hh };
     let page = match a.page {
         Page::Today => crate::today::today(a, inner, ph), Page::Solo => crate::solo::solo(a), Page::Mini => crate::solo::mini(a), Page::Week => crate::pages::week(a), Page::Forecast => crate::pages::forecast(a),
         Page::Streaks => crate::streaks::streaks(a), Page::Projects => crate::projects_ui::projects(a), Page::Activity => crate::activity_ui::activity(a), Page::Settings => crate::settings::settings(a),
     }.fx("page");
-    let body = if mini { page } else if auto { col(vec![hd, page]) } else { rows(vec![(false, hd), (true, page)]) };
-    block(body, C::Water, RAD, if mini { [15.0, 11.0, 15.0, 12.0] } else { [15.0, 10.0, 15.0, 14.0] }, 8.0)
+    let page = stack(vec![page]).pad(pad[0], pad[1], pad[2], pad[3]);
+    if mini { page } else if auto { col(vec![hd, page]) } else { rows(vec![(false, hd), (true, page)]) }.bg(C::Water, 0.0)
 }

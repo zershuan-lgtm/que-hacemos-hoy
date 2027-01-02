@@ -568,3 +568,21 @@ fn clima_e_idioma() {
     lang::set("en");
     assert_eq!((lang::day(t).as_str(), lang::short(t).as_str(), lang::long_day(t).as_str(), lang::pct(40.0).as_str()), ("Mon, Sep 7", "Sep 7", "Monday, September 7", "40%"));
 }
+/// Un archivo de la 4.0, con tema, letra, forma y colores propios: se abren las tareas y lo demás, y eso se ignora.
+#[test]
+fn abre_los_datos_con_tema() {
+    let _l = lab();
+    let d = std::env::temp_dir().join(format!("enfoca-tema-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let was = crate::data::dir();
+    crate::data::set_dir(d.clone());
+    std::fs::write(d.join("datos.json"), r##"{"D":{"S":{"Dark":false,"FocusMin":40,"Palette":"Bosque","Font":"Minimalista","Shape":"Suave","Custom":{"Light":{"Principal":"#AA3366"},"Dark":{"Fondo":"#101418"}},"Glass":false,"WinW":340,"WinH":620,"Calendars":[{"Name":"Casa","Secret":"QUJD"}]},
+        "Tasks":[{"Id":"a","Title":"Mandar presupuesto","At":"18:30","Steps":[{"Title":"Abrir","Done":true}]},{"Id":"b","Title":"Café","Done":true}],
+        "Habits":[{"Id":"h","Title":"Dibujar","Minutes":30,"Log":{"2026-12-28":30}}],"Projects":[{"Id":"p","Title":"Retrato","State":"activo","Parts":[{"Id":"x","Title":"Boceto","Size":60}]}],"Xp":240},"X":"30","Y":"40"}"##).unwrap();
+    let (o, p) = crate::data::load().unwrap();
+    crate::data::set_dir(was);
+    let _ = std::fs::remove_dir_all(&d);
+    assert_eq!((o.s.focus_min, o.s.win_w, o.s.win_h, o.s.glass, o.s.calendars.len(), o.xp), (40, 340.0, 620.0, false, 1, 240));
+    assert_eq!((o.tasks.len(), o.tasks[0].at.as_str(), o.tasks[0].steps[0].done, o.tasks[1].done), (2, "18:30", true, true));
+    assert_eq!((o.habits[0].log.get("2026-12-28"), o.projects[0].parts[0].size, p.x, p.y), (Some(&30), 60, Some(30.0), Some(40.0)));
+}

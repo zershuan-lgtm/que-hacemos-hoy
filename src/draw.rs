@@ -1,6 +1,6 @@
 //! Dibujo con Direct2D y DirectWrite: formas, textos, íconos y las prendas del clima.
 use crate::lang;
-use crate::theme::{th, Pal, Rgb, C, N};
+use crate::theme::{Pal, Rgb, C, N};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -25,7 +25,8 @@ impl R {
     pub fn cut(&self, o: R) -> R { let (x, y) = (self.x.max(o.x), self.y.max(o.y)); R::new(x, y, (self.right().min(o.right()) - x).max(0.0), (self.bottom().min(o.bottom()) - y).max(0.0)) }
 }
 
-pub struct Kit { d2: ID2D1Factory, dw: IDWriteFactory, fonts: IDWriteFontCollection, pub round: ID2D1StrokeStyle }
+/// Las letras de Windows 11: chica, texto, títulos e íconos. En Windows 10 van las de siempre.
+pub struct Kit { d2: ID2D1Factory, dw: IDWriteFactory, fonts: IDWriteFontCollection, faces: [&'static str; 4], pub round: ID2D1StrokeStyle }
 thread_local! {
     static KIT: Rc<Kit> = Rc::new(unsafe {
         let d2: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).expect("Direct2D");
@@ -33,39 +34,41 @@ thread_local! {
         let mut fonts = None;
         dw.GetSystemFontCollection(&mut fonts, false).expect("fuentes");
         let round = d2.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, dashCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, miterLimit: 10.0, ..Default::default() }, None).expect("trazo");
-        Kit { d2, dw, fonts: fonts.expect("fuentes"), round }
+        let fonts = fonts.expect("fuentes");
+        let has = |n: &str| { let (mut i, mut ok) = (0, BOOL(0)); let _ = fonts.FindFamilyName(&HSTRING::from(n), &mut i, &mut ok); ok.as_bool() };
+        let faces = [("Segoe UI Variable Small", "Segoe UI"), ("Segoe UI Variable Text", "Segoe UI"), ("Segoe UI Variable Display", "Segoe UI"), ("Segoe Fluent Icons", "Segoe MDL2 Assets")].map(|(a, b)| if has(a) { a } else { b });
+        Kit { d2, dw, fonts, faces, round }
     });
     static TEXTS: RefCell<HashMap<(Txt, u32, u32), Laid>> = RefCell::new(HashMap::new());
-    static SHAPES: RefCell<HashMap<&'static str, ID2D1Geometry>> = RefCell::new(HashMap::new());
     static ARTS: RefCell<HashMap<&'static str, [ID2D1Geometry; 2]>> = RefCell::new(HashMap::new());
     static GLYPHS: RefCell<HashMap<(char, u32), Glyph>> = RefCell::new(HashMap::new());
-    static FACES: RefCell<HashMap<(String, i32), Face>> = RefCell::new(HashMap::new());
+    static FACES: RefCell<HashMap<&'static str, Face>> = RefCell::new(HashMap::new());
 }
 pub fn kit() -> Rc<Kit> { KIT.with(|k| k.clone()) }
-/// Cambió la letra: lo calculado ya no sirve.
-pub fn forget() { TEXTS.with(|t| t.borrow_mut().clear()); GLYPHS.with(|t| t.borrow_mut().clear()); }
 
 // ---------- Textos ----------
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Txt { pub s: String, /** En centésimas. */ pub size: u32, pub fat: bool, pub bold: bool, pub strike: bool, pub wrap: bool, pub center: bool }
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Txt { pub s: String, /** En centésimas. */ pub size: u32, pub fat: bool, pub wrap: bool, pub center: bool, pub icon: bool }
+impl Txt { pub fn new(s: impl Into<String>, size: f32) -> Txt { Txt { s: s.into(), size: (size * 100.0).round() as u32, ..Default::default() } } }
+/// Cada tamaño tiene su dibujo de letra.
+fn face(size: f32) -> &'static str { kit().faces[if size < 13.0 { 0 } else if size < 20.0 { 1 } else { 2 }] }
+const FAT: i32 = 600;
 #[derive(Clone)]
 pub struct Laid { pub l: IDWriteTextLayout, pub w: f32, pub h: f32, /** Cuánto subirlo: DirectWrite deja arriba todo el aire entre renglones, y se ve mejor repartido. */ up: f32 }
 
 fn make(k: &Txt, s: &str, w: f32, h: f32) -> Result<Laid> {
-    let (kit, th) = (kit(), th());
-    let (face, weight) = if k.fat { &th.fat } else { &th.body };
-    let weight = if k.bold { (*weight).max(700) } else { *weight };
+    let (kit, size) = (kit(), k.size as f32 / 100.0);
+    let (face, weight) = (if k.icon { kit.faces[3] } else { face(size) }, if k.fat { FAT } else { 400 });
     unsafe {
-        let f = kit.dw.CreateTextFormat(&HSTRING::from(face.as_str()), &kit.fonts, DWRITE_FONT_WEIGHT(weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, k.size as f32 / 100.0, w!("es"))?;
+        let f = kit.dw.CreateTextFormat(&HSTRING::from(face), &kit.fonts, DWRITE_FONT_WEIGHT(weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!("es"))?;
         f.SetWordWrapping(if k.wrap { DWRITE_WORD_WRAPPING_WRAP } else { DWRITE_WORD_WRAPPING_NO_WRAP })?;
         if k.center { f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?; }
         let u: Vec<u16> = s.encode_utf16().collect();
         let l = kit.dw.CreateTextLayout(&u, &f, w, h)?;
         if !k.wrap && w < 9000.0 { l.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &kit.dw.CreateEllipsisTrimmingSign(&f)?)?; }
-        if k.strike { l.SetStrikethrough(true, DWRITE_TEXT_RANGE { startPosition: 0, length: u.len() as u32 })?; }
         let mut m = DWRITE_TEXT_METRICS::default();
         l.GetMetrics(&mut m)?;
-        let up = face_of(&(face.clone(), weight)).map_or(0.0, |f| f.gap / 2.0 * k.size as f32 / 100.0);
+        let up = face_of(face).map_or(0.0, |f| f.gap / 2.0 * size);
         Ok(Laid { l, w: m.widthIncludingTrailingWhitespace, h: m.height, up })
     }
 }
@@ -97,18 +100,18 @@ pub struct Glyph { g: ID2D1Geometry, pub w: f32, pub left: f32 }
 /// Medidas en partes del tamaño de la letra; `em` en unidades del dibujo.
 #[derive(Clone)]
 struct Face { f: IDWriteFontFace, ascent: f32, gap: f32, em: f32 }
-fn face_of(key: &(String, i32)) -> Option<Face> {
+fn face_of(key: &'static str) -> Option<Face> {
     if let Some(f) = FACES.with(|f| f.borrow().get(key).cloned()) { return Some(f); }
     unsafe {
         let k = kit();
-        let find = |n: &str| { let (mut i, mut ok) = (0, BOOL(0)); k.fonts.FindFamilyName(&HSTRING::from(n), &mut i, &mut ok).ok()?; if ok.as_bool() { k.fonts.GetFontFamily(i).ok() } else { None } };
-        let fam = find(&key.0).or_else(|| find("Segoe UI"))?;
-        let f = fam.GetFirstMatchingFont(DWRITE_FONT_WEIGHT(key.1), DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL).ok()?.CreateFontFace().ok()?;
+        let (mut i, mut ok) = (0, BOOL(0));
+        k.fonts.FindFamilyName(&HSTRING::from(key), &mut i, &mut ok).ok()?;
+        let f = k.fonts.GetFontFamily(i).ok()?.GetFirstMatchingFont(DWRITE_FONT_WEIGHT(FAT), DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL).ok()?.CreateFontFace().ok()?;
         let mut m = DWRITE_FONT_METRICS::default();
         f.GetMetrics(&mut m);
         let em = m.designUnitsPerEm as f32;
         let r = Face { f, ascent: m.ascent as f32 / em, gap: m.lineGap.max(0) as f32 / em, em };
-        FACES.with(|f| f.borrow_mut().insert(key.clone(), r.clone()));
+        FACES.with(|f| f.borrow_mut().insert(key, r.clone()));
         Some(r)
     }
 }
@@ -117,7 +120,7 @@ fn bounds(g: &ID2D1Geometry) -> D2D_RECT_F { unsafe { g.GetBounds(None).unwrap_o
 pub fn glyph(c: char, size: f32) -> Option<Glyph> {
     let key = (c, (size * 100.0) as u32);
     if let Some(g) = GLYPHS.with(|g| g.borrow().get(&key).cloned()) { return Some(g); }
-    let Face { f, ascent, gap, em } = face_of(&th().fat)?;
+    let Face { f, ascent, gap, em } = face_of(face(size))?;
     unsafe {
         let (code, mut i, mut m) = ([c as u32], [0u16], [DWRITE_GLYPH_METRICS::default()]);
         f.GetGlyphIndices(code.as_ptr(), 1, i.as_mut_ptr()).ok()?;
@@ -131,10 +134,9 @@ pub fn glyph(c: char, size: f32) -> Option<Glyph> {
 }
 /// Dónde va cada letra y el ancho total.
 pub fn spread(s: &str, size: f32) -> (Vec<(Glyph, f32)>, f32) {
-    let puff = th().puff;
     let l: Vec<Glyph> = s.chars().filter_map(|c| glyph(c, size)).collect();
-    let mut x = if puff || l.is_empty() { size * 0.05 } else { 0.8 - l[0].left };
-    let v = l.into_iter().map(|g| { let at = x; x += g.w + if puff { size * 0.035 } else { 0.0 }; (g, at) }).collect();
+    let mut x = l.first().map_or(0.0, |g| 0.8 - g.left);
+    let v = l.into_iter().map(|g| { let at = x; x += g.w; (g, at) }).collect();
     (v, x)
 }
 
@@ -179,18 +181,12 @@ fn parse(s: &str) -> Result<ID2D1Geometry> {
         Ok(())
     })
 }
-/// Íconos de trazo redondo en una caja de 24. Los que empiezan con F1 van llenos.
-fn icon(n: &str) -> &'static str {
+/// Íconos de Segoe Fluent Icons.
+fn icon(n: &str) -> char {
     match n {
-        "play" => "F1 M8,5 L19,12 L8,19 Z", "pause" => "M8.5,6 V18 M15.5,6 V18", "skip" => "F1 M5,6 L14,12 L5,18 Z M18.5,6 V18", "plus" => "M12,5 V19 M5,12 H19", "minus" => "M5,12 H19", "check" => "M5,12.5 L10,17.5 L19,7", "x" => "M7,7 L17,17 M17,7 L7,17",
-        "back" => "M14.5,5 L7.5,12 L14.5,19", "next" => "M9.5,5 L16.5,12 L9.5,19", "stop" => "F1 M7,7 H17 V17 H7 Z", "moon" => "F1 M19,14.5 A8,8 0 1 1 9.5,5 A6.5,6.5 0 0 0 19,14.5 Z",
-        "sun" => "F1 M12,8.2 A3.8,3.8 0 1 1 11.99,8.2 Z M12,2.5 V4 M12,20 V21.5 M2.5,12 H4 M20,12 H21.5 M5.3,5.3 L6.3,6.3 M17.7,17.7 L18.7,18.7 M5.3,18.7 L6.3,17.7 M17.7,6.3 L18.7,5.3",
-        "flame" => "F1 M12.5,2.5 C13,7 18.5,9 18.5,15 A6.5,6.5 0 0 1 5.5,15 C5.5,12 7,10.5 8,8.5 C9,10 9.5,10.5 10.5,11 C10,8 11,5 12.5,2.5 Z",
-        "dice" => "M5,5 H19 V19 H5 Z M9,9 h.1 M15,9 h.1 M12,12 h.1 M9,15 h.1 M15,15 h.1", "pencil" => "M5,19 L6,15 L16,5 L19,8 L9,18 Z", "shield" => "F1 M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z",
-        "up" => "M5,15 L12,8 L19,15", "down" => "M5,9 L12,16 L19,9", "tune" => "M4,8 H20 M4,16 H20 M9,5.5 V10.5 M15,13.5 V18.5", "flag" => "F1 M7,3.5 V21 M7,4.5 C11,2 13,7.5 18.5,4.5 V13 C13,16 11,10.5 7,13 Z",
-        "one" => "M12,4 A8,8 0 1 1 11.99,4 Z M12,12 h.1", "steps" => "M5,7 h.1 M10,7 H19 M5,12 h.1 M10,12 H19 M5,17 h.1 M10,17 H19",
-        "mini" => "M10,4.5 V10 H4.5 M14,19.5 V14 H19.5 M10,10 L4,4 M14,14 L20,20", "grow" => "M14,4.5 H19.5 V10 M10,19.5 H4.5 V14 M19.5,4.5 L13.5,10.5 M4.5,19.5 L10.5,13.5", "sync" => "M19,8 A8,8 0 1 0 20,13 M19.5,3.5 V8.5 H14.5",
-        _ => "M12,12 h.1",
+        "play" => '\u{E768}', "pause" => '\u{E769}', "skip" => '\u{E893}', "stop" => '\u{E71A}', "plus" => '\u{E710}', "minus" => '\u{E738}', "check" => '\u{E73E}', "x" => '\u{E711}',
+        "back" => '\u{E76B}', "next" => '\u{E76C}', "up" => '\u{E70E}', "down" => '\u{E70D}', "tune" => '\u{E713}', "mini" => '\u{E73F}', "grow" => '\u{E740}', "sync" => '\u{E72C}',
+        "pencil" => '\u{E70F}', "dice" => '\u{E8B1}', "one" => '\u{F272}', "steps" => '\u{E9D5}', "flag" => '\u{E7C1}', "flame" => '\u{ECAD}', _ => '\u{EA18}',
     }
 }
 const CLOUD: &str = "M18,46 a11,11 0 0 1 0,-22 a15,15 0 0 1 28,-3 a12.5,12.5 0 0 1 1,25 Z";
@@ -296,7 +292,6 @@ impl Pen<'_> {
     pub fn fill(&self, r: R, rad: f32, c: C, a: f32) { if c != C::None && r.w > 0.0 && r.h > 0.0 { self.fill_rgb_(self.snap(r), rad, self.c(c, a)); } }
     /// Sin ajustar al píxel: para lo que gira o vuela.
     pub fn fill_loose(&self, r: R, rad: f32, c: C) { self.fill_rgb_(r, rad, self.c(c, 1.0)); }
-    pub fn fill_rgb(&self, r: R, rad: f32, c: Rgb, a: f32) { self.fill_rgb_(r, rad, self.rgba(c, a)); }
     fn fill_rgb_(&self, r: R, rad: f32, b: &ID2D1SolidColorBrush) { unsafe { let rad = rad.min(r.w / 2.0).min(r.h / 2.0); if rad > 0.05 { self.rt.FillRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(r), radiusX: rad, radiusY: rad }, b); } else { self.rt.FillRectangle(&rect(r), b); } } }
     /// Borde por dentro del rectángulo.
     pub fn border(&self, r: R, rad: f32, w: f32, c: C, a: f32) {
@@ -305,22 +300,20 @@ impl Pen<'_> {
         let (rr, rad) = (r.grow(-w / 2.0), (rad.min(r.w / 2.0).min(r.h / 2.0) - w / 2.0).max(0.0));
         if rr.w > 0.0 && rr.h > 0.0 { unsafe { self.rt.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: rect(rr), radiusX: rad, radiusY: rad }, self.c(c, a), w, None); } }
     }
-    pub fn ring_rgb(&self, x: f32, y: f32, r: f32, w: f32, c: Rgb) { unsafe { self.rt.DrawEllipse(&D2D1_ELLIPSE { point: pt(x, y), radiusX: r, radiusY: r }, self.rgba(c, 1.0), w, None); } }
     pub fn ring(&self, x: f32, y: f32, r: f32, w: f32, c: C) { unsafe { self.rt.DrawEllipse(&D2D1_ELLIPSE { point: pt(x, y), radiusX: r, radiusY: r }, self.c(c, 1.0), w, None); } }
     pub fn dot(&self, x: f32, y: f32, r: f32, c: C) { unsafe { self.rt.FillEllipse(&D2D1_ELLIPSE { point: pt(x, y), radiusX: r, radiusY: r }, self.c(c, 1.0)); } }
     pub fn line(&self, a: (f32, f32), b: (f32, f32), w: f32, c: C) { unsafe { self.rt.DrawLine(pt(a.0, a.1), pt(b.0, b.1), self.c(c, 1.0), w, None); } }
-    pub fn poly(&self, p: &[(f32, f32)], c: C) { let g = path(|s| unsafe { s.BeginFigure(pt(p[0].0, p[0].1), D2D1_FIGURE_BEGIN_FILLED); for q in &p[1..] { s.AddLine(pt(q.0, q.1)); } s.EndFigure(D2D1_FIGURE_END_CLOSED); Ok(()) }); if let Ok(g) = g { unsafe { self.rt.FillGeometry(&g, self.c(c, 1.0), None); } } }
-    /// Porción de un círculo, desde arriba y en el sentido del reloj. `part` de 0 a 1.
-    pub fn slice(&self, x: f32, y: f32, r: f32, part: f32, c: C) {
+    /// Parte de un anillo, desde arriba y en el sentido del reloj. `part` de 0 a 1.
+    pub fn arc(&self, x: f32, y: f32, r: f32, w: f32, part: f32, c: C) {
+        if part >= 0.999 { return self.ring(x, y, r, w, c); }
         let a = part * std::f32::consts::TAU;
         let g = path(|s| unsafe {
-            s.BeginFigure(pt(x, y), D2D1_FIGURE_BEGIN_FILLED);
-            s.AddLine(pt(x, y - r));
+            s.BeginFigure(pt(x, y - r), D2D1_FIGURE_BEGIN_HOLLOW);
             s.AddArc(&D2D1_ARC_SEGMENT { point: pt(x + a.sin() * r, y - a.cos() * r), size: D2D_SIZE_F { width: r, height: r }, rotationAngle: 0.0, sweepDirection: D2D1_SWEEP_DIRECTION_CLOCKWISE, arcSize: if part > 0.5 { D2D1_ARC_SIZE_LARGE } else { D2D1_ARC_SIZE_SMALL } });
-            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+            s.EndFigure(D2D1_FIGURE_END_OPEN);
             Ok(())
         });
-        if let Ok(g) = g { unsafe { self.rt.FillGeometry(&g, self.c(c, 1.0), None); } }
+        if let Ok(g) = g { unsafe { self.rt.DrawGeometry(&g, self.c(c, 1.0), w, &kit().round); } }
     }
     /// De un color a otro, en la dirección dada.
     pub fn fade(&self, r: R, rad: f32, from: (f32, f32), to: (f32, f32), stops: &[(f32, Rgb, f32)]) {
@@ -341,15 +334,10 @@ impl Pen<'_> {
     }
     pub fn text(&self, l: &Laid, x: f32, y: f32, c: C, a: f32) { unsafe { self.rt.DrawTextLayout(pt(x, y - l.up), &l.l, self.c(c, a), D2D1_DRAW_TEXT_OPTIONS_NONE); } }
     /// Texto corto de un solo renglón, para gráficos. `at`: 0 a la izquierda de x, .5 centrado, 1 a la derecha; no se sale de `lim`.
-    pub fn say(&self, s: &str, size: f32, x: f32, y: f32, at: f32, lim: (f32, f32), c: C) { let l = text(&Txt { s: s.into(), size: (size * 100.0) as u32, fat: false, bold: false, strike: false, wrap: false, center: false }, 1e5, 1e5); self.text(&l, (x - l.w * at).min(lim.1 - l.w).max(lim.0), y, c, 1.0); }
-    pub fn glyph(&self, g: &Glyph, size: f32, c: C) { unsafe { let b = self.c(c, 1.0); self.rt.FillGeometry(&g.g, b, None); if th().puff { self.rt.DrawGeometry(&g.g, b, size * 0.075, &kit().round); } } }
+    pub fn say(&self, s: &str, size: f32, x: f32, y: f32, at: f32, lim: (f32, f32), c: C) { let l = text(&Txt::new(s, size), 1e5, 1e5); self.text(&l, (x - l.w * at).min(lim.1 - l.w).max(lim.0), y, c, 1.0); }
+    pub fn glyph(&self, g: &Glyph, c: C) { unsafe { self.rt.FillGeometry(&g.g, self.c(c, 1.0), None); } }
     fn boxed(&self, r: R, side: f32, f: impl FnOnce()) { let k = r.w / side; self.with(Matrix3x2 { M11: k, M12: 0.0, M21: 0.0, M22: k, M31: r.x, M32: r.y }, 1.0, f); }
-    pub fn icon(&self, n: &'static str, r: R, c: C, weight: f32) {
-        let s = icon(n);
-        let g = SHAPES.with(|m| m.borrow_mut().entry(s).or_insert_with(|| parse(s).expect("ícono")).clone());
-        let solid = s.starts_with("F1");
-        self.boxed(r, 24.0, || unsafe { let b = self.c(c, 1.0); if solid { self.rt.FillGeometry(&g, b, None); } self.rt.DrawGeometry(&g, b, if solid { weight.min(2.6) } else { weight }, &kit().round); });
-    }
+    pub fn icon(&self, n: &'static str, r: R, c: C) { let l = text(&Txt { icon: true, ..Txt::new(icon(n), r.w) }, 1e5, 1e5); self.text(&l, r.x + (r.w - l.w) / 2.0, r.y + (r.h - l.h) / 2.0, c, 1.0); }
     pub fn art(&self, n: &'static str, r: R) { if let Ok(a) = art(n) { self.boxed(r, 64.0, || for g in &a { unsafe { self.rt.DrawGeometry(g, self.c(C::Ink, 1.0), (1.5 * 64.0 / r.w).max(2.2), &kit().round); } }); } }
 }
 fn pt(x: f32, y: f32) -> D2D_POINT_2F { D2D_POINT_2F { x, y } }

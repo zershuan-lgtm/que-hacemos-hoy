@@ -21,17 +21,17 @@ pub fn notice(a: &mut App) {
 }
 pub fn toast(a: &App) -> Option<El> {
     let n = a.b.current()?;
-    // Reunión y temporizador piden atención: van con relleno. El resto usa el fondo del panel.
+    // Reunión y temporizador piden atención: llevan una franja del color de Windows.
     let loud = matches!(n.kind, Kind::Meeting | Kind::Timer);
-    let on = if loud { C::OnPink } else { C::Ink };
-    let mut c = vec![big(&n.title, 20.0, on).m(0.0, 0.0, 26.0, 2.0)];
-    if !n.body.is_empty() { c.push(wrap(&n.body, 14.0, on).max_h(76.0).tip(&n.body)); }
+    let mut c = vec![big(&n.title, 20.0, C::Ink).m(0.0, 0.0, 26.0, 2.0)];
+    if !n.body.is_empty() { c.push(wrap(&n.body, 14.0, C::Ink).max_h(76.0).tip(&n.body)); }
     if !n.actions.is_empty() {
-        c.push(flow(n.actions.iter().enumerate().map(|(i, x)| { let k = n.key.clone(); text_btn(&x.0, if i > 0 { C::Card } else if loud { C::Yellow } else { C::Act }, if i > 0 { on } else if loud { C::OnYellow } else { C::OnAct }, 34.0, 13.0).m(0.0, 0.0, 7.0, 7.0).on(move |a| a.b.answer(&k, Some(i))) }).collect()).m(0.0, 10.0, 0.0, 0.0));
+        c.push(flow(n.actions.iter().enumerate().map(|(i, x)| { let k = n.key.clone(); text_btn(&x.0, if i > 0 { C::Card } else { C::Act }, if i > 0 { C::Ink } else { C::OnAct }, 32.0, 14.0).m(0.0, 0.0, 8.0, 8.0).on(move |a| a.b.answer(&k, Some(i))) }).collect()).m(0.0, 12.0, 0.0, 0.0));
     }
     let k = n.key.clone();
-    let x = bare(icon("x", 14.0, on, 3.4), t("Cerrar aviso", "Close alert"), 26.0).right().va(Al::Start).m(0.0, 8.0, 9.0, 0.0).on(move |a| a.b.answer(&k, None));
-    Some(stack(vec![stack(vec![block(col(c), if loud { C::Pink } else { C::Water }, 20.0, [18.0, 12.0, 16.0, if n.actions.is_empty() { 13.0 } else { 6.0 }], 6.0), x]).fx("aviso")]).pad(10.0, 10.0, 10.0, 10.0).w(340.0))
+    let x = bare(icon("x", 12.0, C::Ink), t("Cerrar aviso", "Close alert"), 32.0).right().va(Al::Start).m(0.0, 6.0, 6.0, 0.0).on(move |a| a.b.answer(&k, None));
+    let band = stack(vec![]).bg(if loud { C::Act } else { C::None }, 0.0).w(3.0).left();
+    Some(stack(vec![band, stack(vec![stack(vec![col(c)]).pad(20.0, 14.0, 16.0, if n.actions.is_empty() { 16.0 } else { 8.0 }), x]).fx("aviso")]).bg(C::Water, 0.0).w(340.0))
 }
 
 // ---------- Agregar ----------
@@ -48,7 +48,7 @@ pub fn quick_box(a: &App) -> El {
         a.quick_done = if x.at.is_empty() { t("Guardada.", "Saved.").into() } else { format!("{}{}.", if x.reminded.is_empty() { t("Guardada. Aviso a las ", "Saved. Alert at ") } else { t("Guardada. Aviso mañana a las ", "Saved. Alert tomorrow at ") }, x.at) };
         a.after(750, |a| if !a.quick_done.is_empty() { leave(a); });
     });
-    stack(vec![block(col(vec![fat(t("Agregar tarea", "Add task"), 18.0, C::Ink).m(2.0, 0.0, 0.0, 7.0), e.boxed(46.0).name("idea").enabled(!done), help.m(3.0, 7.0, 0.0, 0.0)]), C::Water, 22.0, [16.0, 12.0, 16.0, 13.0], 6.0)]).pad(10.0, 10.0, 10.0, 10.0).w(480.0)
+    col(vec![fat(t("Agregar tarea", "Add task"), 14.0, C::Ink).m(0.0, 0.0, 0.0, 8.0), e.boxed(36.0).name("idea").enabled(!done), help.m(0.0, 8.0, 0.0, 0.0)]).pad(20.0, 14.0, 20.0, 16.0).bg(C::Water, 0.0).w(460.0)
 }
 
 // ---------- Pausa ----------
@@ -95,14 +95,14 @@ pub fn cover(a: &App) -> Option<El> {
     let h = s.hwnd;
     let away = move |a: &mut App| { win::minimize(h); a.b.act.now = None; a.b.act.block = None; a.b.touch(); lift(a); };
     let mut r = vec![];
-    if let Some(x) = next { let id = x.id.clone(); r.push(text_btn(t("Empezar 5 min", "Start 5 min"), C::Act, C::OnAct, 42.0, 14.0).on(move |a| { away(a); a.b.focus_on(&id, 5.0); })); r.push(text_btn(t("Minimizar", "Minimize"), C::Card, C::Ink, 42.0, 14.0).on(away)); } else { r.push(act_btn(t("Minimizar", "Minimize"), 42.0).on(away)); }
+    if let Some(x) = next { let id = x.id.clone(); r.push(text_btn(t("Empezar 5 min", "Start 5 min"), C::Act, C::OnAct, 32.0, 14.0).on(move |a| { away(a); a.b.focus_on(&id, 5.0); })); r.push(text_btn(t("Minimizar", "Minimize"), C::Card, C::Ink, 32.0, 14.0).on(away)); } else { r.push(act_btn(t("Minimizar", "Minimize"), 32.0).on(away)); }
     if l.mode != "firme" {
         let left = wait(a, l);
         let id = l.id.clone();
-        r.push(text_btn(if left <= 0 { t("5 min más", "5 more min").into() } else { format!("{}{left} s", t("5 min más, en ", "5 more min, in ")) }, C::Card, C::Ink, 42.0, 14.0).name("mas").min_w(160.0).enabled(left <= 0).on(move |a| a.b.pass(&id, 5)));
+        r.push(text_btn(if left <= 0 { t("5 min más", "5 more min").into() } else { format!("{}{left} s", t("5 min más, en ", "5 more min, in ")) }, C::Card, C::Ink, 32.0, 14.0).name("mas").min_w(160.0).enabled(left <= 0).on(move |a| a.b.pass(&id, 5)));
     }
     c.push(flow(r.into_iter().map(|b| b.m(0.0, 0.0, 8.0, 8.0)).collect()).m(0.0, 18.0, 0.0, 0.0));
-    c.push(wrap(if s.host.is_empty() { t("Minimizar no cierra el programa.", "Minimizing doesn't close the app.") } else { t("Minimiza todo el navegador. También puedes cambiar de pestaña.", "This minimizes the whole browser. You can also switch tabs.") }, 13.0, C::Soft).m(0.0, 4.0, 0.0, 0.0));
-    Some(stack(vec![scroll("pausa", col(c).max_w(430.0).m(24.0, 24.0, 24.0, 24.0).va(Al::Mid).fx("pausa")).va(Al::Mid).mid()]).bg(C::Water, 0.0))
+    c.push(wrap(if s.host.is_empty() { t("Minimizar no cierra el programa.", "Minimizing doesn't close the app.") } else { t("Minimiza todo el navegador. También puedes cambiar de pestaña.", "This minimizes the whole browser. You can also switch tabs.") }, 12.0, C::Soft).m(0.0, 4.0, 0.0, 0.0));
+    Some(stack(vec![scroll("pausa", col(c).max_w(430.0).m(24.0, 24.0, 24.0, 24.0).va(Al::Mid).fx("pausa")).va(Al::Mid).mid()]).bg(C::Solid, 0.0))
 }
 fn wait(a: &App, l: &Limit) -> i32 { a.b.wait_secs(l) - secs(now() - a.cover.since) as i32 }

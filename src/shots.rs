@@ -7,13 +7,12 @@ use crate::draw::Canvas;
 use crate::el::{El, K};
 use crate::ics::Ev;
 use crate::tests::{fresh, lab};
-use crate::theme::{th, Rgb, C, N};
+use crate::theme::{self, th, Rgb};
 use crate::time::*;
 use crate::win;
 
 struct Shop { a: App, dir: String }
 fn shop(d: Data) -> Shop {
-    crate::draw::forget();
     let mut a = App::new(Brain::new(d, Place::default()), false);
     for w in &mut a.wins { w.v.anims.still = true; }
     a.wins[MAIN].want = true;
@@ -36,11 +35,18 @@ fn on(px: &[u32], w: i32, h: i32, bg: &dyn Fn(f32, f32) -> Rgb) -> Vec<u32> {
         0xFF000000 | ch(16, b[0]) | ch(8, b[1]) | ch(0, b[2])
     }).collect()
 }
-const GRAY: Rgb = [0.5, 0.5, 0.5];
+/// Lo que pone Windows detrás: un escritorio desenfocado bajo su tinte.
+fn acrylic(x: f32, y: f32) -> Rgb { let (b, k) = (desk(x, y), if th().light { [0.953; 3] } else { [0.173; 3] }); std::array::from_fn(|i| b[i] * 0.1 + k[i] * 0.9) }
+fn desk(x: f32, y: f32) -> Rgb {
+    let (a, b) = if th().light { ([0.98, 0.745, 0.549], [0.353, 0.667, 0.82]) } else { ([0.078, 0.235, 0.353], [0.47, 0.196, 0.43]) };
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * (x * 0.4 + y * 0.6))
+}
+/// Los colores de siempre de Windows, sin mirar los de esta PC.
+fn mode(dark: bool) { theme::set(!dark, if dark { 0x60CDFF } else { 0x005FB8 }); }
 impl Shop {
     fn build(&mut self) { self.a.outs(); win::build(&mut self.a); win::build(&mut self.a); }
     fn save(&mut self, i: usize, n: &str, bg: &dyn Fn(f32, f32) -> Rgb) {
-        let (pal, op, _) = if i == MAIN { self.a.tint.now() } else { (th().pal, [1.0; N], 0.0) };
+        let (pal, op, _) = if i == MAIN { self.a.tint.now() } else { (th().pal, th().al, 0.0) };
         let v = &mut self.a.wins[i].v;
         v.focus.clear();
         let (w, h) = ((v.w * v.k).round() as i32, (v.h * v.k).round() as i32);
@@ -48,7 +54,7 @@ impl Shop {
         v.draw(&c, &pal, &op, &|_, _| ());
         bmp(&format!("{}/{n}.bmp", self.dir), w, h, &on(c.pixels(), w, h, bg));
     }
-    fn shot(&mut self, n: &str) { self.build(); self.save(MAIN, n, &|_, _| GRAY); }
+    fn shot(&mut self, n: &str) { self.build(); self.save(MAIN, n, &acrylic); }
     /// Como si se hiciera clic en lo que se llama así.
     fn hit(&mut self, n: &str) {
         self.build();
@@ -85,7 +91,7 @@ fn capturas_principal() {
         let mut now = start();
         let e = if dark { "oscuro" } else { "claro" };
         let mut d = Data { tomorrow_day: String::new(), pomos_today: 2, cycle: 2, pomo_day: today(), ..fresh() };
-        d.s.dark = dark;
+        mode(dark);
         d.s.glass = false;
         d.s.city = "París, Isla de Francia, Francia".into();
         let mut s = shop(d);
@@ -125,14 +131,13 @@ fn capturas_principal() {
         s.build();
         s.a.wins[QUICK].v.fill("idea", "Comprar cinta para la maqueta 18:30");
         s.build();
-        s.save(QUICK, &format!("anotar-{e}"), &|_, _| GRAY);
+        s.save(QUICK, &format!("anotar-{e}"), &acrylic);
         s.a.wins[QUICK].hide();
         s.shot(&format!("hoy-{e}"));
         s.a.b.d.s.glass_pct = 30;
         s.a.set_glass(true);
         s.build();
-        let to = if dark { ([0.078, 0.235, 0.353], [0.47, 0.196, 0.43]) } else { ([0.98, 0.745, 0.549], [0.353, 0.667, 0.82]) };
-        s.save(MAIN, &format!("cristal-{e}"), &|x, y| { let k = x * 0.4 + y * 0.6; std::array::from_fn(|i| to.0[i] + (to.1[i] - to.0[i]) * k) });
+        s.save(MAIN, &format!("cristal-{e}"), &desk);
         s.a.set_glass(false);
         let key = |q: i64| now.add_days(-q).key();
         let mut h = Habit { title: "Dibujar".into(), minutes: 30, at: "19:00".into(), ..Default::default() };
@@ -162,17 +167,8 @@ fn capturas_principal() {
         s.a.b.d.s.modules.push("pomodoro".into());
         s.a.go(Page::Week);
         s.shot(&format!("semana-{e}"));
-        let st = &mut s.a.b.d.s;
-        st.palette = if dark { "Lavanda" } else { "Propio" }.into();
-        if !dark { st.custom.light = crate::theme::to_map(crate::theme::base(&Settings { palette: "Sakura".into(), ..Default::default() }, false)); }
-        st.font = "Minimalista".into();
-        st.shape = "Suave".into();
-        s.a.restyle();
-        s.a.go(Page::Today);
-        s.shot(&format!("mini-{e}"));
         s.a.go(Page::Settings);
         s.scroll(640.0);
-        if !dark { s.hit("Color de Principal"); }
         s.shot(&format!("ajustes-{e}"));
     }
 }
@@ -180,6 +176,7 @@ fn capturas_principal() {
 #[ignore]
 fn capturas_tamanos() {
     let _l = lab();
+    mode(true);
     let now = start();
     let mut d = fresh();
     d.s.glass = false;
@@ -191,13 +188,13 @@ fn capturas_tamanos() {
     s.a.b.save_habit(Habit { title: "Dibujar".into(), minutes: 30, ..Default::default() });
     s.a.b.queue.clear();
     use Page::*;
-    for (p, w, h, n) in [(Today, 340, 620, "base"), (Today, 250, 560, "angosto"), (Today, 340, 360, "bajo"), (Today, 760, 460, "ancho"), (Today, 760, 250, "ancho-bajo"), (Today, 340, 900, "alto"), (Streaks, 760, 460, "rachas"), (Forecast, 760, 460, "clima"), (Settings, 900, 600, "ajustes"), (Week, 900, 600, "semana"), (Solo, 340, 620, "solo")] {
+    for (p, w, h, n) in [(Today, 400, 728, "base"), (Today, 340, 620, "chica"), (Today, 250, 560, "angosto"), (Today, 340, 360, "bajo"), (Today, 760, 460, "ancho"), (Today, 760, 250, "ancho-bajo"), (Today, 340, 900, "alto"), (Streaks, 760, 460, "rachas"), (Forecast, 760, 460, "clima"), (Settings, 900, 600, "ajustes"), (Week, 900, 600, "semana"), (Solo, 340, 620, "solo")] {
         (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (w as f64, h as f64);
         s.page(p);
         s.shot(&format!("tam-{n}"));
         if n == "semana" {
             s.a.more = true;
-            (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (340.0, 620.0);
+            (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (400.0, 728.0);
             for i in 0..8 { s.page(Settings); s.scroll(i as f32 * 480.0); s.shot(&format!("aj-{i}")); }
             s.a.more = false;
         }
@@ -222,7 +219,7 @@ fn capturas_actividad() {
         let now = Time::new(2026, 12, 30, 16, 20);
         set_now(now);
         let mut d = Data { day_said: today(), ..fresh() };
-        d.s.dark = dark;
+        mode(dark);
         d.s.glass = false;
         let mut s = shop(d);
         let tail = if dark { "" } else { "-claro" };
@@ -258,7 +255,7 @@ fn capturas_actividad() {
         s.scroll(0.0);
         s.shot(&f("semana"));
         for (w, h, n) in [(760.0, 560.0, "ancho"), (250.0, 560.0, "angosto")] { (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (w, h); s.a.go(Page::Today); s.a.go(Page::Activity); s.shot(&f(n)); }
-        (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (340.0, 620.0);
+        (s.a.b.d.s.win_w, s.a.b.d.s.win_h) = (400.0, 728.0);
         s.a.b.d.s.modules.push("actividad".into());
         s.a.b.d.s.mini_mods.push("actividad".into());
         s.a.b.add_task("Mandar presupuesto");
@@ -272,7 +269,7 @@ fn capturas_actividad() {
         s.a.cover.at = (0, 0, 1350, 840);
         s.a.wins[COVER].want = true;
         s.build();
-        s.save(COVER, &f("pausa"), &|_, _| GRAY);
+        s.save(COVER, &f("pausa"), &acrylic);
     }
 }
 #[test]
@@ -283,10 +280,9 @@ fn capturas_proyectos() {
         let zero = Time::new(2026, 12, 21, 17, 0);
         set_now(zero);
         let mut d = fresh();
-        d.s.dark = dark;
+        mode(dark);
         d.s.glass = false;
         d.s.modules.retain(|m| m != "clima");
-        if dark { d.s.font = "Minimalista".into(); d.s.shape = "Suave".into(); }
         let mut s = shop(d);
         let e = if dark { "oscuro" } else { "claro" };
         let f = |n: &str| format!("py-{n}-{e}");
@@ -351,13 +347,12 @@ fn capturas_proyectos() {
 }
 #[test]
 #[ignore]
-fn capturas_temas() {
-    for q in ["Trajinera|0|Juguete|Inflada", "Trajinera|1|Juguete|Inflada", "Sakura|0|Suave|Minimalista", "Bosque|1|Recta|Fina", "Lavanda|0|Juguete|A mano"] {
+fn capturas_enfasis() {
+    for (light, accent) in [(true, 0xC30052), (false, 0xF7630C), (true, 0x107C10), (false, 0xFFF100)] {
         let _l = lab();
-        let q: Vec<&str> = q.split('|').collect();
+        theme::set(light, accent);
         let now = start();
         let mut d = fresh();
-        (d.s.palette, d.s.dark, d.s.shape, d.s.font) = (q[0].into(), q[1] == "1", q[2].into(), q[3].into());
         d.s.glass = false;
         d.s.city = "París".into();
         let mut s = shop(d);
@@ -370,13 +365,52 @@ fn capturas_temas() {
         set_now(now.add_min(6.0));
         s.a.b.tick();
         s.a.b.queue.clear();
-        s.shot(&format!("tema-{}{}", q[0], q[1]));
+        s.shot(&format!("enfasis-{accent:06X}"));
+    }
+}
+/// La misma escena que el dibujo aprobado.
+#[test]
+#[ignore]
+fn capturas_modelo() {
+    for dark in [true, false] {
+        let _l = lab();
+        mode(dark);
+        let now = Time::new(2026, 12, 29, 14, 40);
+        set_now(now);
+        let mut d = fresh();
+        (d.s.glass, d.s.game, d.s.city, d.cycle) = (false, false, "París".into(), 1);
+        let mut s = shop(d);
+        sky(&mut s.a, now, 61, &|_| 12, &|_| 80, &|_| 61);
+        for (h, n, t) in [(9.5, 1.0, "Visita de obra"), (11.1, 0.5, "Dentista"), (15.0, 1.0, "Reunión con el cliente"), (18.1, 1.5, "Yoga")] { s.a.b.agenda.events.push(Ev { cal: 0, ..ev(now, 0, h, n, t) }); }
+        for x in ["Corregir la planta baja", "Mandar presupuesto", "Comprar café", "Llamar a Ana"] { s.a.b.add_task(x); }
+        s.a.b.d.tasks[1].day = "2026-12-28".into();
+        let l: Vec<String> = s.a.b.d.tasks.iter().map(|x| x.id.clone()).collect();
+        s.a.b.toggle(&l[3]);
+        s.a.b.focus_on(&l[0], 0.0);
+        set_now(now.add_min(4.0));
+        s.a.b.tick();
+        s.a.b.queue.clear();
+        s.shot(if dark { "modelo-oscuro" } else { "modelo-claro" });
+        // Con el cursor sobre la segunda tarea.
+        let r = s.a.main().rect(&format!("c:{}", l[1])).unwrap();
+        s.a.main().moved(Some((r.x + 120.0, r.y + 9.0)));
+        s.shot(if dark { "encima-oscuro" } else { "encima-claro" });
+        s.a.main().moved(None);
+        crate::lang::set("en");
+        s.shot(if dark { "ingles-oscuro" } else { "ingles-claro" });
+        s.a.go(Page::Settings);
+        s.a.more = true;
+        s.scroll(1100.0);
+        s.shot(if dark { "ingles-ajustes-oscuro" } else { "ingles-ajustes-claro" });
+        crate::lang::set("es");
     }
 }
 #[test]
 #[ignore]
 fn capturas_avisos() {
+    for dark in [true, false] {
     let _l = lab();
+    mode(dark);
     start();
     let mut s = shop(fresh());
     for (i, n) in [
@@ -388,7 +422,7 @@ fn capturas_avisos() {
         s.a.b.queue.clear();
         s.a.b.show(n);
         s.build();
-        s.save(TOAST, &format!("aviso-{i}"), &|_, _| [0.416, 0.549, 0.604]);
+        s.save(TOAST, &format!("aviso-{i}{}", if dark { "" } else { "-claro" }), &acrylic);
     }
-    let _ = C::None;
+    }
 }

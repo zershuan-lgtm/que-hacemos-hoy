@@ -93,8 +93,8 @@ pub fn poll(a: &mut App) {
 pub fn part(a: &App) -> El {
     let u = &a.up;
     let mut v = vec![wrap(if u.msg.is_empty() { format!("{}{MINE}.", t("Versión ", "Version ")) } else { u.msg.clone() }, 14.0, C::Ink)];
-    if let Some(r) = u.found.as_ref().filter(|r| !r.notes.is_empty()) { v.push(wrap(&r.notes, 13.0, C::Soft).m(0.0, 6.0, 0.0, 0.0)); }
-    v.push(act_btn(u.found.as_ref().map_or(t("Buscar actualizaciones", "Check for updates").into(), |r| format!("{}{}", t("Instalar ", "Install "), r.v)), 42.0).name("actualizar").fx("actualizar").enabled(u.rx.is_none()).left().m(0.0, 9.0, 0.0, 0.0).on(act));
+    if let Some(r) = u.found.as_ref().filter(|r| !r.notes.is_empty()) { v.push(wrap(&r.notes, 12.0, C::Soft).m(0.0, 6.0, 0.0, 0.0)); }
+    v.push(act_btn(u.found.as_ref().map_or(t("Buscar actualizaciones", "Check for updates").into(), |r| format!("{}{}", t("Instalar ", "Install "), r.v)), 32.0).name("actualizar").fx("actualizar").enabled(u.rx.is_none()).left().m(0.0, 9.0, 0.0, 0.0).on(act));
     v.push(wrap(t("Al instalar, la app se cierra y se vuelve a abrir. Tus datos se conservan.", "Installing closes and reopens the app. Your data is kept."), 12.0, C::Soft).m(0.0, 8.0, 0.0, 0.0));
     section(t("Actualizaciones", "Updates"), v)
 }

@@ -2,7 +2,7 @@
 use crate::app::App;
 use crate::draw::*;
 use crate::el::*;
-use crate::theme::{th, Pal, C, N};
+use crate::theme::{Pal, C, N};
 use std::cell::{Cell, RefCell};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
@@ -91,7 +91,7 @@ impl Field {
         } else if word { while i < self.t.len() && !blank(i) { i += 1; } while i < self.t.len() && blank(i) { i += 1; } } else if i < self.t.len() { i += 1; if low(i) { i += 1; } }
         i
     }
-    fn laid(&self, size: f32) -> Laid { crate::draw::text(&Txt { s: self.text(), size: (size * 100.0) as u32, fat: false, bold: false, strike: false, wrap: false, center: false }, 1e5, 1e5) }
+    fn laid(&self, size: f32) -> Laid { crate::draw::text(&Txt::new(self.text(), size), 1e5, 1e5) }
     fn x_of(&self, l: &Laid, i: usize) -> f32 { let (mut x, mut y, mut m) = (0.0, 0.0, DWRITE_HIT_TEST_METRICS::default()); unsafe { let _ = l.l.HitTestTextPosition(i as u32, false, &mut x, &mut y, &mut m); } x }
     fn at_x(&self, l: &Laid, x: f32) -> usize { let (mut a, mut b, mut m) = (BOOL(0), BOOL(0), DWRITE_HIT_TEST_METRICS::default()); unsafe { let _ = l.l.HitTestPoint(x, 1.0, &mut a, &mut b, &mut m); } ((m.textPosition + if a.as_bool() { m.length } else { 0 }) as usize).min(self.t.len()) }
 }
@@ -109,13 +109,11 @@ pub struct View {
     pub hot: R,
     places: HashMap<String, f32>, bubbles: HashMap<String, String>, sig: u64, reveal: Option<(String, bool)>, pulling: bool,
     bits: RefCell<Vec<Bit>>, last: Cell<Option<Instant>>, blink: Instant, pub dirty: bool,
-    /// El cambio entre claro y oscuro: la imagen anterior se va abriendo en círculo.
-    flip: Option<(Vec<u32>, f32, f32, Instant)>,
 }
 impl Default for View {
     fn default() -> View {
         View { root: None, w: 0.0, h: 0.0, k: 1.0, hwnd: HWND::default(), scrolls: HashMap::new(), fields: HashMap::new(), anims: Anims::default(), mouse: None, hover: String::new(), group: String::new(), press: String::new(), focus: String::new(), rings: false, fly: 0, hot: R::default(),
-            places: HashMap::new(), bubbles: HashMap::new(), sig: 0, reveal: None, pulling: false, bits: RefCell::new(vec![]), last: Cell::new(None), blink: Instant::now(), dirty: true, flip: None }
+            places: HashMap::new(), bubbles: HashMap::new(), sig: 0, reveal: None, pulling: false, bits: RefCell::new(vec![]), last: Cell::new(None), blink: Instant::now(), dirty: true }
     }
 }
 impl View {
@@ -130,7 +128,7 @@ impl View {
         self.places = places;
         for (k, s, bounce) in bubbles {
             let was = self.bubbles.insert(k.clone(), s.clone()).unwrap_or_default();
-            if bounce && was.chars().count() == s.chars().count() { for (i, (a, b)) in was.chars().zip(s.chars()).enumerate() { if a != b { self.anims.go(format!("b:{k}:{i}"), if th().puff { 1.18 } else { 1.07 }, 1.0, 280.0, Ease::Back); } } }
+            if bounce && was.chars().count() == s.chars().count() { for (i, (a, b)) in was.chars().zip(s.chars()).enumerate() { if a != b { self.anims.go(format!("b:{k}:{i}"), 1.07, 1.0, 280.0, Ease::Back); } } }
         }
         self.fields.retain(|k, _| inputs.iter().any(|i| i.0 == *k));
         for (k, v) in inputs { self.fields.entry(k).or_insert_with(|| Field::new(&v)); }
@@ -317,14 +315,14 @@ impl View {
         let on = self.focus == e.id;
         let y = r.y + (r.h - l.h) / 2.0;
         p.clip(r.grow(1.0), || {
-            if f.t.is_empty() { let h = crate::draw::text(&Txt { s: i.hint.clone(), size: 1400, fat: false, bold: false, strike: false, wrap: false, center: false }, r.w.max(1.0), 1e5); p.text(&h, r.x + 1.0, r.y + (r.h - h.h) / 2.0, C::Hint, 1.0); }
+            if f.t.is_empty() { let h = crate::draw::text(&Txt::new(i.hint.as_str(), 14.0), r.w.max(1.0), 1e5); p.text(&h, r.x + 1.0, r.y + (r.h - h.h) / 2.0, C::Hint, 1.0); }
             let c = f.x_of(&l, f.at);
             // El cursor siempre queda a la vista.
             let mut x = f.x.get().min((l.w - r.w + 2.0).max(0.0));
             if on { x = x.clamp(c - r.w + 2.0, c.max(0.0)).max(0.0); } else { x = 0.0; }
             f.x.set(x);
             let (a, b) = f.sel();
-            if on && a != b { let (u, v) = (f.x_of(&l, a), f.x_of(&l, b)); p.fill(R::new(r.x - x + u, y, v - u, l.h), 0.0, C::Teal, 0.4); }
+            if on && a != b { let (u, v) = (f.x_of(&l, a), f.x_of(&l, b)); p.fill(R::new(r.x - x + u, y, v - u, l.h), 0.0, C::Act, 0.4); }
             p.text(&l, r.x - x, y, i.c, 1.0);
             if on && self.blink.elapsed().as_millis() % 1060 < 530 { p.fill(R::new(r.x - x + c, y + 1.0, 1.0, l.h - 2.0), 0.0, C::Ink, 1.0); }
         });
@@ -335,13 +333,12 @@ impl View {
         let mut l = self.bits.borrow_mut();
         for i in 0..n {
             let (a, v) = (rnd() * std::f32::consts::TAU, (90.0 + rnd() * 230.0) * power);
-            l.push(Bit { x, y, vx: a.cos() * v, vy: a.sin() * v - 130.0 * power, r: 0.0, vr: rnd() * 1000.0 - 500.0, life: 0.7 + rnd() * 0.5, s: 5.0 + rnd() * 6.0, round: i % 3 == 0, c: [C::Now, C::Act, C::Plan][i % 3] });
+            l.push(Bit { x, y, vx: a.cos() * v, vy: a.sin() * v - 130.0 * power, r: 0.0, vr: rnd() * 1000.0 - 500.0, life: 0.7 + rnd() * 0.5, s: 5.0 + rnd() * 6.0, round: i % 3 == 0, c: [C::Now, C::Act, C::Act][i % 3] });
         }
         self.last.set(None);
     }
-    pub fn flip(&mut self, old: Vec<u32>, x: f32, y: f32) { if !self.anims.still { self.flip = Some((old, x * self.k, y * self.k, Instant::now())); } }
     /// Milisegundos hasta el próximo cuadro, si hace falta.
-    pub fn next_frame(&self) -> Option<u32> { if self.anims.alive() || !self.bits.borrow().is_empty() || self.flip.is_some() { Some(10) } else if self.typing() { Some(265) } else { None } }
+    pub fn next_frame(&self) -> Option<u32> { if self.anims.alive() || !self.bits.borrow().is_empty() { Some(10) } else if self.typing() { Some(265) } else { None } }
     pub fn draw(&mut self, c: &Canvas, pal: &Pal, alpha: &[f32; N], after: &dyn Fn(&Pen, &View)) {
         let now = Instant::now();
         let dt = self.last.replace(Some(now)).map_or(0.016, |l| (now - l).as_secs_f32().min(0.05));
@@ -357,15 +354,6 @@ impl View {
                 p.with(Matrix3x2 { M11: co, M12: s, M21: -s, M22: co, M31: b.x, M32: b.y }, (b.life * 4.0).min(1.0), || p.fill_loose(R::new(-b.s / 2.0, -b.s / 2.0, b.s, if b.round { b.s } else { b.s * 1.6 }), if b.round { b.s / 2.0 } else { 2.0 }, b.c));
             }
         });
-        if let Some((old, x, y, at)) = &self.flip {
-            let t = at.elapsed().as_secs_f32() / 0.42;
-            let e = if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 };
-            let (rad, px) = (e * (c.w + c.h) as f32, c.pixels());
-            if t >= 1.0 || old.len() != px.len() { self.flip = None; } else {
-                let r2 = rad * rad;
-                for (j, line) in px.chunks_mut(c.w as usize).enumerate() { let dy = (j as f32 - y).powi(2); let o = &old[j * c.w as usize..]; for (i, v) in line.iter_mut().enumerate() { if (i as f32 - x).powi(2) + dy > r2 { *v = o[i]; } } }
-            }
-        }
         self.dirty = false;
     }
 }

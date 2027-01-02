@@ -3,7 +3,7 @@
 use crate::app::App;
 use crate::draw::*;
 use crate::lang::t;
-use crate::theme::{th, C};
+use crate::theme::C;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -33,7 +33,7 @@ pub enum Show { Always, Hover, Rest, Window }
 pub struct Entry { pub val: String, pub hint: String, pub max: usize, pub size: f32, pub right: f32, pub c: C, pub change: Option<DoS>, pub enter: Option<DoS>, pub esc: Option<Do>, pub blur: Option<DoS> }
 pub enum K {
     Stack, Col, Row, Flow, Cols(Vec<Len>), Rows(Vec<Len>), Masonry(f32), Strip,
-    Text(Txt, C), Bubble { s: String, size: f32, c: C, bounce: bool }, Icon { n: &'static str, size: f32, c: C, weight: f32 }, Art(&'static str, f32),
+    Text(Txt, C), Bubble { s: String, size: f32, c: C, bounce: bool }, Icon { n: &'static str, size: f32, c: C }, Art(&'static str, f32),
     Input(Box<Entry>),
     Scroll { full: f32, bar: bool },
     /// Dibujo a medida. El número cambia cuando hay que volver a pintarlo.
@@ -42,14 +42,14 @@ pub enum K {
 pub struct El {
     pub k: K, pub kids: Vec<El>, pub r: R, want: (f32, f32),
     m: [f32; 4], pub pad: [f32; 4], ha: Al, va: Al, w: f32, h: f32, min_w: f32, max_w: f32, max_h: f32, pub op: f32,
-    bg: C, under: C, depth: f32, border: C, bw: f32, rad: f32, line: bool, line_off: bool,
-    pub look: Look, pub show: Show, pub group: bool, pub on: bool, pub name: String, pub id: String, pub tip: String, pub fx: String, glide: bool, lead: bool,
+    bg: C, border: C, bw: f32, rad: f32,
+    pub look: Look, pub show: Show, pub group: bool, pub on: bool, pub name: String, pub id: String, pub tip: String, pub fx: String, glide: bool,
     pub click: Option<Do>, pub dbl: Option<Do>, pub drag: Option<Drag>, wide: bool, col: Option<usize>, span: usize,
 }
 
 pub fn el(k: K, kids: Vec<El>) -> El {
-    El { k, kids, r: R::default(), want: (0.0, 0.0), m: [0.0; 4], pad: [0.0; 4], ha: Al::Fill, va: Al::Fill, w: NO, h: NO, min_w: 0.0, max_w: INF, max_h: INF, op: 1.0, bg: C::None, under: C::None, depth: 0.0, border: C::None, bw: 0.0, rad: 0.0,
-        line: false, line_off: false, look: Look::None, show: Show::Always, group: false, on: true, name: String::new(), id: String::new(), tip: String::new(), fx: String::new(), glide: false, lead: false, click: None, dbl: None, drag: None, wide: false, col: None, span: 1 }
+    El { k, kids, r: R::default(), want: (0.0, 0.0), m: [0.0; 4], pad: [0.0; 4], ha: Al::Fill, va: Al::Fill, w: NO, h: NO, min_w: 0.0, max_w: INF, max_h: INF, op: 1.0, bg: C::None, border: C::None, bw: 0.0, rad: 0.0,
+        look: Look::None, show: Show::Always, group: false, on: true, name: String::new(), id: String::new(), tip: String::new(), fx: String::new(), glide: false, click: None, dbl: None, drag: None, wide: false, col: None, span: 1 }
 }
 pub fn stack(v: Vec<El>) -> El { el(K::Stack, v) }
 pub fn col(v: Vec<El>) -> El { el(K::Col, v) }
@@ -61,14 +61,14 @@ pub fn gap() -> El { stack(vec![]) }
 /// "auto * 16": ancho según contenido, lo que sobra, o fijo.
 pub fn cols(spec: &str, v: Vec<El>) -> El { el(K::Cols(spec.split(' ').map(|s| match s { "auto" => Len::Auto, _ => match s.strip_suffix('*') { Some("") => Len::Star(1.0), Some(n) => Len::Star(n.parse().unwrap_or(1.0)), None => Len::Px(s.parse().unwrap_or(0.0)) } }).collect()), v) }
 pub fn rows(v: Vec<(bool, El)>) -> El { let (l, e): (Vec<Len>, Vec<El>) = v.into_iter().map(|(star, e)| (if star { Len::Star(1.0) } else { Len::Auto }, e)).unzip(); el(K::Rows(l), e) }
-fn txt(s: impl Into<String>, size: f32, c: C, f: impl FnOnce(&mut Txt)) -> El { let mut x = Txt { s: s.into(), size: (size * 100.0).round() as u32, fat: false, bold: false, strike: false, wrap: false, center: false }; f(&mut x); el(K::Text(x, c), vec![]).va(Al::Mid) }
+fn txt(s: impl Into<String>, size: f32, c: C, f: impl FnOnce(&mut Txt)) -> El { let mut x = Txt::new(s, size); f(&mut x); el(K::Text(x, c), vec![]).va(Al::Mid) }
 pub fn text(s: impl Into<String>, size: f32, c: C) -> El { txt(s, size, c, |_| ()) }
 pub fn fat(s: impl Into<String>, size: f32, c: C) -> El { txt(s, size, c, |t| t.fat = true) }
 pub fn wrap(s: impl Into<String>, size: f32, c: C) -> El { txt(s, size, c, |t| t.wrap = true) }
 /// Título que puede ocupar varios renglones.
 pub fn big(s: impl Into<String>, size: f32, c: C) -> El { txt(s, size, c, |t| { t.fat = true; t.wrap = true; }) }
 pub fn bubble(s: impl Into<String>, size: f32, c: C) -> El { el(K::Bubble { s: s.into(), size, c, bounce: false }, vec![]).ha(Al::Start) }
-pub fn icon(n: &'static str, size: f32, c: C, weight: f32) -> El { el(K::Icon { n, size, c, weight }, vec![]).sz(size, size) }
+pub fn icon(n: &'static str, size: f32, c: C) -> El { el(K::Icon { n, size, c }, vec![]).sz(size, size) }
 pub fn art(n: &'static str, size: f32) -> El { el(K::Art(n, size), vec![]).sz(size, size).tip(wear_name(n)) }
 pub fn paint(sig: u64, f: impl Fn(&Pen, R, &View) + 'static) -> El { el(K::Paint(sig, Rc::new(f)), vec![]) }
 pub fn sig(v: impl Hash) -> u64 { let mut h = DefaultHasher::new(); v.hash(&mut h); h.finish() }
@@ -78,8 +78,6 @@ impl El {
     pub fn pad(mut self, l: f32, t: f32, r: f32, b: f32) -> El { self.pad = [l, t, r, b]; self }
     pub fn ha(mut self, a: Al) -> El { self.ha = a; self }
     pub fn va(mut self, a: Al) -> El { self.va = a; self }
-    /// Llena el ancho, pero si tiene un máximo queda a la izquierda y no en el medio.
-    pub fn left_fill(mut self) -> El { self.lead = true; self }
     pub fn left(self) -> El { self.ha(Al::Start) }
     pub fn mid(self) -> El { self.ha(Al::Mid) }
     pub fn right(self) -> El { self.ha(Al::End) }
@@ -107,18 +105,14 @@ impl El {
     pub fn at(mut self, c: usize) -> El { self.col = Some(c); self }
     pub fn span(mut self, n: usize) -> El { self.span = n; self }
     pub fn look(mut self, l: Look) -> El { self.look = l; self }
-    pub fn strike(mut self, v: bool) -> El { if let K::Text(t, _) = &mut self.k { t.strike = v; } self }
-    pub fn bold(mut self, v: bool) -> El { if let K::Text(t, _) = &mut self.k { t.bold = v; } self }
     pub fn centered(mut self) -> El { if let K::Text(t, _) = &mut self.k { t.center = true; } self }
     pub fn bounce(mut self, v: bool) -> El { if let K::Bubble { bounce, .. } = &mut self.k { *bounce = v; } self }
     pub fn plus(mut self, e: El) -> El { self.kids.push(e); self }
-    /// Sin la línea de arriba: es la primera de su página.
-    pub fn top(mut self) -> El { self.line_off = true; self }
 
     // ---------- Medir ----------
     pub fn measure(&mut self, aw: f32, ah: f32) -> (f32, f32) {
         let (mx, my) = (self.m[0] + self.m[2], self.m[1] + self.m[3]);
-        let (px, py) = (self.pad[0] + self.pad[2], self.pad[1] + self.pad[3] + self.depth + if self.line { 1.0 } else { 0.0 });
+        let (px, py) = (self.pad[0] + self.pad[2], self.pad[1] + self.pad[3]);
         let iw = if self.w.is_nan() { (aw - mx).min(self.max_w) } else { self.w };
         let ih = if self.h.is_nan() { (ah - my).min(self.max_h) } else { self.h };
         let (cw, ch) = self.content((iw - px).max(0.0), (ih - py).max(0.0));
@@ -199,13 +193,13 @@ impl El {
             if !place { k.measure(if wide { w } else { cw }, INF); }
             if wide {
                 let y = top(&h);
-                if place { k.line_off |= y < 1.0; k.arrange(R::new(x0, y0 + y, w, k.want.1)); }
+                if place { k.arrange(R::new(x0, y0 + y, w, k.want.1)); }
                 h.fill(y + k.want.1);
                 continue;
             }
             let mut i = 0;
             for j in 1..n { if h[j] < h[i] - 0.5 { i = j; } }
-            if place { k.line_off |= h[i] < 1.0; k.arrange(R::new(x0 + i as f32 * (cw + gap), y0 + h[i], cw, k.want.1)); }
+            if place { k.arrange(R::new(x0 + i as f32 * (cw + gap), y0 + h[i], cw, k.want.1)); }
             h[i] += k.want.1;
         }
         (w, top(&h))
@@ -237,11 +231,9 @@ impl El {
         };
         let (mx, my) = (self.m[0] + self.m[2], self.m[1] + self.m[3]);
         let (x, w) = fit(self.ha, s.x + self.m[0], s.w - mx, self.w, self.want.0 - mx, self.min_w, self.max_w);
-        let x = if self.lead { s.x + self.m[0] } else { x };
         let (y, h) = fit(self.va, s.y + self.m[1], s.h - my, self.h, self.want.1 - my, 0.0, self.max_h);
         self.r = R::new(x, y, w, h);
-        let line = if self.line { 1.0 } else { 0.0 };
-        let i = R::new(x + self.pad[0], y + self.pad[1] + line, (w - self.pad[0] - self.pad[2]).max(0.0), (h - self.pad[1] - self.pad[3] - self.depth - line).max(0.0));
+        let i = R::new(x + self.pad[0], y + self.pad[1], (w - self.pad[0] - self.pad[2]).max(0.0), (h - self.pad[1] - self.pad[3]).max(0.0));
         match &self.k {
             K::Cols(l) => { let (w, n) = (self.widths(i.w, false), l.len()); for (j, k) in self.kids.iter_mut().enumerate() { let c = k.col.unwrap_or(j).min(n - 1); let x: f32 = w[..c].iter().sum(); k.arrange(R::new(i.x + x, i.y, w[c..(c + k.span).min(n)].iter().sum(), i.h)); } }
             K::Rows(_) => { let h = self.widths(i.h, true); let mut y = i.y; for (j, k) in self.kids.iter_mut().enumerate() { k.arrange(R::new(i.x, y, i.w, h[j])); y += h[j]; } }
@@ -281,9 +273,9 @@ impl El {
         }
         let h = &mut v.h;
         for x in [self.r.x, self.r.y, self.r.w, self.r.h, self.op, self.rad, self.bw] { x.to_bits().hash(h); }
-        (self.bg, self.under, self.border, self.look, self.show, self.on, self.line && !self.line_off, &self.fx, &self.name).hash(h);
+        (self.bg, self.border, self.look, self.show, self.on, &self.fx, &self.name).hash(h);
         match &self.k {
-            K::Text(t, c) => (t, c).hash(h), K::Bubble { s, c, .. } => (s, c).hash(h), K::Icon { n, c, weight, .. } => (n, c, weight.to_bits()).hash(h), K::Art(n, _) => n.hash(h), K::Paint(s, _) => s.hash(h),
+            K::Text(t, c) => (t, c).hash(h), K::Bubble { s, c, .. } => (s, c).hash(h), K::Icon { n, c, .. } => (n, c).hash(h), K::Art(n, _) => n.hash(h), K::Paint(s, _) => s.hash(h),
             K::Input(e) => { (&e.hint, e.c).hash(h); v.inputs.push((self.id.clone(), e.val.clone())); }
             _ => {}
         }
@@ -338,21 +330,20 @@ impl El {
         let (mut t, mut op) = (scale_at(f.0, cx, cy), op);
         if f.1 != 0.0 || f.2 != 0.0 { t = mul(t, Matrix3x2::translation(f.1, f.2)); }
         if !self.on && self.look == Look::Solid { op *= 0.5; }
-        if self.look == Look::Plain && hot { op *= 0.8; }
-        if f.0 == 1.0 && f.1 == 0.0 && f.2 == 0.0 && op == 1.0 && self.look != Look::Solid { self.draw_(p, v, clip, over, hot, down); } else {
-            if self.look == Look::Solid && !self.id.is_empty() { t = mul(scale_at(1.0 - 0.02 * v.anims.to(&format!("p:{}", self.id), down as i32 as f32, if down { 50.0 } else { 150.0 }), cx, cy), t); }
-            p.with(t, op, || self.draw_(p, v, clip, over, hot, down));
-        }
+        if self.look == Look::Plain && hot || self.look == Look::Solid && down { op *= 0.8; }
+        if f.0 == 1.0 && f.1 == 0.0 && f.2 == 0.0 && op == 1.0 { self.draw_(p, v, clip, over, hot); } else { p.with(t, op, || self.draw_(p, v, clip, over, hot)); }
     }
-    fn draw_(&self, p: &Pen, v: &View, clip: R, over: Option<C>, hot: bool, down: bool) {
+    fn draw_(&self, p: &Pen, v: &View, clip: R, over: Option<C>, hot: bool) {
         let r = self.r;
-        let face = R::new(r.x, r.y, r.w, r.h - self.depth);
-        if self.depth > 0.0 { p.fill(r, self.rad, self.under, 1.0); }
-        p.fill(face, self.rad, self.bg, 1.0);
-        if self.line && !self.line_off { let s = p.snap(r); p.fill(R::new(s.x, s.y, s.w, (1f32 * p.k).round().max(1.0) / p.k), 0.0, C::Line, 1.0); }
-        if self.bw > 0.0 { p.border(face, self.rad, self.bw, if matches!(self.k, K::Input(_)) && v.focus == self.id { C::Act } else { self.border }, if self.look == Look::Solid { 0.3 } else { 1.0 }); }
+        p.fill(r, self.rad, self.bg, 1.0);
+        if matches!(self.k, K::Input(_)) && self.bg != C::None {
+            // El renglón de abajo, que se enciende al escribir.
+            let (on, s) = (v.focus == self.id, p.snap(r));
+            let h = if on { 2.0 } else { (1f32 * p.k).round().max(1.0) / p.k };
+            p.clip(R::new(s.x, s.bottom() - h, s.w, h), || p.fill(r, self.rad, if on { C::Act } else { C::Hint }, if on { 1.0 } else { 0.67 }));
+        } else if self.bw > 0.0 { p.border(r, self.rad, self.bw, self.border, 1.0); }
         let glow = |k: f32| v.anims.to(&format!("h:{}", self.id), if hot { k } else { 0.0 }, if hot { 100.0 } else { 160.0 });
-        if self.look == Look::Bare { let a = glow(0.09); if a > 0.0 { p.fill(r, 5.0, C::Ink, a); } }
+        if self.look == Look::Bare { let a = glow(0.07); if a > 0.0 { p.fill(r, 4.0, C::Ink, a); } }
         let over = if self.look == Look::Tab && hot { Some(C::Ink) } else { over };
         let inner = || match &self.k {
             K::Text(t, c) => {
@@ -363,9 +354,9 @@ impl El {
             K::Bubble { s, size, c, .. } => for (i, (g, x)) in spread(s, *size).0.iter().enumerate() {
                 let k = if self.fx.is_empty() { 1.0 } else { v.anims.get(&format!("b:{}:{i}", self.fx)).unwrap_or(1.0) };
                 let to = Matrix3x2::translation(r.x + x, r.y);
-                p.with(if k == 1.0 { to } else { mul(scale_at(k, g.w / 2.0, size * 0.6), to) }, 1.0, || p.glyph(g, *size, *c));
+                p.with(if k == 1.0 { to } else { mul(scale_at(k, g.w / 2.0, size * 0.6), to) }, 1.0, || p.glyph(g, *c));
             },
-            K::Icon { n, c, weight, .. } => p.icon(n, r, *c, *weight),
+            K::Icon { n, c, .. } => p.icon(n, r, *c),
             K::Art(n, _) => p.art(n, r),
             K::Paint(_, f) => f(p, r, v),
             K::Input(e) => v.draw_input(self, e, p),
@@ -373,14 +364,13 @@ impl El {
                 p.clip(r, || self.kids[0].draw(p, v, r.cut(clip), over));
                 if *bar {
                     let (at, len) = (v.scrolls.get(&self.name).copied().unwrap_or(0.0), (r.h * r.h / full).max(24.0));
-                    p.fill(R::new(r.right() - 4.0, r.y + 2.0 + (r.h - len) * at / (full - r.h).max(1.0), 4.0, len - 4.0), 2.0, C::Hint, 0.45);
+                    p.fill(R::new(r.right() - 3.0, r.y + 2.0 + (r.h - len) * at / (full - r.h).max(1.0), 3.0, len - 4.0), 1.5, C::Hint, 0.7);
                 }
             }
             _ => for k in &self.kids { k.draw(p, v, clip, over); },
         };
-        let dy = if self.look == Look::Solid { v.anims.to(&format!("p:{}", self.id), down as i32 as f32, 50.0) } else { 0.0 };
-        if dy > 0.0 { p.with(Matrix3x2::translation(0.0, dy), 1.0, inner); } else { inner(); }
-        if self.look == Look::Solid { let a = glow(0.1); if a > 0.0 { p.fill(face, self.rad, C::Ink, a); } }
+        if self.look == Look::Solid { let a = glow(0.05); if a > 0.0 { p.fill(r, self.rad, C::Ink, a); } }
+        inner();
         if v.rings && !self.id.is_empty() && v.focus == self.id && self.look != Look::None {
             let (q, rad, w) = match self.look { Look::Solid => (r.grow(2.0), self.rad, 2.0), Look::Tab => (R::new(r.x - 2.0, r.y + 1.0, r.w + 4.0, r.h - 2.0), 5.0, 1.5), Look::Plain => (R::new(r.x - 6.0, r.y - 4.0, r.w + 12.0, r.h + 8.0), 6.0, 2.0), _ => (r, 5.0, 2.0) };
             p.border(q, rad, w, C::Ink, 1.0);
@@ -391,39 +381,29 @@ impl El {
 pub struct Finish<'a> { pub h: DefaultHasher, pub seen: HashMap<String, i32>, pub scrolls: &'a mut HashMap<String, f32>, pub places: HashMap<String, f32>, pub bubbles: Vec<(String, String, bool)>, pub inputs: Vec<(String, String)>, pub k: f32 }
 
 // ---------- Piezas con estilo ----------
-/// Un bloque de contenido. Solo el fondo ("Water") y el foco en marcha ("Pink") llevan relleno; el resto va sobre la misma superficie, con una línea arriba o solo con aire.
-pub fn block(kid: El, c: C, rad: f32, pad: [f32; 4], depth: f32) -> El {
-    let t = th();
-    let mut e = stack(vec![kid]).pad(pad[0], pad[1], pad[2], pad[3]);
-    if c == C::Water || c == C::Pink { e.bg = c; e.under = if c == C::Water { C::WaterEdge } else { C::PinkEdge }; e.rad = rad * t.round; e.depth = depth * t.depth; } else { e.pad = [0.0, 12.0, 0.0, 10.0]; e.line = true; }
-    e
-}
-pub fn card(kid: El) -> El { block(kid, C::Card, 0.0, [0.0; 4], 0.0) }
-/// Sin línea, solo aire arriba y abajo.
+/// Un recuadro apenas marcado, para lo que está en marcha.
+pub fn panel(kid: El, pad: [f32; 4]) -> El { stack(vec![kid]).pad(pad[0], pad[1], pad[2], pad[3]).bg(C::Panel, 8.0) }
+/// Un bloque de contenido: va sobre la misma superficie, separado por aire.
+pub fn card(kid: El) -> El { airy(kid, 8.0, 10.0) }
+/// Con aire arriba y abajo.
 pub fn airy(kid: El, top: f32, bottom: f32) -> El { stack(vec![kid]).pad(0.0, top, 0.0, bottom) }
-pub fn edge_of(c: C) -> C { match c { C::Act => C::ActEdge, C::Yellow => C::YellowEdge, C::Pink => C::PinkEdge, C::Teal => C::TealEdge, _ => C::Line } }
-/// Con color es la acción principal. Sin color ("Card"), un contorno fino de la tinta de su texto; `line` None lo saca.
-pub fn btn(kid: El, c: C, line: C, rad: f32, h: f32, w: f32) -> El {
-    let t = th();
-    let side = if w.is_nan() { 14.0 } else { 0.0 };
-    let mut e = stack(vec![kid.mid().va(Al::Mid)]).pad(side, 0.0, side, 0.0).sz(w, h).look(Look::Solid);
-    e.rad = rad * t.round;
-    e.depth = 4.0 * t.depth;
-    if c == C::Card { e.border = line; e.bw = if line == C::None { 0.0 } else { 1.0 }; } else { e.bg = c; e.under = edge_of(c); }
-    e
+/// Con color es la acción principal. "Card" es la común y, con `line` None, queda sin fondo hasta pasar el cursor.
+pub fn btn(kid: El, c: C, line: C, h: f32, w: f32) -> El {
+    let side = if w.is_nan() { 12.0 } else { 0.0 };
+    stack(vec![kid.mid().va(Al::Mid)]).pad(side, 0.0, side, 0.0).sz(w, h).look(Look::Solid).bg(if c == C::Card && line == C::None { C::None } else { c }, 4.0)
 }
-pub fn text_btn(s: impl Into<String>, c: C, ink: C, h: f32, size: f32) -> El { let s = s.into(); btn(text(s.clone(), size, ink), c, ink, 14.0, h, NO).name(s) }
+pub fn text_btn(s: impl Into<String>, c: C, ink: C, h: f32, size: f32) -> El { let s = s.into(); btn(text(s.clone(), size, ink), c, ink, h, NO).name(s) }
 /// La principal.
 pub fn act_btn(s: impl Into<String>, h: f32) -> El { text_btn(s, C::Act, C::OnAct, h, 14.0) }
 /// Chico, con menos aire a los lados.
-pub fn plain(s: impl Into<String>, c: C, ink: C, h: f32) -> El { let mut e = text_btn(s, c, ink, h, 13.0); (e.pad[0], e.pad[2]) = (11.0, 11.0); e }
+pub fn plain(s: impl Into<String>, c: C, ink: C, h: f32) -> El { let mut e = text_btn(s, c, ink, h, 14.0); (e.pad[0], e.pad[2]) = (11.0, 11.0); e }
 pub fn bare(kid: El, name: impl Into<String>, size: f32) -> El { let n = name.into(); stack(vec![kid.mid().va(Al::Mid)]).sz(size, size).look(Look::Bare).tip(n.clone()).name(n) }
 /// Todo el contenido responde, sin dibujo propio.
 pub fn area(kid: El, name: impl Into<String>) -> El { stack(vec![kid]).look(Look::Plain).name(name) }
-/// Casilla para marcar.
-pub fn tick(size: f32, rad: f32, done: bool, edge: C, bw: f32, mark: f32) -> El {
-    let e = stack(if done { vec![icon("check", mark, C::OnEdge, 3.0)] } else { vec![] }).sz(size, size).bg(if done { C::Plan } else { C::Card }, rad * th().round);
-    e.edge(if done { C::Plan } else { edge }, bw)
+/// Casilla para marcar: redonda la de una rutina.
+pub fn tick(done: bool, round: bool) -> El {
+    let e = stack(if done { vec![icon("check", 12.0, C::OnAct).mid().va(Al::Mid)] } else { vec![] }).sz(18.0, 18.0).bg(if done { C::Act } else { C::None }, if round { 9.0 } else { 4.0 });
+    if done { e } else { e.edge(C::Hint, 1.0) }
 }
 /// Barra llena en parte.
 pub fn meter(part: f64, back: C, fill: C, h: f32) -> El {
@@ -441,7 +421,7 @@ impl Entry {
     pub fn change(mut self, f: impl Fn(&mut App, &str) + 'static) -> Entry { self.change = Some(Rc::new(f)); self }
     pub fn enter(mut self, f: impl Fn(&mut App, &str) + 'static) -> Entry { self.enter = Some(Rc::new(f)); self }
     pub fn esc(mut self, f: impl Fn(&mut App) + 'static) -> Entry { self.esc = Some(Rc::new(f)); self }
-    pub fn boxed(self, h: f32) -> El { let n = self.hint.clone(); el(K::Input(Box::new(self)), vec![]).bg(C::Card, 14.0 * th().round).edge(C::Hint, 1.0).h(h).name(n) }
+    pub fn boxed(self, h: f32) -> El { let n = self.hint.clone(); el(K::Input(Box::new(self)), vec![]).bg(C::Panel, 4.0).h(h).name(n) }
 }
 
 pub fn toggle(label: &str, help: &str, on: bool, set: impl Fn(&mut App, bool) + 'static) -> El {
@@ -449,27 +429,25 @@ pub fn toggle(label: &str, help: &str, on: bool, set: impl Fn(&mut App, bool) + 
     if !help.is_empty() { l.push(wrap(help, 12.0, C::Soft)); }
     let key = format!("t:{label}");
     let knob = paint(sig(on), move |p, r, v| {
-        let round = th().round;
-        let x = v.anims.to(&key, if on { 22.0 } else { 4.0 }, 170.0);
-        p.fill(r, 11.0 * round, if on { C::Act } else { C::Well }, 1.0);
-        p.fill(R::new(r.x + x, r.y + 4.0, 14.0, 14.0), 7.0 * round, if on { C::OnAct } else { C::Soft }, 1.0);
-    }).sz(40.0, 22.0);
+        let x = v.anims.to(&key, if on { 27.0 } else { 9.0 }, 170.0);
+        if on { p.fill(r, 9.0, C::Act, 1.0); } else { p.border(r, 9.0, 1.0, C::Hint, 1.0); }
+        p.dot(r.x + x, r.y + 9.0, if on { 6.0 } else { 5.0 }, if on { C::OnAct } else { C::Soft });
+    }).sz(36.0, 18.0);
     cols("* auto", vec![col(l).va(Al::Mid), bare(knob, label, 32.0).w(50.0).tip("").on(move |a| set(a, !on))]).m(0.0, 3.0, 0.0, 3.0)
 }
 pub fn stepper(label: &str, unit: &str, v: i32, step: i32, min: i32, max: i32, set: impl Fn(&mut App, i32) + 'static) -> El {
     let set = Rc::new(set);
     let fx = format!("s:{label}");
-    let side = |n: &'static str, word: &str, d: i32| { let (set, fx) = (set.clone(), fx.clone()); bare(icon(n, 15.0, C::Ink, 2.4), format!("{word}{label}"), 32.0).on(move |a| { let to = (v + d).clamp(min, max); set(a, to); a.view().anims.bump(&fx, 1.25); }) };
+    let side = |n: &'static str, word: &str, d: i32| { let (set, fx) = (set.clone(), fx.clone()); bare(icon(n, 15.0, C::Ink), format!("{word}{label}"), 32.0).on(move |a| { let to = (v + d).clamp(min, max); set(a, to); a.view().anims.bump(&fx, 1.25); }) };
     cols("* auto", vec![text(label, 14.0, C::Ink), row(vec![side("minus", t("Bajar ", "Decrease: "), -step), text(format!("{v}{unit}"), 14.0, C::Ink).centered().w(62.0).fx(fx.clone()), side("plus", t("Subir ", "Increase: "), step)])]).m(0.0, 3.0, 0.0, 3.0)
 }
 pub fn chips<S: AsRef<str>>(names: &[S], on: impl Fn(usize) -> bool, click: impl Fn(&mut App, usize) + 'static) -> El {
     let click = Rc::new(click);
     flow(names.iter().enumerate().map(|(i, n)| {
         let (n, sel, click) = (n.as_ref(), on(i), click.clone());
-        let mut b = btn(text(n, 13.0, if sel { C::Ink } else { C::Soft }), C::Card, if sel { C::Ink } else { C::None }, 14.0, 30.0, NO);
+        let mut b = btn(text(n, 14.0, if sel { C::OnAct } else { C::Ink }), if sel { C::Act } else { C::Card }, C::Ink, 28.0, NO);
         (b.pad[0], b.pad[2]) = (10.0, 10.0);
-        if sel { b.bg = C::Sel; b.under = C::Line; }
-        b.name(format!("{n}{}", if sel { t(", elegido", ", selected") } else { "" })).m(0.0, 0.0, 2.0, 4.0).on(move |a| click(a, i))
+        b.name(format!("{n}{}", if sel { t(", elegido", ", selected") } else { "" })).m(0.0, 0.0, 4.0, 4.0).on(move |a| click(a, i))
     }).collect())
 }
 pub fn slider(name: &str, v: f32, set: impl Fn(&mut App, f32, bool) + 'static) -> El {
@@ -477,6 +455,6 @@ pub fn slider(name: &str, v: f32, set: impl Fn(&mut App, f32, bool) + 'static) -
         let (y, x) = (r.y + r.h / 2.0, r.x + 7.0 + (r.w - 14.0) * v);
         p.fill(R::new(r.x, y - 2.0, r.w, 4.0), 2.0, C::Well, 1.0);
         p.fill(R::new(r.x, y - 2.0, x - r.x, 4.0), 2.0, C::Act, 1.0);
-        p.fill(R::new(x - 7.0, y - 7.0, 14.0, 14.0), 7.0 * th().round, C::Act, 1.0);
+        p.dot(x, y, 7.0, C::Act);
     }).h(24.0).name(name).look(Look::Bare).drag(move |a, x, _, done| set(a, x, done))
 }
