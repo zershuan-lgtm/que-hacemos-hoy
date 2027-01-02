@@ -19,8 +19,8 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y a
 3. Para publicar: sube el número en `Cargo.toml` y `Cargo.lock`, pasa las notas a una sección con ese número y crea la etiqueta:
 
 ```powershell
-git tag v4.0.0
-git push origin v4.0.0
+git tag v4.1.0
+git push origin v4.1.0
 ```
 
 GitHub arma el exe, lo prueba y lo publica en Releases.
