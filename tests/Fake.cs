@@ -4,7 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
-namespace QueHacemosHoy {
+namespace Enfoca {
 /// Clima y GitHub de mentira: las pruebas y las capturas no usan internet.
 static class Fake {
     static string N(double d) { return d.ToString(System.Globalization.CultureInfo.InvariantCulture); }

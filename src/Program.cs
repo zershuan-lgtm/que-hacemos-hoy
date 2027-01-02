@@ -15,48 +15,44 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyVersion("3.7.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     class App : Application
     {
         public const string Name = "Enfoca";
-        // El nombre anterior sigue en la carpeta de datos y en el inicio con Windows: asi no se pierde nada al actualizar.
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "QueHacemosHoy";
+        const string RunRoot = @"Software\Microsoft\Windows\CurrentVersion", RunKey = RunRoot + @"\Run", RunName = Name;
         Data data; Agenda agenda; Brain brain; WidgetWindow widget; ToastWindow toast; CoverWindow cover; Watch watch; HotKey hot; QuickWindow quick; bool hotOk = true; WF.NotifyIcon tray; WF.ContextMenuStrip menu; bool quitting;
         static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
+        static bool own;        // --datos: otra carpeta de datos (pruebas)
         static string dest;     // --destino: instalar en otra carpeta (pruebas)
         static string InstallDir { get { return dest ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Name); } }
-        static string OldDir { get { return dest != null ? Path.Combine(dest, "QueHacemosHoy") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "QueHacemosHoy"); } }
-        static string OldExe { get { return Path.Combine(OldDir, "Que hacemos hoy.exe"); } }
+        static string OldDir { get { return dest != null ? Path.Combine(dest, Before.Id) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Before.Id); } }
+        static string OldExe { get { return Path.Combine(OldDir, Before.Exe); } }
         static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
         static string InstalledExe { get { return Path.Combine(InstallDir, Name + ".exe"); } }
 
         [STAThread]
         static void Main(string[] args)
         {
-            for (int i = 0; i + 1 < args.Length; i++) { if (args[i] == "--datos") Store.Dir = args[i + 1]; if (args[i] == "--destino") dest = args[i + 1]; }
-            Lang.Peek(Store.Dir);
-            bool first; var m = new Mutex(true, "QueHacemosHoy-" + Store.Dir.ToLowerInvariant().GetHashCode(), out first);
-            if (!first)
-            {
-                // Tras instalar, la version nueva espera a que cierre la anterior.
-                bool got = false; if (args.Contains("--instalada")) try { got = m.WaitOne(8000); } catch (AbandonedMutexException) { got = true; }
-                if (!got) { Upgrade(m); return; }
-            }
+            for (int i = 0; i + 1 < args.Length; i++) { if (args[i] == "--datos") { Store.Dir = args[i + 1]; own = true; } if (args[i] == "--datos-antes") Before.Data = args[i + 1]; if (args[i] == "--destino") dest = args[i + 1]; }
+            Lang.Peek(Store.Dir); var m = Before.Locks(own);
+            // Tras instalar, la version nueva espera a que cierre la anterior.
+            if (!Before.Take(m, args.Contains("--instalada") ? 8000 : 0)) { Upgrade(m); return; }
+            Before.MoveData(own); Lang.Peek(Store.Dir);
             if (Same(Exe, OldExe) && Move(m, args)) return;
             new App().Run();
             GC.KeepAlive(m);
         }
 
         /// La actualizacion deja el programa nuevo en la carpeta del nombre anterior: se muda a la suya. Si no puede, sigue desde ahi.
-        static bool Move(Mutex m, string[] args)
+        static bool Move(Mutex[] m, string[] args)
         {
             try
             {
                 Directory.CreateDirectory(InstallDir); File.Copy(Exe, InstalledExe, true);
-                m.ReleaseMutex();
+                Before.Free(m);
                 try { Process.Start(InstalledExe, "--instalada " + string.Join(" ", args.Where(a => a != "--instalada").Select(a => a.StartsWith("--") ? a : "\"" + a + "\""))); }
-                catch { m.WaitOne(5000); throw; }
+                catch { Before.Take(m, 5000); throw; }
                 return true;
             }
             catch (Exception x) { Log(x); return false; }
@@ -69,27 +65,16 @@ namespace QueHacemosHoy
             {
                 if (dest == null)
                 {
-                    foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) Relink(Environment.GetFolderPath(f), OldExe, InstalledExe);
-                    Relink(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), OldExe, InstalledExe, true);
+                    foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) Before.Relink(Environment.GetFolderPath(f), OldExe, InstalledExe);
+                    Before.Relink(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), OldExe, InstalledExe, true);
                 }
                 File.Delete(OldExe); File.Delete(OldExe + ".viejo"); if (!Same(OldDir, InstallDir) && !Directory.EnumerateFileSystemEntries(OldDir).Any()) Directory.Delete(OldDir);
             }
             catch (Exception x) { Log(x); }      // queda para la proxima vez que se abra
         }
-        /// Los anclados a la barra de tareas conservan su archivo: si no, Windows los suelta.
-        public static void Relink(string dir, string from, string to, bool keep = false)
-        {
-            if (!Directory.Exists(dir)) return; dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            foreach (var f in Directory.GetFiles(dir, "*.lnk"))
-            {
-                dynamic l = sh.CreateShortcut(f); if (!Same((string)l.TargetPath, from)) continue;
-                if (keep || !Same(Path.GetFileName(f), "Que hacemos hoy.lnk")) { l.TargetPath = to; l.WorkingDirectory = Path.GetDirectoryName(to); l.Save(); }
-                else { Shortcut(Path.Combine(dir, Name + ".lnk"), to); File.Delete(f); }
-            }
-        }
 
         /// Abrieron una copia nueva con otra andando: ofrece reemplazarla.
-        static void Upgrade(Mutex m)
+        static void Upgrade(Mutex[] m)
         {
             var old = new[] { OldExe, InstalledExe }.SelectMany(f => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f))).Where(p => { try { return p.Id != Process.GetCurrentProcess().Id && (dest == null || Same(p.MainModule.FileName, InstalledExe) || Same(p.MainModule.FileName, OldExe)); } catch (Exception) { return false; } }).ToDictionary(p => p, p => { try { return p.MainModule.FileName; } catch (Exception) { return ""; } });
             if (old.Count == 0 || old.Values.Any(f => string.Equals(f, Exe, StringComparison.OrdinalIgnoreCase))) return;
@@ -98,13 +83,13 @@ namespace QueHacemosHoy
             {
                 bool installed = old.Values.Any(f => Same(f, InstalledExe) || Same(f, OldExe));
                 foreach (var p in old.Keys) { try { p.Kill(); p.WaitForExit(5000); } catch (InvalidOperationException) { /* ya se habia cerrado */ } }
-                try { m.WaitOne(5000); } catch (AbandonedMutexException) { }
+                Before.Take(m, 5000);
                 if (installed) { Directory.CreateDirectory(InstallDir); File.Copy(Exe, InstalledExe, true); }
-                m.ReleaseMutex(); Process.Start(installed ? InstalledExe : Exe, "--instalada" + Extra);
+                Before.Free(m); Process.Start(installed ? InstalledExe : Exe, "--instalada" + Extra);
             }
             catch (Exception x) { Log(x); MessageBox.Show(Lang.T("No se pudo reemplazar: ", "Couldn't replace it: ") + x.Message, Name); }
         }
-        static string Extra { get { return dest == null ? "" : " --datos \"" + Store.Dir + "\" --destino \"" + dest + "\""; } }
+        static string Extra { get { return dest == null ? "" : " --datos \"" + Store.Dir + "\"" + (Before.Data == null ? "" : " --datos-antes \"" + Before.Data + "\"") + " --destino \"" + dest + "\""; } }
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -127,9 +112,10 @@ namespace QueHacemosHoy
             var mine = File.Exists(InstalledExe) ? InstalledExe : OldExe;
             if (widget.InstallMe != null && File.Exists(mine) && Version.Parse(FileVersionInfo.GetVersionInfo(mine).FileVersion) < Assembly.GetExecutingAssembly().GetName().Version)
                 brain.Show(new Notice { Key = "version", Kind = Kind.Timer, Title = Lang.T("Versión nueva", "New version"), Body = Lang.T("Se puede actualizar la que está instalada. Tus datos se conservan.", "The installed one can be updated. Your data is kept."), MaxLevel = 1 }.Add(Lang.T("Actualizar", "Update"), Install).Add(Lang.T("Ahora no", "Not now"), () => { }));
-            if (dest == null && Array.IndexOf(Environment.GetCommandLineArgs(), "--datos") < 0 && AutoRun) AutoRun = true;       // refresca la ruta si se movio el exe
+            if (dest == null && !own) Before.MoveRun(RunRoot, File.Exists(InstalledExe) ? InstalledExe : Exe);
+            if (dest == null && !own && AutoRun) AutoRun = true;       // refresca la ruta si se movio el exe
         }
-        static void Log(Exception x) { try { Directory.CreateDirectory(Store.Dir); var f = Path.Combine(Store.Dir, "errores.log"); if (File.Exists(f) && new FileInfo(f).Length > 500000) File.Delete(f); File.AppendAllText(f, DateTime.Now + " " + x + "\r\n"); } catch (IOException) { } }
+        public static void Log(Exception x) { try { Directory.CreateDirectory(Store.Dir); var f = Path.Combine(Store.Dir, "errores.log"); if (File.Exists(f) && new FileInfo(f).Length > 500000) File.Delete(f); File.AppendAllText(f, DateTime.Now + " " + x + "\r\n"); } catch (IOException) { } }
 
         void NewWidget()
         {

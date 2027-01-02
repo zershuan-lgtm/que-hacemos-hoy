@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Tarjetas en tantas columnas como entren; cada una va a la mas corta. Las "anchas" ocupan todo el renglon.
     class Masonry : Panel

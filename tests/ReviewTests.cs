@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-namespace QueHacemosHoy {
+namespace Enfoca {
 /// Lo que salio de repasar la app entera: logica, flujo y recuadros.
 static partial class Tests {
     static bool Sure(WidgetWindow w, string name) { Pump(.4); return Press(w, Lang.T("Confirmar: ", "Confirm: ") + name); }
@@ -13,10 +13,22 @@ static partial class Tests {
     static void ReviewRules() {
         now = new DateTime(2026, 12, 29, 14, 0, 0); Data d; var b = Fresh(out d); Action<int> run = s => { for (int i = 0; i < s; i++) { now = now.AddSeconds(1); b.Tick(); } };
         // Accesos directos del nombre anterior
-        var dir = System.IO.Path.Combine(Store.Dir, "accesos"); System.IO.Directory.CreateDirectory(dir); Func<string, string> L = n => System.IO.Path.Combine(dir, n); string was = L("Que hacemos hoy.exe"), isNow = L("Enfoca.exe");
+        var dir = System.IO.Path.Combine(Store.Dir, "accesos"); System.IO.Directory.CreateDirectory(dir); Func<string, string> L = n => System.IO.Path.Combine(dir, n); string was = L(Before.Exe), isNow = L("Enfoca.exe");
         Func<string> links = () => { dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); return string.Join(",", System.IO.Directory.GetFiles(dir, "*.lnk").OrderBy(x => x).Select(x => System.IO.Path.GetFileNameWithoutExtension(x) + ">" + System.IO.Path.GetFileNameWithoutExtension((string)sh.CreateShortcut(x).TargetPath))); };
-        App.Shortcut(L("Que hacemos hoy.lnk"), was); App.Shortcut(L("Otra.lnk"), L("otra.exe")); App.Shortcut(L("Mia.lnk"), was); App.Relink(dir, was, isNow); Is("accesos al nombre nuevo", links(), "Enfoca>Enfoca,Mia>Enfoca,Otra>otra");
-        System.IO.Directory.Delete(dir, true); System.IO.Directory.CreateDirectory(dir); App.Shortcut(L("Que hacemos hoy.lnk"), was); App.Relink(dir, was, isNow, true); Is("el anclado conserva su archivo", links(), "Que hacemos hoy>Enfoca"); System.IO.Directory.Delete(dir, true);
+        App.Shortcut(L(Before.Link), was); App.Shortcut(L("Otra.lnk"), L("otra.exe")); App.Shortcut(L("Mia.lnk"), was); Before.Relink(dir, was, isNow); Is("accesos al nombre nuevo", links(), "Enfoca>Enfoca,Mia>Enfoca,Otra>otra");
+        System.IO.Directory.Delete(dir, true); System.IO.Directory.CreateDirectory(dir); App.Shortcut(L(Before.Link), was); Before.Relink(dir, was, isNow, true); Is("el anclado conserva su archivo", links(), "Que hacemos hoy>Enfoca"); System.IO.Directory.Delete(dir, true);
+        // Datos: se mudan enteros, y nunca pisan a los nuevos
+        var home = Store.Dir; Func<string, string> I = n => System.IO.Path.Combine(home, n); Action<string, string> put = (f, txt) => { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(f)); System.IO.File.WriteAllText(f, txt); };
+        Func<string, string> see = f => System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f) : "-"; Before.Data = I("antes"); Store.Dir = I("ahora");
+        put(I("antes/datos.json"), "D"); put(I("antes/actividad.json"), "A"); Before.MoveData(true); Is("los datos se mudan", see(I("ahora/datos.json")) + see(I("ahora/actividad.json")) + System.IO.Directory.Exists(I("antes")), "DAFalse");
+        put(I("antes/datos.json"), "vieja"); Before.MoveData(true); Is("no pisa los nuevos", see(I("ahora/datos.json")) + see(I("antes/datos.json")), "Dvieja"); System.IO.Directory.Delete(I("ahora"), true);
+        put(I("ahora/errores.log"), "n"); put(I("antes/errores.log"), "v"); Before.MoveData(true); Is("se junta con una carpeta sin tareas", see(I("ahora/datos.json")) + see(I("ahora/errores.log")) + see(I("ahora/errores.log.anterior")) + System.IO.Directory.Exists(I("antes")), "viejanvFalse"); System.IO.Directory.Delete(I("ahora"), true);
+        put(I("antes/datos.json"), "D"); using (System.IO.File.Open(I("antes/datos.json"), System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read)) Before.MoveData(true); Is("en uso: los usa donde estan", Store.Dir == I("antes") && see(I("antes/datos.json")) == "D", true);
+        System.IO.Directory.Delete(I("antes"), true); if (System.IO.Directory.Exists(I("ahora"))) System.IO.Directory.Delete(I("ahora"), true); Store.Dir = home; Before.Data = null;
+        // Inicio con Windows, en una clave de prueba
+        var root = @"Software\EnfocaPrueba-" + Guid.NewGuid().ToString("N"); var hk = Microsoft.Win32.Registry.CurrentUser;
+        using (var k = hk.CreateSubKey(root + @"\Run")) k.SetValue(Before.Id, "x"); using (var k = hk.CreateSubKey(root + @"\Explorer\StartupApproved\Run")) k.SetValue(Before.Id, new byte[] { 3, 1 }); Before.MoveRun(root, "C:/e.exe"); Before.MoveRun(root, "otra");
+        using (var k = hk.OpenSubKey(root + @"\Run")) using (var q = hk.OpenSubKey(root + @"\Explorer\StartupApproved\Run")) Is("inicio con Windows", string.Join(",", k.GetValueNames()) + k.GetValue("Enfoca") + string.Join(",", q.GetValueNames()) + ((byte[])q.GetValue("Enfoca"))[0], "Enfoca\"C:/e.exe\"Enfoca3"); hk.DeleteSubKeyTree(root);
         // Horas en las tareas
         Is("una escala no es una hora", b.AddTask("Imprimir plano 1:50").At, ""); Is("a la una si", b.AddTask("Llamar a la 1:50").At, "01:50");
         var t = b.AddTask("Llamar a Ana 13:00"); run(2); Is("una hora pasada no avisa ya", b.Queue.Count, 0); now = new DateTime(2026, 12, 30, 13, 0, 1); b.Tick(); Is("avisa al dia siguiente", b.Current != null && b.Current.Key == "t:" + t.Id, true); Is("las 13 no es la una", b.Current.Title, "Son las 13:00");

@@ -9,7 +9,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Rachas, puntos, apariencia y modo vidrio del panel.
     partial class WidgetWindow

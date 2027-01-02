@@ -8,7 +8,7 @@ $common = @('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:x6
 New-Item -ItemType Directory -Force build, dist | Out-Null
 # Compila en paralelo; cada programa sale en su propio archivo.
 function Build($out, $main, $extra) {
-    $list = "$PWD\build\$main.rsp"; [IO.File]::WriteAllLines($list, [string[]]((@($common) + "/out:$out" + "/main:QueHacemosHoy.$main" + @($extra) + 'src\*.cs' | Where-Object { $_ -ne '/nologo' }) | ForEach-Object { '"' + $_ + '"' }))
+    $list = "$PWD\build\$main.rsp"; [IO.File]::WriteAllLines($list, [string[]]((@($common) + "/out:$out" + "/main:Enfoca.$main" + @($extra) + 'src\*.cs' | Where-Object { $_ -ne '/nologo' }) | ForEach-Object { '"' + $_ + '"' }))
     $p = Start-Process "$fw\csc.exe" '/nologo','/noconfig',"`"@$list`"" -NoNewWindow -PassThru; $null = $p.Handle; [pscustomobject]@{ P = $p; Out = $out }
 }
 function Done($jobs) { $jobs | ForEach-Object { $_.P.WaitForExit() }; $jobs | ForEach-Object { if ($_.P.ExitCode) { throw "No compila: $($_.Out)" } } }

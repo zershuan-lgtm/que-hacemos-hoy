@@ -9,7 +9,7 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y a
 - **Clima:** datos de [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Solo recibe el nombre de la ciudad que buscas y su ubicación aproximada.
 - **Actividad:** viene apagada. Guarda nombres de programas y sitios con sus minutos, sin títulos ni direcciones completas, en `actividad.json`. No sale de tu PC.
 - **Compilar:** `.\build.ps1` (no necesita instalar nada; `-Test` corre las pruebas, `-Shots carpeta` saca capturas).
-- **Tus datos:** `%APPDATA%\QueHacemosHoy\datos.json` (la carpeta conserva el nombre anterior de la app, "¿Qué hacemos hoy?"). El enlace del calendario se guarda cifrado.
+- **Tus datos:** `%APPDATA%\Enfoca\datos.json`. El enlace del calendario se guarda cifrado.
 
 | Archivo | Qué hace |
 |---|---|
@@ -19,6 +19,7 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y a
 | `src/Streaks.cs` | Rachas, niveles, apariencia y modo cristal |
 | `src/Modules.cs` | Partes del panel, reloj, vista del clima y sección de actualizaciones |
 | `src/Weather.cs`, `src/Art.cs` | Clima, consejo de abrigo y sus dibujos |
+| `src/Before.cs` | Pasa a Enfoca lo que dejaron las versiones con el nombre anterior |
 | `src/Updater.cs` | Busca, comprueba e instala versiones de GitHub |
 | `src/Toast.cs` | La tarjeta de avisos |
 | `src/Projects.cs`, `src/ProjectsUi.cs` | Proyectos con plazo fijo: reglas, avisos y pantallas |

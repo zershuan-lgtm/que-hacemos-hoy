@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Prendas y clima dibujados con una sola linea, en la tinta del panel. Caja de 64.
     static class Art

@@ -6,7 +6,7 @@ using System.Net;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Trae los calendarios y guarda en memoria los proximos dias.
     public class Agenda

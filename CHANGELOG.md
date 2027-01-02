@@ -4,10 +4,11 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
-## [3.7.0] - 2027-01-02
+## [3.7.0] - 2027-01-01
 
 ### Cambiado
-- La app ahora se llama Enfoca. Al actualizar se conservan tus datos, tus ajustes y el inicio con Windows, y los accesos directos pasan al nombre nuevo.
+- La app ahora se llama Enfoca. Tus datos, tus ajustes, el inicio con Windows y los accesos directos pasan al nombre nuevo.
+- Desde la 3.6.1 o anteriores, descarga `Enfoca.exe` y ábrelo con la app abierta: el botón de actualizar de esas versiones no reconoce el nombre nuevo del proyecto.
 - Icono nuevo, también junto al reloj de Windows.
 
 ## [3.6.1] - 2026-12-31

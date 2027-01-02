@@ -1,5 +1,5 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using System.Windows.Threading;
-namespace QueHacemosHoy { static class Shots {
+namespace Enfoca { static class Shots {
   static IEnumerable<Button> Find(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); if (c is Button) yield return (Button)c; foreach (var x in Find(c)) yield return x; } }
   static void Pump(double s) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(s) }; t.Tick += (a, b) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }
   static void Png(Visual v, double w, double h, string file, double k = 1.5) { var r = new RenderTargetBitmap((int)(w*k),(int)(h*k),96*k,96*k,PixelFormats.Pbgra32); r.Render(v); using (var s = File.Create(file)) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); e.Save(s); } }

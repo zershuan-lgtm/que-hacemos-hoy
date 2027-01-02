@@ -7,7 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Atajo de teclado que funciona desde cualquier programa.
     class HotKey : IDisposable

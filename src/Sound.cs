@@ -5,7 +5,7 @@ using System.Linq;
 using System.Media;
 using System.Reflection;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Sonidos grabados (ver src/sonidos/CREDITOS.md), embebidos en el exe. Si uno llega mientras suena otro, se mezclan.
     static class Sound

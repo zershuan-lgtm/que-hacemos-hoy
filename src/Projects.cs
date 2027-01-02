@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web.Script.Serialization;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Un pedazo de proyecto. Extra = solo si sobra tiempo.
     public class Part

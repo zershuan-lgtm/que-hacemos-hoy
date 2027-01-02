@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Mira que ventana esta al frente. En un navegador lee la barra de direcciones, y se queda solo con el sitio.
     class Watch

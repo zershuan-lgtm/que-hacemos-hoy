@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     public enum Kind { Info, Timer, Meeting }
 

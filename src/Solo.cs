@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Pasos chiquitos de una tarea y la vista "una sola cosa".
     partial class WidgetWindow
