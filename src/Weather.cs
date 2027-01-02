@@ -7,11 +7,11 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     static class Net
     {
-        static WebClient Client() { var c = new WebClient { Encoding = Encoding.UTF8 }; c.Headers[HttpRequestHeader.UserAgent] = "QueHacemosHoy"; return c; }
+        static WebClient Client() { var c = new WebClient { Encoding = Encoding.UTF8 }; c.Headers[HttpRequestHeader.UserAgent] = App.Name; return c; }
         public static double Stall = 30;
         public static async Task<string> Text(string url)
         {

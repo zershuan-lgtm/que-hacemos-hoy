@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Reloj reemplazable para poder probar el motor sin esperar.
     public static class Clock
@@ -129,7 +129,7 @@ namespace QueHacemosHoy
     public static class Store
     {
         public static string Dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "QueHacemosHoy");
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), App.Name);
         static string File_ { get { return Path.Combine(Dir, "datos.json"); } }
 
         class Dto { public Data D; public string X, Y; }

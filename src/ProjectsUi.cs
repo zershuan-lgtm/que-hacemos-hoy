@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Todo el plazo en una mirada: un punto por dia, el de hoy con anillo y la meta al final.
     class DayRoad : FrameworkElement

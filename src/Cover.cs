@@ -5,7 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// La pausa: tapa la ventana que llego a su limite. No la cierra, asi no se pierde nada, y las pestanas quedan a la vista.
     class CoverWindow : Window

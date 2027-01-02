@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     public enum Kind { Info, Timer, Meeting }
 
@@ -495,7 +495,7 @@ namespace QueHacemosHoy
             if (!D.Welcomed)
             {
                 D.Welcomed = true; D.GreetedDay = day;
-                Show(new Notice { Key = "hola", Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Body = Lang.T("Conecta tu calendario para recibir un aviso antes de cada evento.", "Connect your calendar to get an alert before each event."), MaxLevel = 1 }
+                Show(new Notice { Key = "hola", Title = App.Name, Body = Lang.T("Conecta tu calendario para recibir un aviso antes de cada evento.", "Connect your calendar to get an alert before each event."), MaxLevel = 1 }
                     .Add(Lang.T("Conectar", "Connect"), () => OpenSettings()).Add(Lang.T("Ahora no", "Not now"), () => { }));
                 Store.Save(D); return;
             }
@@ -509,7 +509,7 @@ namespace QueHacemosHoy
                 var says = new List<string>(); if (Sky.Line != "") says.Add(Sky.Line);
                 if (evs.Count > 0) says.Add(Lang.N(evs.Count, "evento", "eventos", "event", "events") + (evs.Count == 1 ? Lang.T(", a las ", ", at ") : Lang.T(", el primero a las ", ", the first at ")) + evs[0].Start.ToString("HH:mm") + "."); else if (Agenda.Connected && Agenda.Error == "") says.Add(Lang.T("Hoy no quedan eventos.", "No more events today."));
                 says.Add(pend == 0 ? Lang.T("Sin tareas pendientes.", "No pending tasks.") : Lang.N(pend, "tarea pendiente", "tareas pendientes", "pending task", "pending tasks") + "."); var body = string.Join(" ", says);
-                Show(new Notice { Key = "hola", Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"), Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Abrir", "Open"), () => OpenWidget()));
+                Show(new Notice { Key = "hola", Title = Lang.T("Tu día", "Your day"), Body = body, MaxLevel = 1, AutoCloseSec = 120 }.Add(Lang.T("Abrir", "Open"), () => OpenWidget()));
             }
             if (D.TomorrowDay != day && now.Hour >= Math.Min(18, D.S.DayTo - 2) && now.Hour < Math.Min(23, D.S.DayTo) && !UserAway && Current == null && !Calm)
             {

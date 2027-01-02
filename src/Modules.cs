@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Las partes del panel de Hoy: se apagan y se reordenan desde Ajustes. Aqui viven tambien el reloj, el clima y las actualizaciones.
     static class Mods

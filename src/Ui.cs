@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Seis colores por modo; el resto (cantos, textos suaves, letras sobre color) se calcula para que siempre se lea.
     static class Theme

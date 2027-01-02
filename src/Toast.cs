@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Tarjeta de avisos: aparece abajo a la derecha cuando hay algo que decir y se va al responder.
     class ToastWindow : Window

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-namespace QueHacemosHoy {
+namespace Enfoca {
 static partial class Tests {
     static Seen Web(string host) { return new Seen { App = "chrome.exe", Name = "Google Chrome", Host = host }; }
     static Seen Prog(string exe, string name) { return new Seen { App = exe, Name = name }; }

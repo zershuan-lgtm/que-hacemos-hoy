@@ -9,14 +9,14 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     public class Release { public Version V; public string Notes = "", Url = "", Sha = ""; public string Name { get { return V.ToString(3); } } }
 
     /// Busca la ultima version publicada en GitHub, comprueba que llego entera y reemplaza el programa.
     static class Updater
     {
-        public const string Repo = "zershuan-lgtm/que-hacemos-hoy";
+        public const string Repo = "zershuan-lgtm/enfoca";
         public static string Api = "https://api.github.com/repos/" + Repo + "/releases/latest", From = "https://github.com/" + Repo + "/releases/download/";
         public static Version Mine { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 

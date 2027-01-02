@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// El dia hora por hora: cada barra es una hora, llena si la pasaste entera en pantalla.
     class HourBars : FrameworkElement

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-namespace QueHacemosHoy {
+namespace Enfoca {
 static partial class Tests {
     static int bad = 0;
     static void Is(string name, object got, object want) {
@@ -179,7 +179,7 @@ static partial class Tests {
     static string Fails(System.Threading.Tasks.Task t) { for (int i = 0; i < 200 && !t.IsCompleted; i++) Pump(.05); return t.IsFaulted ? t.Exception.InnerException.Message : t.IsCompleted ? "" : "no termino"; }
     static void Updates() {
         var me = System.Reflection.Assembly.GetExecutingAssembly().Location; var good = File.ReadAllBytes(me); var body = good; var ver = Updater.Mine.ToString(3); string sha; using (var h = System.Security.Cryptography.SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(good)).Replace("-", "").ToLower();
-        int port = 20000 + new Random().Next(20000); var url = "http://127.0.0.1:" + port + "/"; Func<string, string, string> J = (v, from) => "{\"tag_name\":\"v" + v + "\",\"body\":\"### Nuevo\",\"assets\":[{\"name\":\"Que.hacemos.hoy.exe\",\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"" + from + "a.exe\"}]}"; var json = J(ver, url);
+        int port = 20000 + new Random().Next(20000); var url = "http://127.0.0.1:" + port + "/"; Func<string, string, string> J = (v, from) => "{\"tag_name\":\"v" + v + "\",\"body\":\"### Nuevo\",\"assets\":[{\"name\":\"Enfoca.exe\",\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"" + from + "a.exe\"}]}"; var json = J(ver, url);
         using (var hub = Fake.Hub(port, () => json, () => body)) {
             Updater.Api = url + "latest"; Updater.From = url;
             var c = Updater.Check(Updater.Mine); Is("sin novedad", Fails(c) + (c.Result == null), "True");
@@ -207,7 +207,7 @@ static partial class Tests {
 
     [STAThread] static int Main(string[] a) {
         var part = a.Length > 0 ? a[0] : "";      // "motor", "panel" y "actividad" corren a la vez; sin nada, todo
-        Store.Dir = Path.Combine(Path.GetTempPath(), "qhh-test-" + Guid.NewGuid().ToString("N"));
+        Store.Dir = Path.Combine(Path.GetTempPath(), "enfoca-test-" + Guid.NewGuid().ToString("N"));
         if (part == "actividad") { Clock.Source = () => now; new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; ActivityRules(); ActivityClicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         if (part == "repaso") { Clock.Source = () => now; new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; ReviewRules(); ReviewClicks(); Boxes_(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }
         if (part == "panel") { now = new DateTime(2026, 12, 29, 14, 0, 0); Clock.Source = () => now; Clicks(); if (Directory.Exists(Store.Dir)) Directory.Delete(Store.Dir, true); Console.WriteLine(bad == 0 ? "TODO OK" : bad + " FALLAS"); return bad; }

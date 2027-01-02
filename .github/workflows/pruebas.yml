@@ -16,5 +16,5 @@ jobs:
         run: .\build.ps1 -Test
       - uses: actions/upload-artifact@v4
         with:
-          name: Que-hacemos-hoy
+          name: Enfoca
           path: dist/*.exe

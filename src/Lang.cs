@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace QueHacemosHoy
+namespace Enfoca
 {
     /// Idioma de la interfaz. Cada texto se escribe una vez, con sus dos versiones juntas: asi no puede faltar una traduccion.
     static class Lang
