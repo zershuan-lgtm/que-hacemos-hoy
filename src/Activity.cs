@@ -54,7 +54,7 @@ namespace QueHacemosHoy
             { "web.whatsapp.com", "WhatsApp" }, { "mail.google.com", "Gmail" }, { "docs.google.com", "Google Docs" }, { "drive.google.com", "Google Drive" }, { "calendar.google.com", "Google Calendar" }, { "google.com", "Google" }, { "github.com", "GitHub" } };
         static readonly string[] Social = { "instagram.com", "tiktok.com", "facebook.com", "x.com", "twitter.com", "reddit.com", "threads.net", "threads.com" }, Video = { "youtube.com", "netflix.com", "twitch.tv", "primevideo.com", "disneyplus.com", "max.com" };
         /// Tapar esto dejaria la PC sin salida.
-        static readonly string[] Never = { "explorer.exe", "taskmgr.exe", "que hacemos hoy.exe" };
+        static readonly string[] Never = { "explorer.exe", "taskmgr.exe", "enfoca.exe", "que hacemos hoy.exe" };
 
         /// Sitio de una direccion, sin www ni m. "" si no es una pagina de internet.
         public static string HostOf(string url)

@@ -83,12 +83,10 @@ namespace QueHacemosHoy { static class Shots {
   }
   static void Icon(string file) {
     var c = new Canvas { Width=256, Height=256 };
-    var bg = new Border { Width=256, Height=256, CornerRadius=new CornerRadius(62), Background = new SolidColorBrush(Color.FromRgb(0x2C,0xCB,0xB4)) }; c.Children.Add(bg);
-    // Un reloj de cocina: el mismo del pomodoro
-    Action<string, string, double> P = (path, col, st) => { var b = (Brush)new BrushConverter().ConvertFromString(col); c.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(path), Fill = st == 0 ? b : null, Stroke = st > 0 ? b : null, StrokeThickness = st, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round }); };
-    P("M128,40 a88,88 0 1 0 .01,0 Z", "#FFFFFF", 0); P("M128,128 V58 A70,70 0 0 1 188.6,163 Z", "#FFCB2E", 0); P("M128,128 V72 M128,128 L170,152", "#14284B", 17); P("M128,112 a16,16 0 1 0 .01,0 Z", "#E32662", 0);
-    c.Clip = new RectangleGeometry(new Rect(0,0,256,256),62,62);
-    c.Measure(new Size(256,256)); c.Arrange(new Rect(0,0,256,256)); var sizes = new[]{256,64,48,32,16}; var data = new List<byte[]>();
+    // Una "e" que es un reloj: el aro, la aguja y el punto donde se enfoca. Un solo color y sin fondo, como el de Captura.
+    Action<string, double> P = (path, st) => { var b = new SolidColorBrush(Color.FromRgb(0xFF,0x7A,0x5C)); c.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(path), Fill = st == 0 ? b : null, Stroke = st > 0 ? b : null, StrokeThickness = st, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }); };
+    P("M128,128 H219 A91,91 0 1 0 188.9,195.6", 33); P("M128,94 a34,34 0 1 0 .01,0 Z", 0);
+    c.Measure(new Size(256,256)); c.Arrange(new Rect(0,0,256,256)); var sizes = new[]{256,64,48,40,32,24,20,16}; var data = new List<byte[]>();
     foreach (var s in sizes) { var r = new RenderTargetBitmap(s,s,96.0*s/256,96.0*s/256,PixelFormats.Pbgra32); r.Render(c); var m = new MemoryStream(); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); e.Save(m); data.Add(m.ToArray()); }
     using (var w = new BinaryWriter(File.Create(file))) { w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length); int off = 6+16*sizes.Length; for (int i=0;i<sizes.Length;i++) { w.Write((byte)(sizes[i]%256)); w.Write((byte)(sizes[i]%256)); w.Write((short)0); w.Write((short)1); w.Write((short)32); w.Write(data[i].Length); w.Write(off); off += data[i].Length; } foreach (var x in data) w.Write(x); }
   }

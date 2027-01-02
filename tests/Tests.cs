@@ -185,6 +185,7 @@ static partial class Tests {
             var c = Updater.Check(Updater.Mine); Is("sin novedad", Fails(c) + (c.Result == null), "True");
             var c2 = Updater.Check(new Version(1, 0, 0, 0)); Is("encuentra la nueva", Fails(c2) + c2.Result.Name, ver); var r = c2.Result;
             json = J(ver, "https://otro.com/"); Is("solo baja del proyecto", Fails(Updater.Check(new Version(1, 0, 0, 0))).Contains("no está lista"), true);
+            var own = Updater.From2; Updater.From2 = url; Updater.From = "https://otro.com/"; json = J(ver, url); Is("baja si el proyecto cambia de nombre", Fails(Updater.Check(new Version(1, 0, 0, 0))), ""); Updater.From = url; Updater.From2 = own;
             json = ""; Is("sin publicar", Fails(Updater.Check(Updater.Mine)), "Todavía no hay versiones públicas para descargar."); json = J(ver, url);
             var exe = Path.Combine(Store.Dir, "app.exe"); Directory.CreateDirectory(Store.Dir); File.WriteAllText(exe, "vieja");
             body = good.Take(good.Length - 9).ToArray(); Is("descarga rota no se instala", Fails(Updater.Install(r, exe, p => { })).Contains("no coincide") + File.ReadAllText(exe) + File.Exists(exe + ".nuevo"), "TrueviejaFalse"); body = good;

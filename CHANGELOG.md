@@ -4,6 +4,12 @@ Las versiones siguen [SemVer](https://semver.org/lang/es/): arreglos `2.0.x`, no
 
 ## [Sin publicar]
 
+## [3.7.0] - 2027-01-02
+
+### Cambiado
+- La app ahora se llama Enfoca. Al actualizar se conservan tus datos, tus ajustes y el inicio con Windows, y los accesos directos pasan al nombre nuevo.
+- Icono nuevo, también junto al reloj de Windows.
+
 ## [3.6.1] - 2026-12-31
 
 ### Corregido

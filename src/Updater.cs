@@ -17,7 +17,7 @@ namespace QueHacemosHoy
     static class Updater
     {
         public const string Repo = "zershuan-lgtm/que-hacemos-hoy";
-        public static string Api = "https://api.github.com/repos/" + Repo + "/releases/latest", From = "https://github.com/" + Repo + "/releases/download/";
+        public static string Api = "https://api.github.com/repos/" + Repo + "/releases/latest", From = "https://github.com/" + Repo + "/releases/download/", From2 = "https://github.com/zershuan-lgtm/enfoca/releases/download/";      // por si el proyecto cambia de nombre
         public static Version Mine { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 
         /// null = ya tienes la ultima. Los errores salen con un mensaje para mostrar.
@@ -37,7 +37,7 @@ namespace QueHacemosHoy
             var a = ((object[])o["assets"]).Cast<Dictionary<string, object>>().FirstOrDefault(x => ((string)x["name"]).EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
             object sha = null; if (a != null) a.TryGetValue("digest", out sha);
             var url = a == null ? "" : (string)a["browser_download_url"]; var s = sha as string ?? "";
-            if (!url.StartsWith(From, StringComparison.Ordinal) || !s.StartsWith("sha256:")) throw new InvalidOperationException(Lang.T("La versión ", "Version ") + v.ToString(3) + Lang.T(" todavía no está lista para descargar.", " isn't ready to download yet."));
+            if (!(url.StartsWith(From, StringComparison.Ordinal) || url.StartsWith(From2, StringComparison.Ordinal)) || !s.StartsWith("sha256:")) throw new InvalidOperationException(Lang.T("La versión ", "Version ") + v.ToString(3) + Lang.T(" todavía no está lista para descargar.", " isn't ready to download yet."));
             return new Release { V = v, Notes = (o["body"] as string ?? "").Trim(), Url = url, Sha = s.Substring(7) };
         }
 

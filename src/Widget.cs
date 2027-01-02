@@ -34,7 +34,7 @@ namespace QueHacemosHoy
         public WidgetWindow(Brain b)
         {
             brain = b; D = b.D;
-            Title = Lang.T("¿Qué hacemos hoy?", "What are we doing today?"); WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+            Title = App.Name; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ResizeMode = ResizeMode.NoResize; SizeToContent = SizeToContent.WidthAndHeight; UseLayoutRounding = true; FontFamily = U.Body;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
 

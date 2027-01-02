@@ -12,6 +12,11 @@ static partial class Tests {
     static Brain Fresh(out Data d) { d = new Data { Welcomed = true, GreetedDay = Clock.Today, TomorrowDay = Clock.Today }; d.S.Volume = 0; return new Brain(d, new Agenda(d)); }
     static void ReviewRules() {
         now = new DateTime(2026, 12, 29, 14, 0, 0); Data d; var b = Fresh(out d); Action<int> run = s => { for (int i = 0; i < s; i++) { now = now.AddSeconds(1); b.Tick(); } };
+        // Accesos directos del nombre anterior
+        var dir = System.IO.Path.Combine(Store.Dir, "accesos"); System.IO.Directory.CreateDirectory(dir); Func<string, string> L = n => System.IO.Path.Combine(dir, n); string was = L("Que hacemos hoy.exe"), isNow = L("Enfoca.exe");
+        Func<string> links = () => { dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); return string.Join(",", System.IO.Directory.GetFiles(dir, "*.lnk").OrderBy(x => x).Select(x => System.IO.Path.GetFileNameWithoutExtension(x) + ">" + System.IO.Path.GetFileNameWithoutExtension((string)sh.CreateShortcut(x).TargetPath))); };
+        App.Shortcut(L("Que hacemos hoy.lnk"), was); App.Shortcut(L("Otra.lnk"), L("otra.exe")); App.Shortcut(L("Mia.lnk"), was); App.Relink(dir, was, isNow); Is("accesos al nombre nuevo", links(), "Enfoca>Enfoca,Mia>Enfoca,Otra>otra");
+        System.IO.Directory.Delete(dir, true); System.IO.Directory.CreateDirectory(dir); App.Shortcut(L("Que hacemos hoy.lnk"), was); App.Relink(dir, was, isNow, true); Is("el anclado conserva su archivo", links(), "Que hacemos hoy>Enfoca"); System.IO.Directory.Delete(dir, true);
         // Horas en las tareas
         Is("una escala no es una hora", b.AddTask("Imprimir plano 1:50").At, ""); Is("a la una si", b.AddTask("Llamar a la 1:50").At, "01:50");
         var t = b.AddTask("Llamar a Ana 13:00"); run(2); Is("una hora pasada no avisa ya", b.Queue.Count, 0); now = new DateTime(2026, 12, 30, 13, 0, 1); b.Tick(); Is("avisa al dia siguiente", b.Current != null && b.Current.Key == "t:" + t.Id, true); Is("las 13 no es la una", b.Current.Title, "Son las 13:00");

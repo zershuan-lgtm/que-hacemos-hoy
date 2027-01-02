@@ -1,4 +1,4 @@
-# ¿Qué hacemos hoy?
+# <img src="docs/icono.png" width="40" alt=""> Enfoca
 
 App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y avisos. En español e inglés.
 
@@ -9,7 +9,7 @@ App de escritorio para Windows 11: agenda, tareas del día, pomodoro, rachas y a
 - **Clima:** datos de [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Solo recibe el nombre de la ciudad que buscas y su ubicación aproximada.
 - **Actividad:** viene apagada. Guarda nombres de programas y sitios con sus minutos, sin títulos ni direcciones completas, en `actividad.json`. No sale de tu PC.
 - **Compilar:** `.\build.ps1` (no necesita instalar nada; `-Test` corre las pruebas, `-Shots carpeta` saca capturas).
-- **Tus datos:** `%APPDATA%\QueHacemosHoy\datos.json`. El enlace del calendario se guarda cifrado.
+- **Tus datos:** `%APPDATA%\QueHacemosHoy\datos.json` (la carpeta conserva el nombre anterior de la app, "¿Qué hacemos hoy?"). El enlace del calendario se guarda cifrado.
 
 | Archivo | Qué hace |
 |---|---|

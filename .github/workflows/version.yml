@@ -16,7 +16,7 @@ jobs:
       - name: La etiqueta coincide con la version del programa
         shell: powershell
         run: |
-          $v = (Get-Item 'dist\Que hacemos hoy.exe').VersionInfo.FileVersion
+          $v = (Get-Item 'dist\Enfoca.exe').VersionInfo.FileVersion
           if ("$env:GITHUB_REF_NAME.0" -ne "v$v") { throw "La etiqueta es $env:GITHUB_REF_NAME pero el programa dice $v" }
       - name: Publicar con las notas del CHANGELOG
         shell: powershell
@@ -27,5 +27,5 @@ jobs:
           $m = [regex]::Match($t, "(?ms)^## \[$([regex]::Escape($n))\][^\n]*\n(.*?)(?=^## |\z)")
           if (-not $m.Success) { throw "Falta la seccion $n en CHANGELOG.md" }
           [IO.File]::WriteAllText("$PWD\notas.md", $m.Groups[1].Value.Trim())
-          gh release create $env:GITHUB_REF_NAME 'dist\Que hacemos hoy.exe' --title $env:GITHUB_REF_NAME --notes-file notas.md --verify-tag
+          gh release create $env:GITHUB_REF_NAME 'dist\Enfoca.exe' --title $env:GITHUB_REF_NAME --notes-file notas.md --verify-tag
           if ($LASTEXITCODE) { throw 'No se pudo publicar' }
